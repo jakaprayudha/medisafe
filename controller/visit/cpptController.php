@@ -9,6 +9,9 @@
  *   POST   ?no=..&verify=<id>          -> verifikasi (dokter/admin);  &batal_verify=<id> -> batalkan verifikasi
  * Aturan: catatan terverifikasi terkunci (ubah/hapus harus batalkan verifikasi dulu); selain dokter/admin tidak bisa
  * mengubah/menghapus catatan dokter; profesi diambil dari role petugas di server.
+ * Role admin (admin/superadmin/administrator, VISIT_ROLE_BUKA_KUNCI) dan dokter tidak terkena kunci apa pun: catatan
+ * terverifikasi & catatan dokter tetap bisa ditambah/diubah/dihapus, juga setelah kunjungan selesai / pasien pulang
+ * (perubahan catatan terverifikasi dicatat di log dengan keterangan "dibuka <role>").
  * Perbaikan: SELECT * JOIN ms_users ikut mengirim hash password & data pengguna ke browser; profesi dikirim dari
  * browser (bisa dipalsukan, huruf besar/kecil tidak konsisten -> catatan "Dokter" tetap muncul tombol verifikasi);
  * PUT bisa memindahkan catatan ke kunjungan/pasien lain; siapa pun bisa verifikasi; kunci "perawat tidak boleh ubah
@@ -17,6 +20,7 @@
  */
 include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/visitGuard.php'; // VISIT_ROLE_BUKA_KUNCI
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 $idc = (int) ($_SESSION['id_customer'] ?? 0);
@@ -36,7 +40,20 @@ const CP_KOLOM = 'c.id_cppt, c.cppt_number, c.visit_ID, c.cppt_date, c.cppt_time
 /** Role yang boleh memverifikasi & mengelola catatan dokter. */
 function cpPenyelia(string $peran): bool
 {
-   return in_array($peran, ['dokter', 'admin', 'superadmin'], true);
+   return $peran === 'dokter' || cpAdmin($peran);
+}
+/** Role admin (admin/superadmin/administrator). */
+function cpAdmin(string $peran): bool
+{
+   return in_array($peran, VISIT_ROLE_BUKA_KUNCI, true);
+}
+/**
+ * Role yang tidak pernah terkena kunci CPPT: admin & dokter. Boleh tambah/ubah/hapus termasuk catatan terverifikasi,
+ * juga setelah kunjungan selesai / pasien pulang.
+ */
+function cpBebasKunci(string $peran): bool
+{
+   return $peran === 'dokter' || cpAdmin($peran);
 }
 
 try {
@@ -96,6 +113,7 @@ function cpCari(int $id, string $no, int $idc): ?array
 /** Hak ubah/hapus satu catatan untuk role sesi -> null bila boleh, atau alasan. */
 function cpKunci(array $r, string $peran): ?string
 {
+   if (cpBebasKunci($peran)) return null;
    if ((int) $r['verifikasi'] === 1) return 'Catatan sudah diverifikasi. Batalkan verifikasi terlebih dahulu (dokter/admin).';
    if (strtolower((string) $r['cppt_profesi']) === 'dokter' && !cpPenyelia($peran)) return 'Catatan dokter hanya bisa diubah oleh dokter atau admin.';
    return null;
@@ -191,13 +209,13 @@ function cpSimpan(array $in, string $no, int $idc, string $peran, bool $ubah): v
    if ($ubah) {
       // visit_ID / id_patient sengaja tidak ikut diubah
       $st = $koneksi->prepare("UPDATE visit_cppt SET cppt_date = ?, cppt_time = ?, subjective = ?, objective = ?, analysis = ?, planning = ?,
-         instruction = ?, users_entry = ?, cppt_profesi = ? WHERE id_cppt = ? AND id_customer = ? AND verifikasi = 0");
+         instruction = ?, users_entry = ?, cppt_profesi = ? WHERE id_cppt = ? AND id_customer = ?" . (cpBebasKunci($peran) ? '' : ' AND verifikasi = 0'));
       $st->bind_param('sssssssssis', $d['cppt_date'], $d['cppt_time'], $d['subjective'], $d['objective'], $d['analysis'], $d['planning'],
          $d['instruction'], $d['users_entry'], $d['cppt_profesi'], $id, $c);
       $st->execute();
       $kena = $st->affected_rows;
       $st->close();
-      if ($kena > 0) cpLog('ubah', $id, $no, $lama, $d, 'Catatan ' . ($lama['cppt_profesi'] ?? '') . ' diubah');
+      if ($kena > 0) cpLog('ubah', $id, $no, $lama, $d, 'Catatan ' . ($lama['cppt_profesi'] ?? '') . ' diubah' . ((int) $lama['verifikasi'] === 1 ? ' (sudah terverifikasi, dibuka ' . $peran . ')' : ''));
       cpBalas(200, ['status' => 'success', 'message' => 'CPPT diperbarui.', 'id' => $id]);
    }
    $nomor = cpNomor();
@@ -220,12 +238,12 @@ function cpHapus(int $id, string $no, int $idc, string $peran): void
    if (!$lama) cpBalas(404, ['status' => 'error', 'message' => 'Data tidak ditemukan atau sudah terhapus.']);
    if ($alasan = cpKunci($lama, $peran)) cpBalas(423, ['status' => 'error', 'message' => $alasan]);
    $c = (string) $idc;
-   $st = $koneksi->prepare("DELETE FROM visit_cppt WHERE id_cppt = ? AND id_customer = ? AND verifikasi = 0");
+   $st = $koneksi->prepare("DELETE FROM visit_cppt WHERE id_cppt = ? AND id_customer = ?" . (cpBebasKunci($peran) ? '' : ' AND verifikasi = 0'));
    $st->bind_param('is', $id, $c);
    $st->execute();
    $kena = $st->affected_rows;
    $st->close();
-   if ($kena > 0) cpLog('hapus', $id, $no, $lama, null, 'Catatan ' . ($lama['cppt_profesi'] ?? '') . ' dihapus');
+   if ($kena > 0) cpLog('hapus', $id, $no, $lama, null, 'Catatan ' . ($lama['cppt_profesi'] ?? '') . ' dihapus' . ((int) $lama['verifikasi'] === 1 ? ' (sudah terverifikasi, dibuka ' . $peran . ')' : ''));
    cpBalas(200, ['status' => 'success', 'message' => 'CPPT dihapus.']);
 }
 

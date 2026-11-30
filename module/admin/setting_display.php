@@ -117,6 +117,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             vdSimpanUrutan($idc, vdDaftar($idc));
             sdJson(['success' => true, 'message' => "Video dihapus: $f", 'data' => sdData($idc)]);
             // no break
+         case 'delete_bawaan':
+            $f = (string) ($_POST['filename'] ?? '');
+            $dir = vdRoot();
+            if (!vdNamaValid($f) || !is_file("$dir/$f") || is_link("$dir/$f")) {
+               throw new RuntimeException('Video bawaan tidak ditemukan. Mungkin sudah dihapus.');
+            }
+            if (!@unlink("$dir/$f")) {
+               error_log('[setting_display] gagal hapus bawaan ' . $f . ': ' . (error_get_last()['message'] ?? '-'));
+               throw new RuntimeException('Video bawaan gagal dihapus. Periksa izin folder video di server.');
+            }
+            sdJson(['success' => true, 'message' => "Video bawaan dihapus: $f", 'data' => sdData($idc)]);
+            // no break
          case 'urutan':
             $items = json_decode((string) ($_POST['items'] ?? ''), true);
             if (!is_array($items)) throw new RuntimeException('Data urutan tidak valid.');
@@ -415,15 +427,18 @@ $awal = $idc ? sdData($idc) : null;
         if (b.length) {
           $('#vdBawaanKet').innerHTML = D.sumber === 'bawaan' ?
             '<span class="text-warning fw-semibold">Sedang diputar</span> karena faskes ini belum punya video aktif. Begitu ada video sendiri yang aktif, video bawaan tidak diputar lagi.' :
-            'Tidak diputar, karena faskes ini sudah punya video sendiri. Video bawaan dikelola tim Medisafe.';
-          $('#vdBawaan').innerHTML = b.map(v => `
-            <div class="vd-item ${D.sumber === 'bawaan' ? '' : 'off'}">
-              <div class="vd-thumb" data-play="${esc(v.url)}" data-name="${esc(v.file)}">
+            'Tidak diputar, karena faskes ini sudah punya video sendiri. Video bawaan digunakan sebagai cadangan jika faskes belum memiliki video aktif.';
+          $('#vdBawaan').innerHTML = b.map((v, i) => `
+            <div class="vd-item ${D.sumber === 'bawaan' ? '' : 'off'} ${nowPlaying === v.url ? 'playing' : ''}" data-bi="${i}">
+              <div class="vd-thumb" data-play="${esc(v.url)}" data-name="${esc(v.file)}" title="Pratinjau">
                 <i data-thumb="${esc(v.url)}"></i>
                 <span class="vd-dur" ${durasi[v.url] < 0 ? 'style="background:#fa896b"' : ''}>${durasi[v.url] < 0 ? 'rusak' : durasi[v.url] ? jam(durasi[v.url]) : '…'}</span>
                 <span class="vd-play"><i class="fas fa-play"></i></span>
               </div>
-              <div class="min-w-0 flex-grow-1"><div class="vd-name">${esc(namaTampil(v.file))}</div><div class="small text-muted">${mb(v.ukuran)}</div></div>
+              <div class="min-w-0 flex-grow-1"><div class="vd-name" title="${esc(v.file)}">${esc(namaTampil(v.file))}</div><div class="small text-muted">${mb(v.ukuran)}</div></div>
+              ${ADMIN ? `<div class="vd-actions d-flex align-items-center gap-1">
+                <button type="button" class="btn btn-light btn-sm text-danger" data-hapus-bawaan title="Hapus video bawaan"><i class="fas fa-trash-alt"></i></button>
+              </div>` : ''}
             </div>`).join('');
         }
 
@@ -545,6 +560,13 @@ $awal = $idc ? sdData($idc) : null;
             hapus(list[i]);
           }
         });
+        $('#vdBawaan').addEventListener('click', e => {
+          if (!e.target.closest('[data-hapus-bawaan]')) return;
+          const item = e.target.closest('.vd-item');
+          if (!item) return;
+          const v = D.bawaan[+item.dataset.bi];
+          if (v) hapusBawaan(v);
+        });
         $('#vdList').addEventListener('change', e => {
           if (!e.target.matches('[data-aktif]')) return;
           const i = +e.target.closest('.vd-item').dataset.i;
@@ -622,6 +644,42 @@ $awal = $idc ? sdData($idc) : null;
           await post(fd);
           render();
           Swal.fire({ icon: 'success', title: 'Video dihapus', timer: 1400, showConfirmButton: false });
+        } catch (e) {
+          render();
+          Swal.fire('Gagal menghapus', e.message, 'error');
+        } finally {
+          sibuk--;
+        }
+      }
+
+      async function hapusBawaan(v) {
+        const sisaLain = D.bawaan.filter(x => x.file !== v.file).length;
+        const r = await Swal.fire({
+          icon: 'warning',
+          title: 'Hapus video bawaan ini?',
+          html: `<b>${esc(namaTampil(v.file))}</b> akan dihapus permanen dari server.` +
+            '<div class="small text-warning mt-2">Video bawaan digunakan bersama oleh semua faskes yang belum memiliki video aktif.' +
+            (D.sumber === 'bawaan' && !sisaLain ? ' Ini video bawaan terakhir, sehingga display tidak akan memutar video.' : '') +
+            '</div>',
+          showCancelButton: true,
+          confirmButtonText: 'Ya, hapus',
+          cancelButtonText: 'Batal',
+          confirmButtonColor: '#dc3545',
+          focusCancel: true,
+          reverseButtons: true
+        });
+        if (!r.isConfirmed) return;
+        if (nowPlaying === v.url) stop();
+        const fd = new FormData();
+        fd.append('action', 'delete_bawaan');
+        fd.append('filename', v.file);
+        sibuk++;
+        try {
+          await post(fd);
+          thumbs.delete(v.url);
+          delete durasi[v.url];
+          render();
+          Swal.fire({ icon: 'success', title: 'Video bawaan dihapus', timer: 1400, showConfirmButton: false });
         } catch (e) {
           render();
           Swal.fire('Gagal menghapus', e.message, 'error');
