@@ -232,7 +232,7 @@ session_write_close();
       const tandai = () => document.querySelectorAll('#rsCepat .btn').forEach(b => { const r = rentang(b.dataset.r); b.classList.toggle('active', r[0] === f.from && r[1] === f.to); });
 
       const table = $('#tblRs').DataTable({
-        data: [], deferRender: true, order: [[1, 'desc']], pageLength: 25, lengthMenu: [10, 25, 50, 100],
+        data: [], deferRender: true, order: [[1, 'desc']], pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 'rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ilp>',
         language: { thousands: '.', info: '_START_–_END_ dari _TOTAL_ resep', infoEmpty: '0 resep', infoFiltered: '(disaring dari _MAX_)', lengthMenu: '_MENU_ / halaman',
           zeroRecords: '<div class="rs-kosong">Tidak ada resep yang cocok.</div>', emptyTable: '<div class="rs-kosong">Belum ada resep pada periode ini.</div>', paginate: { previous: '‹', next: '›' } },

@@ -198,7 +198,7 @@ session_write_close();
         deferRender: true,
         order: [],
         pageLength: 25,
-        lengthMenu: [10, 25, 50, 100],
+        lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 'rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ilp>',
         language: {
           info: '_START_–_END_ dari _TOTAL_ pasien',

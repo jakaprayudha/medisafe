@@ -169,7 +169,7 @@ session_write_close();
       }
 
       const table = $('#laTable').DataTable({
-        processing: true, serverSide: true, searching: false, ordering: false, autoWidth: false, pageLength: 25, lengthMenu: [25, 50, 100, 200],
+        processing: true, serverSide: true, searching: false, ordering: false, autoWidth: false, pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 't<"d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2 small"lip>',
         language: { processing: '<div class="spinner-border spinner-border-sm text-primary"></div> Memuat…', emptyTable: 'Belum ada aktivitas pada periode ini.', zeroRecords: 'Tidak ada data yang cocok.',
           info: '_START_–_END_ dari _TOTAL_ aktivitas', infoEmpty: '0 aktivitas', lengthMenu: 'Tampil _MENU_', thousands: '.', paginate: { previous: '‹', next: '›' } },

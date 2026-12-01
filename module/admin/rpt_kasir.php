@@ -203,7 +203,7 @@ session_write_close();
       const tandai = () => document.querySelectorAll('#rkCepat .btn').forEach(b => { const r = rentang(b.dataset.r); b.classList.toggle('active', r[0] === f.from && r[1] === f.to); });
 
       const table = $('#tblRk').DataTable({
-        data: [], deferRender: true, order: [[1, 'desc'], [2, 'desc']], pageLength: 25, lengthMenu: [10, 25, 50, 100],
+        data: [], deferRender: true, order: [[1, 'desc'], [2, 'desc']], pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 'rt<"d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"ilp>',
         language: { thousands: '.', info: '_START_–_END_ dari _TOTAL_ transaksi', infoEmpty: '0 transaksi', infoFiltered: '(disaring dari _MAX_)', lengthMenu: '_MENU_ / halaman',
           zeroRecords: '<div class="rk-kosong">Tidak ada transaksi yang cocok.</div>', emptyTable: '<div class="rk-kosong">Belum ada pembayaran pada periode ini.</div>', paginate: { previous: '‹', next: '›' } },

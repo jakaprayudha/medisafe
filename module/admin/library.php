@@ -14,6 +14,7 @@
 <!-- DataTables JavaScript -->
 <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.1/js/dataTables.bootstrap5.min.js"></script>
+<script>$.extend(true, $.fn.dataTable.defaults, { lengthMenu: [5, 10, 25, 50, 100, 250] });</script>
 <!-- JS Select2 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-beta.1/js/select2.min.js"></script>
 <!-- Select2 CSS -->

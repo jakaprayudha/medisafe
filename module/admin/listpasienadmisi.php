@@ -176,7 +176,7 @@ session_write_close();
 
       const table = $('#lpTable').DataTable({
         processing: true, serverSide: false, deferRender: true, autoWidth: false, order: [], pageLength: 25,
-        lengthMenu: [10, 25, 50, 100, 250],
+        lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 't<"d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2 small"lip>',
         language: {
           processing: '<div class="spinner-border spinner-border-sm text-primary"></div> Memuat…', emptyTable: 'Tidak ada booking Mobile JKN pada periode ini.',

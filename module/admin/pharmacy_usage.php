@@ -830,7 +830,7 @@ $selectedIdPharmacy = (int) ($_GET['id_pharmacy'] ?? 0);
         autoWidth: false,
         deferLoading: 0,
         pageLength: 25,
-        lengthMenu: [10, 25, 50, 100],
+        lengthMenu: [5, 10, 25, 50, 100, 250],
         dom: 'rt<"d-flex flex-wrap justify-content-between align-items-center mt-3 gap-2"<"d-flex align-items-center gap-2"li>p>',
         language: {
           info: 'Menampilkan _START_-_END_ dari _TOTAL_ pemakaian',

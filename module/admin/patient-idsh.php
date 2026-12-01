@@ -139,7 +139,7 @@ $isSuper = in_array($_SESSION['roles'] ?? '', ['superadmin', 'administrator'], t
       const jq = window.jQuery;
       let tCari;
       const tabel = jq('#piTable').DataTable({
-        serverSide: true, processing: true, searching: false, ordering: false, pageLength: 25, lengthMenu: [10, 25, 50, 100], autoWidth: false,
+        serverSide: true, processing: true, searching: false, ordering: false, pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250], autoWidth: false,
         language: { processing: '<div class="spinner-border spinner-border-sm text-primary"></div> Memuat…', lengthMenu: 'Tampil _MENU_', info: '_START_–_END_ dari _TOTAL_ pasien', infoEmpty: '0 pasien',
           emptyTable: 'Tidak ada pasien pada filter ini', zeroRecords: 'Tidak ada pasien yang cocok', paginate: { previous: '‹', next: '›' } },
         ajax: (req, cb) => {
