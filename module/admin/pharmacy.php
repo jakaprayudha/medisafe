@@ -477,7 +477,7 @@ require '../../controller/view.php';
         data: [],
         autoWidth: false,
         pageLength: 25,
-        lengthMenu: [10, 25, 50, 100],
+        lengthMenu: [5, 10, 25, 50, 100, 250],
         order: [
           [0, 'asc']
         ],

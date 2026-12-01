@@ -384,7 +384,7 @@ require '../../controller/view.php';
       /* ---------- tabel ---------- */
       const jq = window.jQuery;
       const tabel = jq('#dgTable').DataTable({
-        data: [], deferRender: true, pageLength: 25, lengthMenu: [10, 25, 50, 100], order: [[0, 'asc']], autoWidth: false,
+        data: [], deferRender: true, pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250], order: [[0, 'asc']], autoWidth: false,
         language: {
           search: 'Cari kode/nama:', lengthMenu: 'Tampil _MENU_', info: '_START_–_END_ dari _TOTAL_ diagnosis', infoEmpty: '0 diagnosis',
           infoFiltered: '(disaring dari _MAX_)', zeroRecords: 'Tidak ada diagnosis yang cocok', emptyTable: 'Tidak ada diagnosis pada periode ini', paginate: { previous: '‹', next: '›' }

@@ -336,7 +336,7 @@ require '../../controller/view.php';
 
       const jq = window.jQuery;
       const tabel = jq('#rnTable').DataTable({
-        data: [], deferRender: true, pageLength: 25, lengthMenu: [10, 25, 50, 100], order: [[0, 'desc']], autoWidth: false,
+        data: [], deferRender: true, pageLength: 25, lengthMenu: [5, 10, 25, 50, 100, 250], order: [[0, 'desc']], autoWidth: false,
         language: { search: 'Cari:', lengthMenu: 'Tampil _MENU_', info: '_START_–_END_ dari _TOTAL_ pasien', infoEmpty: '0 pasien', infoFiltered: '(disaring dari _MAX_)', zeroRecords: 'Tidak ada data yang cocok', emptyTable: 'Tidak ada pasien rawat inap pada periode ini', paginate: { previous: '‹', next: '›' } },
         columns: [
           { data: 'urut', render: (d, t, r) => t === 'display' ? `<span class="fw-semibold">${esc(tglIndo(r.masuk))}</span> <span class="small text-muted">${esc(r.jam)}</span>` : d },

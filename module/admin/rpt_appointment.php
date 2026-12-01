@@ -462,7 +462,7 @@ require '../../controller/view.php';
         data: [],
         deferRender: true, // hanya baris yang tampil yang dibuat DOM-nya
         pageLength: 25,
-        lengthMenu: [10, 25, 50, 100],
+        lengthMenu: [5, 10, 25, 50, 100, 250],
         order: [[0, 'desc']],
         autoWidth: false,
         language: {
