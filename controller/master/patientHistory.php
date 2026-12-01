@@ -255,11 +255,17 @@ foreach ($visits as $i => $v):
                      </div>
                      <div class="row g-3 small">
                         <div class="col-md-6">
+                           <?php
+                           // keluhan_penyerta kosong -> anamnesa berisi keluhan utama dari pendaftaran/skrining (lihat module/admin/riwayat.php)
+                           $phKeluhan = trim((string) ($v['keluhan_penyerta'] ?? ''));
+                           $phAnamnesa = trim((string) ($v['anamnesa'] ?? ''));
+                           if ($phKeluhan === '') [$phKeluhan, $phAnamnesa] = [$phAnamnesa, ''];
+                           ?>
                            <div class="rw-field"><span>Keluhan utama</span>
-                              <div><?= nl2br(e($v['keluhan_penyerta'])) ?></div>
+                              <div><?= nl2br(e($phKeluhan)) ?></div>
                            </div>
                            <div class="rw-field"><span>Anamnesa</span>
-                              <div><?= nl2br(e($v['anamnesa'])) ?></div>
+                              <div><?= nl2br(e($phAnamnesa)) ?></div>
                            </div>
                         </div>
                         <div class="col-md-6">

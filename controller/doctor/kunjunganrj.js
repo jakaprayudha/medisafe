@@ -65,8 +65,15 @@ $(function () {
             APP.cetak("#suhu", d.suhu || "0");
             APP.cetak("#saturasi", d.saturasi && d.saturasi !== "0" ? d.saturasi : ""); // opsional: kosong bila belum diisi
             APP.cetak("#lingkarPerut", d.lingkar_perut || "0");
-            APP.cetak("#keluhan_penyerta", d.keluhan || "");
-            APP.cetak("#keluhan_utama", d.anamnesa || "");
+            // keluhan dari pendaftaran/skrining tersimpan di kolom anamnesa; selama Keluhan Utama (keluhan_penyerta) belum
+            // pernah diisi, tampilkan di kotak Keluhan Utama (sama seperti pasien BPJS), bukan di kotak Anamnese
+            if (d.keluhan) {
+              APP.cetak("#keluhan_penyerta", d.keluhan);
+              APP.cetak("#keluhan_utama", d.anamnesa || "");
+            } else {
+              APP.cetak("#keluhan_penyerta", d.anamnesa || "");
+              APP.cetak("#keluhan_utama", "");
+            }
             APP.cetak("#tindakan", d.tindakan || "");
             APP.cetak("#status_pasien", "UMUM");
             if (d.kondisi_masuk) $("#kondisi_masuk").val(d.kondisi_masuk).trigger("change");
