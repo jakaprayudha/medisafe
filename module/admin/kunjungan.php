@@ -168,9 +168,9 @@ $h = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
                             </div>
                           </div>
                           <div class="col-6 col-md-3 col-xl-2">
-                            <label for="saturasi">Saturasi <span class="text-danger">*</span></label>
+                            <label for="saturasi">Saturasi</label>
                             <div class="input-group">
-                              <input type="number" inputmode="numeric" id="saturasi" name="saturasi" class="form-control" min="50" max="100" step="1" required>
+                              <input type="number" inputmode="numeric" id="saturasi" name="saturasi" class="form-control" min="50" max="100" step="1" placeholder="opsional">
                               <span class="input-group-text">SpO₂ %</span>
                             </div>
                           </div>

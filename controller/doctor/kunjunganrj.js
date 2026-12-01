@@ -63,7 +63,7 @@ $(function () {
             APP.cetak("#respRate", d.resp_rate || "0");
             APP.cetak("#heartRate", d.heart_rate || "0");
             APP.cetak("#suhu", d.suhu || "0");
-            APP.cetak("#saturasi", d.saturasi || "0");
+            APP.cetak("#saturasi", d.saturasi && d.saturasi !== "0" ? d.saturasi : ""); // opsional: kosong bila belum diisi
             APP.cetak("#lingkarPerut", d.lingkar_perut || "0");
             APP.cetak("#keluhan_penyerta", d.keluhan || "");
             APP.cetak("#keluhan_utama", d.anamnesa || "");
@@ -122,7 +122,7 @@ $(function () {
               APP.cetak("#respRate", d.respRate || "0");
               APP.cetak("#heartRate", d.heartRate || "0");
               APP.cetak("#suhu", d.suhu || "0");
-              APP.cetak("#saturasi", d.saturasi || "0");
+              APP.cetak("#saturasi", d.saturasi && d.saturasi !== "0" ? d.saturasi : ""); // opsional: kosong bila belum diisi
               APP.cetak("#keluhan_penyerta", d.keluhan || "");
               //   APP.cetakhtml("#idUmur", d.umur);
               //   APP.cetakhtml("#nomor_bpjs", d.noKartu);
@@ -146,7 +146,7 @@ $(function () {
               APP.cetak("#respRate", d.respRate || "0");
               APP.cetak("#heartRate", d.heartRate || "0");
               APP.cetak("#suhu", d.suhu);
-              APP.cetak("#saturasi", d.saturasi);
+              APP.cetak("#saturasi", d.saturasi && d.saturasi !== "0" ? d.saturasi : "");
               APP.cetak("#keluhan_penyerta", d.keluhan || "");
               APP.cetak("#keluhan_utama", d.anamnesa || "");
               APP.cetak("#tindakan", d.tindakan || "");
@@ -404,7 +404,6 @@ $(function () {
       "respRate",
       "heartRate",
       "suhu",
-      "saturasi",
       "bmi",
       "bmiKet"
     ];
@@ -456,6 +455,14 @@ $(function () {
     }
 
     if (!isValid) return;
+
+    // saturasi tidak wajib, tetapi bila diisi harus 50-100
+    const sat = $("#saturasi");
+    if (sat.length && sat.val() !== "" && !sat[0].checkValidity()) {
+      Swal.fire({ icon: "warning", title: "Saturasi tidak valid", text: "Saturasi (SpO₂) diisi 50–100 %, atau kosongkan.", confirmButtonText: "OK" })
+        .then(() => { sat.trigger("focus"); sat[0].reportValidity(); });
+      return;
+    }
 
     const data = $("#formPemeriksaan").serialize();
 
