@@ -66,7 +66,9 @@ $riwayat_penyakit_sekarang = $_POST['riwayat_penyakit_sekarang'] ?? null;
 $riwayat_pengobatan = $_POST['riwayat_pengobatan'] ?? null;
 $tindakan = $_POST['tindakan'] ?? null;
 $edukasi = $_POST['edukasi'] ?? null;
-$saturasi = $_POST['saturasi'] ?? null;
+// saturasi tidak wajib: kosong / 0 / di luar 50-100 disimpan NULL (dulu "" atau 0 ikut tersimpan)
+$saturasi = str_replace(',', '.', trim((string) ($_POST['saturasi'] ?? '')));
+$saturasi = (is_numeric($saturasi) && (float) $saturasi >= 50 && (float) $saturasi <= 100) ? (string) (0 + $saturasi) : null;
 $nomor_visit = $_POST['nomor_visit'];
 $id_patient = $_POST['id_patient'];
 $nmKategori = $_POST['nmKategori'];
