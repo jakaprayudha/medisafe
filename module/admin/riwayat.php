@@ -293,14 +293,22 @@ $isi = fn($v) => trim((string) ($v ?? '')) !== '' ? nl2br($e(trim((string) $v)))
                                       </div>
                                     </div>
 
+                                    <?php
+                                    // Pendaftaran / skrining TTV / form persalinan menyimpan keluhan utama di kolom anamnesa, sedangkan form
+                                    // pemeriksaan dokter menyimpannya di keluhan_penyerta (anamnese di anamnesa). Bila keluhan_penyerta
+                                    // kosong, isi anamnesa adalah keluhan utama (dulu tampil terbalik di bawah "Anamnesa").
+                                    $rwKeluhan = trim((string) ($row['keluhan_penyerta'] ?? ''));
+                                    $rwAnamnesa = trim((string) ($row['anamnesa'] ?? ''));
+                                    if ($rwKeluhan === '') [$rwKeluhan, $rwAnamnesa] = [$rwAnamnesa, ''];
+                                    ?>
                                     <div class="border rounded p-3 small">
                                       <div class="mb-2">
                                         <strong>Keluhan Utama</strong>
-                                        <div class="text-muted"><?= $isi($row['keluhan_penyerta'] ?? '') ?></div>
+                                        <div class="text-muted"><?= $isi($rwKeluhan) ?></div>
                                       </div>
                                       <div class="mb-2">
                                         <strong>Anamnesa</strong>
-                                        <div class="text-muted"><?= $isi($row['anamnesa'] ?? '') ?></div>
+                                        <div class="text-muted"><?= $isi($rwAnamnesa) ?></div>
                                       </div>
                                       <div class="mb-2">
                                         <strong>Diagnosa Utama</strong>
