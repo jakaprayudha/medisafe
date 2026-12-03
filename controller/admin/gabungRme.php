@@ -251,10 +251,17 @@ try {
       if (preg_match('/^\d{13,16}$/', $kw)) {
          // NIK / no. BPJS: pencarian tepat memakai index
          $rows = gQ($koneksi, "SELECT " . G_KOLOM . " FROM ms_patient WHERE id_customer = ? AND (patient_nik = ? OR patient_bpjs = ?) LIMIT 30", 'iss', [$idc, $kw, $kw]);
+      } elseif (preg_match('/^[0-9.\-\/]+$/', $kw)) {
+         // angka (no. RM / awal NIK / awal no. BPJS): cocok awalan -> index terpakai (dulu LIKE '%..%' di 4 kolom = scan semua pasien)
+         $awal = addcslashes($kw, '%_\\') . '%';
+         $rows = gQ($koneksi, "SELECT " . G_KOLOM . " FROM ms_patient WHERE id_customer = ? AND (nomor_rm LIKE ? OR patient_nik LIKE ? OR patient_bpjs LIKE ?)
+            ORDER BY (nomor_rm = ?) DESC, nomor_rm LIMIT 30", 'issss', [$idc, $awal, $awal, $awal, $kw]);
       } else {
+         // teks: awalan nomor RM (mis. "RM00") atau nama memuat kata kunci
          $like = '%' . addcslashes($kw, '%_\\') . '%';
-         $rows = gQ($koneksi, "SELECT " . G_KOLOM . " FROM ms_patient WHERE id_customer = ? AND (nomor_rm = ? OR nomor_rm LIKE ? OR patient_name LIKE ? OR patient_nik LIKE ? OR patient_bpjs LIKE ?)
-            ORDER BY (nomor_rm = ?) DESC, patient_name LIMIT 30", 'issssss', [$idc, $kw, $like, $like, $like, $like, $kw]);
+         $awal = addcslashes($kw, '%_\\') . '%';
+         $rows = gQ($koneksi, "SELECT " . G_KOLOM . " FROM ms_patient WHERE id_customer = ? AND (nomor_rm LIKE ? OR patient_name LIKE ?)
+            ORDER BY (nomor_rm = ?) DESC, patient_name LIMIT 30", 'isss', [$idc, $awal, $like, $kw]);
       }
       // jumlah RM lain dengan identitas valid yang sama
       $nik = $bpjs = [];
@@ -321,6 +328,9 @@ try {
 
    gJawab(['status' => 'error', 'message' => 'Aksi tidak dikenal.'], 400);
 } catch (Throwable $e) {
-   error_log('[gabungRme] ' . $e->getMessage());
-   gJawab(['status' => 'error', 'message' => 'Terjadi kesalahan server. Silakan coba lagi.'], 500);
+   // kegagalan yang bisa ditindaklanjuti petugas (lihat gabungRmeProses.php) ditampilkan apa adanya
+   if (class_exists('GabungGagal', false) && $e instanceof GabungGagal) gJawab(['status' => 'error', 'message' => $e->getMessage()], 409);
+   $ref = date('His') . '-' . substr(md5($e->getMessage() . microtime()), 0, 6);
+   error_log("[gabungRme] ref $ref: " . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+   gJawab(['status' => 'error', 'message' => "Terjadi kesalahan server (ref $ref). Tidak ada data yang diubah. Laporkan kode ref ini ke admin sistem."], 500);
 }

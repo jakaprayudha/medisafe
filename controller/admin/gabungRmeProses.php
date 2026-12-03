@@ -10,12 +10,48 @@
  *  4. Perbarui nomor_rm di tabel RME yang menyimpan nomor RM, HANYA untuk kunjungan yang dipindah
  *     (nomor_rm tidak unik dalam satu faskes, jadi tidak boleh update berdasarkan nomor RM saja).
  *  5. Lengkapi kolom identitas RM utama yang kosong dari RM yang digabung; catat RM lama di nomor_rm_any.
- *  6. Simpan cadangan (baris pasien lengkap + daftar kunjungan) ke logs/merge_rme/, baru hapus pasien lama.
+ *  6. Simpan cadangan (baris pasien lengkap + daftar kunjungan) ke tabel merge_rme_backup (dalam transaksi yang sama),
+ *     baru hapus pasien lama. Salinan berkas di logs/merge_rme/ hanya tambahan bila folder bisa ditulis.
+ *
+ * Perbaikan (Des 2026):
+ *  - Cadangan dulu WAJIB ditulis ke logs/merge_rme/. Folder logs/ tidak ikut repo dan server deploy sebagai root,
+ *    sehingga PHP tidak bisa membuat foldernya -> SETIAP penggabungan gagal dengan pesan umum "kesalahan server".
+ *    Kini cadangan masuk tabel merge_rme_backup (migrations/20261203_merge_rme_backup.sql, dibuat otomatis).
+ *  - Pesan kegagalan yang bisa ditindaklanjuti (GabungGagal) kini sampai ke petugas, bukan "kesalahan server".
+ *  - pasien_gizi (id_patient) belum ikut dipindah -> asesmen gizi yatim setelah RM dihapus.
+ *  - UPDATE dijalankan sekali per tabel untuk semua RM yang digabung (dulu sekali per tabel per RM: puluhan
+ *    query x N RM di dalam transaksi yang mengunci baris pasien).
  */
+
+/** Kegagalan yang pesannya aman & berguna ditampilkan ke petugas. */
+class GabungGagal extends RuntimeException
+{
+}
+
+/** Tabel cadangan penggabungan (CREATE TABLE = commit implisit, jadi dipanggil SEBELUM transaksi). */
+function gSiapkanCadangan(mysqli $db): void
+{
+   static $sudah = false;
+   if ($sudah) return;
+   $db->query("CREATE TABLE IF NOT EXISTS merge_rme_backup (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+      id_customer INT NOT NULL,
+      id_patient_utama INT NOT NULL,
+      nomor_rm_utama VARCHAR(50) NULL,
+      nomor_rm_digabung VARCHAR(255) NULL,
+      data LONGTEXT NOT NULL,
+      oleh VARCHAR(100) NULL,
+      created_at DATETIME NOT NULL,
+      PRIMARY KEY (id),
+      KEY idx_customer (id_customer, created_at),
+      KEY idx_utama (id_patient_utama)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+   $sudah = true;
+}
 
 /** Tabel yang menyimpan id_patient. */
 const G_TABEL_ID = ['pasien_visit', 'visit_cppt', 'permintaan_ranap', 'surat_sakit', 'surat_berobat', 'surat_kematian',
-   'surat_pemeriksaan_mata', 'surat_rawat_inap', 'surat_sehat', 'pasien_surat_ranap', 'pasien_ttd_pernyataan'];
+   'surat_pemeriksaan_mata', 'surat_rawat_inap', 'surat_sehat', 'pasien_surat_ranap', 'pasien_ttd_pernyataan', 'pasien_gizi'];
 
 /** Tabel yang menyimpan nomor_rm + kolom kunjungan (berisi visit_ID). */
 const G_TABEL_RM = ['buku_kia' => 'nomor_visit', 'ekg_results' => 'visit_ID', 'ibu_hamil_header' => 'visit_ID', 'kb_card' => 'visit_ID',
@@ -92,6 +128,7 @@ function gProsesGabung(mysqli $db, int $idc, int $utamaId, array $gabungIds, str
 {
    $semua = array_merge([$utamaId], $gabungIds);
    $ada = gKolomAda($db, array_values(array_unique(array_merge(G_TABEL_ID, array_keys(G_TABEL_RM)))));
+   gSiapkanCadangan($db);
 
    if (!$db->begin_transaction()) throw new RuntimeException('Transaksi gagal dimulai.');
    try {
@@ -152,44 +189,57 @@ function gProsesGabung(mysqli $db, int $idc, int $utamaId, array $gabungIds, str
       $utamaStr = (string) $utamaId;
       $rmUtama = (string) $utama['nomor_rm'];
 
+      $gStr = array_map('strval', $gabungIds);
+      $inG = gIn(count($gStr));
+
+      // daftar kunjungan yang dipindah per RM lama (untuk tabel bernomor RM & cadangan) - satu query
+      $kunjPer = array_fill_keys($gabungIds, []);
+      foreach (gQ($db, "SELECT id_patient, visit_ID FROM pasien_visit WHERE id_patient IN ($inG) AND id_customer = ?",
+         str_repeat('s', count($gStr)) . 'i', array_merge($gStr, [$idc])) as $r) {
+         if ((string) $r['visit_ID'] !== '') $kunjPer[(int) $r['id_patient']][] = (string) $r['visit_ID'];
+      }
+
+      // 3. tabel ber-id_patient: satu UPDATE per tabel untuk semua RM (id_patient unik global; pasien_visit tetap dibatasi faskes)
+      $hitTabel = [];
+      foreach (G_TABEL_ID as $tb) {
+         if (!isset($ada[$tb]['id_patient'])) continue;
+         $n = $tb === 'pasien_visit'
+            ? gExec($db, "UPDATE pasien_visit SET id_patient = ? WHERE id_patient IN ($inG) AND id_customer = ?", 's' . str_repeat('s', count($gStr)) . 'i', array_merge([$utamaStr], $gStr, [$idc]))
+            : gExec($db, "UPDATE `$tb` SET id_patient = ? WHERE id_patient IN ($inG)", 's' . str_repeat('s', count($gStr)), array_merge([$utamaStr], $gStr));
+         if ($n) $hitTabel[$tb] = $n;
+      }
+
+      // 4. tabel ber-nomor_rm: hanya baris milik kunjungan yang dipindah (nomor_rm tidak unik dalam faskes)
+      $hitRm = [];
       foreach ($gabungIds as $i) {
-         $t = $p[$i];
-         $iStr = (string) $i;
-         // daftar kunjungan yang dipindah (untuk tabel bernomor RM & cadangan)
-         $kunj = array_column(gQ($db, "SELECT visit_ID FROM pasien_visit WHERE id_patient = ? AND id_customer = ?", 'si', [$iStr, $idc]), 'visit_ID');
-         $kunj = array_values(array_filter(array_map('strval', $kunj), 'strlen'));
-         $hit = [];
-
-         // 3. tabel ber-id_patient (id_patient unik global, jadi aman tanpa filter faskes; pasien_visit tetap dibatasi faskes)
-         foreach (G_TABEL_ID as $tb) {
-            if (!isset($ada[$tb]['id_patient'])) continue;
-            $n = $tb === 'pasien_visit'
-               ? gExec($db, "UPDATE pasien_visit SET id_patient = ? WHERE id_patient = ? AND id_customer = ?", 'ssi', [$utamaStr, $iStr, $idc])
-               : gExec($db, "UPDATE `$tb` SET id_patient = ? WHERE id_patient = ?", 'ss', [$utamaStr, $iStr]);
-            if ($n) $hit[$tb] = ($hit[$tb] ?? 0) + $n;
-         }
-
-         // 4. tabel ber-nomor_rm: hanya baris milik kunjungan yang dipindah
-         $rmLama = (string) $t['nomor_rm'];
-         if ($kunj && $rmLama !== $rmUtama) {
-            foreach (G_TABEL_RM as $tb => $kol) {
-               $kv = $ada[$tb][strtolower($kol)] ?? null;
-               if (!$kv || !isset($ada[$tb]['nomor_rm'])) continue;
-               foreach (array_chunk($kunj, 300) as $c) {
-                  $n = gExec($db, "UPDATE `$tb` SET nomor_rm = ? WHERE nomor_rm = ? AND `$kv` IN (" . gIn(count($c)) . ")",
-                     'ss' . str_repeat('s', count($c)), array_merge([$rmUtama, $rmLama], $c));
-                  if ($n) $hit[$tb] = ($hit[$tb] ?? 0) + $n;
-               }
+         $rmLama = (string) $p[$i]['nomor_rm'];
+         $kunj = $kunjPer[$i];
+         if (!$kunj || $rmLama === $rmUtama) continue;
+         foreach (G_TABEL_RM as $tb => $kol) {
+            $kv = $ada[$tb][strtolower($kol)] ?? null;
+            if (!$kv || !isset($ada[$tb]['nomor_rm'])) continue;
+            foreach (array_chunk($kunj, 300) as $c) {
+               $n = gExec($db, "UPDATE `$tb` SET nomor_rm = ? WHERE `$kv` IN (" . gIn(count($c)) . ") AND nomor_rm = ?",
+                  's' . str_repeat('s', count($c)) . 's', array_merge([$rmUtama], $c, [$rmLama]));
+               if ($n) $hitRm[$i][$tb] = ($hitRm[$i][$tb] ?? 0) + $n;
             }
          }
-
-         // sisa kunjungan di RM lama harus nol sebelum dihapus
-         $sisa = (int) (gQ($db, "SELECT COUNT(*) n FROM pasien_visit WHERE id_patient = ?", 's', [$iStr])[0]['n'] ?? 0);
-         if ($sisa > 0) throw new RuntimeException("Masih ada $sisa kunjungan di RM {$t['nomor_rm']} (faskes lain?). Penggabungan dibatalkan.");
-
-         $cadangan['digabung'][] = ['pasien' => $t, 'kunjungan' => $kunj, 'dipindah' => $hit];
-         $ringkas[] = ['rm' => $rmLama, 'nama' => $t['patient_name'], 'kunjungan' => count($kunj), 'tabel' => $hit];
       }
+
+      // sisa kunjungan di RM lama harus nol sebelum dihapus
+      foreach (gQ($db, "SELECT id_patient, COUNT(*) n FROM pasien_visit WHERE id_patient IN ($inG) GROUP BY id_patient",
+         str_repeat('s', count($gStr)), $gStr) as $r) {
+         throw new GabungGagal("Masih ada {$r['n']} kunjungan di RM {$p[(int) $r['id_patient']]['nomor_rm']} yang tercatat di faskes lain. Penggabungan dibatalkan.");
+      }
+
+      foreach ($gabungIds as $i) {
+         $t = $p[$i];
+         $hit = $hitRm[$i] ?? [];
+         if ($kunjPer[$i]) $hit = ['pasien_visit' => count($kunjPer[$i])] + $hit;
+         $cadangan['digabung'][] = ['pasien' => $t, 'kunjungan' => $kunjPer[$i], 'dipindah' => $hit];
+         $ringkas[] = ['rm' => (string) $t['nomor_rm'], 'nama' => $t['patient_name'], 'kunjungan' => count($kunjPer[$i]), 'tabel' => $hit];
+      }
+      $cadangan['dipindah_per_tabel'] = $hitTabel;
 
       // 5. lengkapi identitas RM utama + catat RM lama
       $set = [];
@@ -233,17 +283,15 @@ function gProsesGabung(mysqli $db, int $idc, int $utamaId, array $gabungIds, str
             str_repeat('s', count($val)) . 'ii', array_merge($val, [$utamaId, $idc]));
       }
 
-      // 6. cadangan dulu (wajib berhasil), baru hapus
-      $dir = dirname(__DIR__, 2) . '/logs/merge_rme';
-      if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) throw new RuntimeException('Folder cadangan logs/merge_rme tidak dapat dibuat.');
-      if (!is_file("$dir/.htaccess")) @file_put_contents("$dir/.htaccess", "Require all denied\nDeny from all\n");
-      $baris = json_encode($cadangan, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
-      if (@file_put_contents("$dir/" . date('Y-m') . '.jsonl', $baris, FILE_APPEND | LOCK_EX) === false) {
-         throw new RuntimeException('Cadangan gagal ditulis ke logs/merge_rme. Penggabungan dibatalkan.');
-      }
+      // 6. cadangan dulu (wajib berhasil; di DB, dalam transaksi yang sama), baru hapus
+      $baris = json_encode($cadangan, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+      if ($baris === false) throw new RuntimeException('Cadangan gagal disusun: ' . json_last_error_msg());
+      gExec($db, "INSERT INTO merge_rme_backup (id_customer, id_patient_utama, nomor_rm_utama, nomor_rm_digabung, data, oleh, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+         'iisssss', [$idc, $utamaId, $rmUtama, mb_substr(implode(', ', array_column($ringkas, 'rm')), 0, 255), $baris, $oleh, date('Y-m-d H:i:s')]);
+      $idCadangan = (int) $db->insert_id;
       $hapus = gExec($db, "DELETE FROM ms_patient WHERE id_customer = ? AND id_patient IN (" . gIn(count($gabungIds)) . ")",
          'i' . str_repeat('i', count($gabungIds)), array_merge([$idc], $gabungIds));
-      if ($hapus !== count($gabungIds)) throw new RuntimeException('Jumlah RM terhapus tidak sesuai. Penggabungan dibatalkan.');
+      if ($hapus !== count($gabungIds)) throw new GabungGagal('Jumlah RM terhapus tidak sesuai (mungkin sedang digabung petugas lain). Penggabungan dibatalkan.');
 
       if (!$db->commit()) throw new RuntimeException('Commit gagal.');
    } catch (Throwable $e) {
@@ -251,10 +299,17 @@ function gProsesGabung(mysqli $db, int $idc, int $utamaId, array $gabungIds, str
       throw $e;
    }
 
+   // salinan berkas hanya tambahan (folder logs/ belum tentu bisa ditulis PHP di server)
+   $dir = dirname(__DIR__, 2) . '/logs/merge_rme';
+   if (is_dir($dir) || @mkdir($dir, 0750, true)) {
+      if (!is_file("$dir/.htaccess")) @file_put_contents("$dir/.htaccess", "Require all denied\nDeny from all\n");
+      @file_put_contents("$dir/" . date('Y-m') . '.jsonl', $baris . "\n", FILE_APPEND | LOCK_EX);
+   }
+
    error_log("[gabungRme] faskes $idc: RM " . implode(',', array_column($ringkas, 'rm')) . " digabung ke $rmUtama (#$utamaId) oleh $oleh");
    require_once __DIR__ . '/../../utility/activityLog.php';
    logAktivitas($db, 'rme', 'gabung', ['tipe' => 'pasien', 'id' => $utamaId, 'label' => $rmUtama . ' · ' . $utama['patient_name']],
-      'RM ' . implode(', ', array_column($ringkas, 'rm')) . ' digabung ke ' . $rmUtama . ($paksa ? ' (dipaksa walau ada peringatan)' : '') . '. Cadangan: logs/merge_rme/' . date('Y-m') . '.jsonl',
+      'RM ' . implode(', ', array_column($ringkas, 'rm')) . ' digabung ke ' . $rmUtama . ($paksa ? ' (dipaksa walau ada peringatan)' : '') . '. Cadangan: merge_rme_backup #' . $idCadangan,
       ['digabung' => $ringkas, 'peringatan' => $peringatan], ['utama' => ['id' => $utamaId, 'rm' => $rmUtama, 'nama' => $utama['patient_name']], 'dilengkapi' => $diisi], $idc);
    return ['status' => 'success', 'message' => count($gabungIds) . ' RM berhasil digabung ke RM ' . $rmUtama . '.',
       'utama' => ['id' => $utamaId, 'rm' => $rmUtama, 'nama' => $utama['patient_name']], 'digabung' => $ringkas, 'dilengkapi' => $diisi];
