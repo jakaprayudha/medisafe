@@ -14,10 +14,11 @@ $jenis = strtoupper(trim($input['jenis_layanan'] ?? '')); // BPJS / UMUM
 $nama  = trim($input['nama_pasien'] ?? '');
 $idPoli = (int)($input['id_poli'] ?? 0);
 
-if (!$jenis || !$nama || !$idPoli) {
+if (!$jenis) {
+   http_response_code(400);
    echo json_encode([
       'status' => 'error',
-      'message' => 'Data tidak lengkap'
+      'message' => 'Jenis layanan wajib dipilih'
    ]);
    exit;
 }
@@ -27,9 +28,16 @@ if (!$jenis || !$nama || !$idPoli) {
 ========================= */
 if ($jenis === 'BPJS') {
    $prefix = 'B';
+   if ($nama === '') {
+      $nama = 'Pasien Baru BPJS';
+   }
 } elseif ($jenis === 'UMUM') {
    $prefix = 'U';
+   if ($nama === '') {
+      $nama = 'Pasien Umum';
+   }
 } else {
+   http_response_code(400);
    echo json_encode([
       'status' => 'error',
       'message' => 'Jenis layanan tidak valid'

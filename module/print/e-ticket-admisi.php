@@ -1,19 +1,49 @@
 <?php
 require '../../database/connect.php';
-$no_antrian = $_GET['no_antrian'] ?? '-';
-$nama       = $_GET['nama'] ?? '-';
-$poli       = $_GET['poli'] ?? '-';
-$checkpoli = mysqli_query($koneksi, "SELECT poli_name FROM ms_poli WHERE id_poli = '$poli'");
-if ($row = mysqli_fetch_assoc($checkpoli)) {
-    $poli = $row['poli_name'];
+
+$id_customer = (int) ($_SESSION['id_customer'] ?? 0);
+$no_antrian  = trim((string) ($_GET['no_antrian'] ?? '-'));
+$layanan     = trim((string) ($_GET['layanan'] ?? 'Layanan Admisi'));
+$nama        = trim((string) ($_GET['nama'] ?? ''));
+$poli        = trim((string) ($_GET['poli'] ?? ''));
+$dokter      = trim((string) ($_GET['dokter'] ?? ''));
+
+$clinicName = 'KLINIK';
+if ($id_customer > 0 && ($stClinic = $koneksi->prepare("SELECT clinic_name FROM setting_clinic WHERE id_customer = ? LIMIT 1"))) {
+  $stClinic->bind_param('i', $id_customer);
+  $stClinic->execute();
+  if ($rowClinic = $stClinic->get_result()->fetch_assoc()) {
+    if (!empty($rowClinic['clinic_name'])) {
+      $clinicName = $rowClinic['clinic_name'];
+    }
+  }
+  $stClinic->close();
 }
 
+if ($poli !== '' && ctype_digit($poli)) {
+  $idPoli = (int) $poli;
+  $poli = '';
+  if ($idPoli > 0 && ($stPoli = $koneksi->prepare("SELECT poli_name FROM ms_poli WHERE id_poli = ? LIMIT 1"))) {
+    $stPoli->bind_param('i', $idPoli);
+    $stPoli->execute();
+    if ($rowPoli = $stPoli->get_result()->fetch_assoc()) {
+      $poli = (string) ($rowPoli['poli_name'] ?? '');
+    }
+    $stPoli->close();
+  }
+}
+
+if ($nama === '-') $nama = '';
+if ($poli === '-' || $poli === '0') $poli = '';
+if ($dokter === '-') $dokter = '';
+
+session_write_close();
 date_default_timezone_set('Asia/Jakarta');
 $tanggal = date('d-m-Y');
 $jam     = date('H:i');
 ?>
 <!doctype html>
-<html>
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <title>Cetak Tiket Antrean</title>
@@ -52,23 +82,31 @@ $jam     = date('H:i');
 
 <body onload="window.print()">
 
-<div class="title">KLINIK</div>
-<div>Layanan Admisi</div>
+<div class="title"><?= htmlspecialchars($clinicName, ENT_QUOTES, 'UTF-8') ?></div>
+<div><?= htmlspecialchars($layanan, ENT_QUOTES, 'UTF-8') ?></div>
 
 <div class="line"></div>
 
 <div>Nomor Antrean</div>
-<div class="queue"><?= htmlspecialchars($no_antrian) ?></div>
+<div class="queue"><?= htmlspecialchars($no_antrian, ENT_QUOTES, 'UTF-8') ?></div>
 
+<?php if ($nama !== ''): ?>
 <div class="line"></div>
-
 <div>Nama</div>
-<strong><?= htmlspecialchars($nama) ?></strong>
+<strong><?= htmlspecialchars($nama, ENT_QUOTES, 'UTF-8') ?></strong>
+<?php endif; ?>
 
+<?php if ($poli !== ''): ?>
 <div class="line"></div>
-
 <div>Poli</div>
-<strong><?= htmlspecialchars($poli) ?></strong>
+<strong><?= htmlspecialchars($poli, ENT_QUOTES, 'UTF-8') ?></strong>
+<?php endif; ?>
+
+<?php if ($dokter !== ''): ?>
+<div class="line"></div>
+<div>Dokter</div>
+<strong><?= htmlspecialchars($dokter, ENT_QUOTES, 'UTF-8') ?></strong>
+<?php endif; ?>
 
 <div class="line"></div>
 
@@ -76,7 +114,7 @@ $jam     = date('H:i');
 
 <div class="footer">
   Harap menunggu panggilan<br>
-  Terima kasih 🙏
+  Terima kasih
 </div>
 
 </body>
