@@ -7,6 +7,7 @@ $layanan     = trim((string) ($_GET['layanan'] ?? 'Layanan Admisi'));
 $nama        = trim((string) ($_GET['nama'] ?? ''));
 $poli        = trim((string) ($_GET['poli'] ?? ''));
 $dokter      = trim((string) ($_GET['dokter'] ?? ''));
+$isEmbed     = isset($_GET['embed']) && $_GET['embed'] === '1';
 
 $clinicName = 'KLINIK';
 if ($id_customer > 0 && ($stClinic = $koneksi->prepare("SELECT clinic_name FROM setting_clinic WHERE id_customer = ? LIMIT 1"))) {
@@ -80,7 +81,7 @@ $jam     = date('H:i');
 </style>
 </head>
 
-<body onload="window.print()">
+<body<?= $isEmbed ? '' : ' onload="window.print()"' ?>>
 
 <div class="title"><?= htmlspecialchars($clinicName, ENT_QUOTES, 'UTF-8') ?></div>
 <div><?= htmlspecialchars($layanan, ENT_QUOTES, 'UTF-8') ?></div>
