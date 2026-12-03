@@ -29,9 +29,14 @@
     function renderHasil(q) {
         const box = $id('pdHasil');
         if (!hasil.length) {
-            box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
-              <button type="button" class="btn btn-sm btn-primary" data-baru="bpjs"><i class="fas fa-id-card me-1"></i>Pasien baru (cek BPJS)</button>
-              <a class="btn btn-sm btn-outline-secondary" href="module/admisi/registrasi-new">Daftar manual</a></div></div>`;
+            if (window.KIOSK_MODE) {
+                box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
+                  <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Pasien Baru BPJS</button></div></div>`;
+            } else {
+                box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
+                  <button type="button" class="btn btn-sm btn-primary" data-baru="bpjs"><i class="fas fa-id-card me-1"></i>Pasien baru (cek BPJS)</button>
+                  <a class="btn btn-sm btn-outline-secondary" href="module/admisi/registrasi-new">Daftar manual</a></div></div>`;
+            }
         } else {
             box.innerHTML = hasil.map((r, i) => `<div class="pd-item ${i === idx ? 'aktif' : ''}" data-i="${i}">
               <span class="pd-ava ${r.jk === 'Perempuan' ? 'p' : ''}">${esc(inisial(r.nama))}</span>
@@ -75,6 +80,7 @@
     $id('pdHasil').addEventListener('mousedown', e => {
         const it = e.target.closest('.pd-item');
         if (it) { e.preventDefault(); pilihPasien(hasil[+it.dataset.i].id); return; }
+        if (e.target.closest('[data-kiosk-baru]')) { e.preventDefault(); if (typeof window.ON_KIOSK_PASIEN_BARU === 'function') window.ON_KIOSK_PASIEN_BARU(); return; }
         if (e.target.closest('[data-baru]')) { e.preventDefault(); bukaPasienBaru($id('pdCari').value.trim()); }
     });
     $id('pdCari').addEventListener('blur', () => setTimeout(() => $id('pdHasil').classList.add('d-none'), 150));
@@ -84,6 +90,7 @@
     function pilihPasien(id) {
         $id('pdHasil').classList.add('d-none');
         $id('pdArea').classList.remove('d-none');
+        if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('loading', { id });
         $id('pdNama').textContent = 'Memuat…';
         $id('pdBpjsBox').className = 'pd-bpjs info mb-3';
         $id('pdBpjsBox').innerHTML = '<div class="pd-sk" style="height:56px"></div>';
@@ -91,13 +98,22 @@
         if (bpjsXhr) bpjsXhr.abort();
         B = null;
         getJSON(API, { aksi: 'detail', id }).done(res => {
-            if (!res || !res.success) { Swal.fire('Gagal', (res && res.message) || 'Data pasien tidak ditemukan.', 'error'); return; }
+            if (!res || !res.success) {
+                if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('reset', {});
+                Swal.fire('Gagal', (res && res.message) || 'Data pasien tidak ditemukan.', 'error');
+                return;
+            }
             P = res.data;
             tampilPasien();
             resetForm();
             cekBpjs();
-            window.scrollTo({ top: $id('pdArea').getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
-        }).fail(x => Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal memuat data pasien.', 'error'));
+            if (!window.KIOSK_MODE) {
+                window.scrollTo({ top: $id('pdArea').getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' });
+            }
+        }).fail(x => {
+            if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('reset', {});
+            Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal memuat data pasien.', 'error');
+        });
     }
     function tampilPasien() {
         $id('pdAva').textContent = inisial(P.nama);
@@ -123,22 +139,40 @@
         $id('pdHariIni').classList.toggle('d-none', !k.length);
         $id('pdHariIni').innerHTML = k.length ? '<i class="fas fa-triangle-exclamation me-1"></i><b>Sudah terdaftar hari ini:</b><ul class="mb-0 ps-3 mt-1">' +
             k.map(v => `<li>${esc(v.id_poli)} · ${esc(v.id_doctor || '-')} · antrian ${esc(v.visit_antrian || '-')}</li>`).join('') + '</ul>' : '';
+        if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('pasien', { P, B });
     }
     function bpjsBox(cls, html) { $id('pdBpjsBox').className = 'pd-bpjs ' + cls + ' mb-3'; $id('pdBpjsBox').innerHTML = html; }
     function cekBpjs() {
         if (!P.bpjs && !P.nik) {
-            bpjsBox('info', '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Pasien tidak memiliki NIK / no. BPJS valid — didaftarkan sebagai <b>pasien umum</b>.</div>');
+            if (window.KIOSK_MODE) {
+                bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-info me-1"></i>Data NIK / No. BPJS belum terdaftar</div>
+                  <div class="small text-muted mt-1">Silakan ambil antrean loket agar petugas dapat membantu verifikasi BPJS Anda.</div>
+                  <div class="mt-2"><button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button></div>`);
+            } else {
+                bpjsBox('info', '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Pasien tidak memiliki NIK / no. BPJS valid — didaftarkan sebagai <b>pasien umum</b>.</div>');
+            }
             terapkanPenjamin();
+            if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('bpjs', { P, B: { aktif: false } });
             return;
         }
         bpjsBox('info', '<div class="small text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Mengecek kepesertaan BPJS…</div>');
+        if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('checking_bpjs', { P });
         const id = P.id_patient;
         bpjsXhr = getJSON(API, { aksi: 'bpjs', id }).done(res => {
             if (!P || P.id_patient !== id) return;
             if (!res || !res.success) {
                 B = { aktif: false };
-                bpjsBox('no', `<div class="fw-semibold text-danger small"><i class="fas fa-circle-xmark me-1"></i>BPJS tidak dapat diverifikasi</div><div class="small">${esc((res && res.message) || 'Layanan BPJS tidak merespons.')}</div>
-                  <div class="small text-muted mt-1">Pasien bisa didaftarkan sebagai pasien umum. <a href="javascript:;" id="pdCekUlang">Cek ulang</a></div>`);
+                if (window.KIOSK_MODE) {
+                    bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-xmark me-1"></i>Kepesertaan BPJS belum dapat diverifikasi</div>
+                      <div class="small text-muted mt-1">Silakan coba cek ulang atau ambil antrean loket pendaftaran.</div>
+                      <div class="mt-2 d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="pdCekUlang"><i class="fas fa-rotate me-1"></i>Cek Ulang</button>
+                        <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button>
+                      </div>`);
+                } else {
+                    bpjsBox('no', `<div class="fw-semibold text-danger small"><i class="fas fa-circle-xmark me-1"></i>BPJS tidak dapat diverifikasi</div><div class="small">${esc((res && res.message) || 'Layanan BPJS tidak merespons.')}</div>
+                      <div class="small text-muted mt-1">Pasien bisa didaftarkan sebagai pasien umum. <a href="javascript:;" id="pdCekUlang">Cek ulang</a></div>`);
+                }
             } else {
                 B = Object.assign({ aktif: res.aktif, peringatan: res.peringatan, message: res.message, fktpLain: !!res.fktp_lain, faskes: res.faskes_login || {}, fktpOk: false }, res.data);
                 if (B.aktif) {
@@ -169,11 +203,21 @@
                 if (B.aktif && B.fktpLain) infoFktp();
             }
             terapkanPenjamin();
+            if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('bpjs', { P, B });
         }).fail((x, s) => {
             if (s === 'abort') return;
             B = { aktif: false };
-            bpjsBox('no', '<div class="small text-danger"><i class="fas fa-circle-exclamation me-1"></i>Gagal mengecek BPJS. <a href="javascript:;" id="pdCekUlang">Cek ulang</a></div>');
+            if (window.KIOSK_MODE) {
+                bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-exclamation me-1"></i>Gagal mengecek kepesertaan BPJS</div>
+                  <div class="mt-2 d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="pdCekUlang"><i class="fas fa-rotate me-1"></i>Cek Ulang</button>
+                    <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button>
+                  </div>`);
+            } else {
+                bpjsBox('no', '<div class="small text-danger"><i class="fas fa-circle-exclamation me-1"></i>Gagal mengecek BPJS. <a href="javascript:;" id="pdCekUlang">Cek ulang</a></div>');
+            }
             terapkanPenjamin();
+            if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('bpjs', { P, B });
         });
     }
     /* Peserta BPJS terdaftar di FKTP lain (bukan faskes login): beri tahu, pendaftaran tetap bisa dilanjutkan. */
@@ -346,13 +390,15 @@
 
     /* BMI */
     function hitungBmi() {
-        const tb = parseFloat($id('tinggiBadan').value), bb = parseFloat($id('beratBadan').value);
+        const elTb = $id('tinggiBadan'), elBb = $id('beratBadan'), elBmi = $id('bmi'), elKet = $id('bmiKet');
+        if (!elTb || !elBb || !elBmi || !elKet) return;
+        const tb = parseFloat(elTb.value), bb = parseFloat(elBb.value);
         if (tb >= 30 && bb > 0) {
             const bmi = bb / Math.pow(tb / 100, 2), ket = bmi < 18.5 ? 'Kurus' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Gemuk' : 'Obesitas';
-            $id('bmi').value = bmi.toFixed(2); $id('bmiKet').value = ket;
-        } else { $id('bmi').value = ''; $id('bmiKet').value = ''; }
+            elBmi.value = bmi.toFixed(2); elKet.value = ket;
+        } else { elBmi.value = ''; elKet.value = ''; }
     }
-    ['tinggiBadan', 'beratBadan'].forEach(i => $id(i).addEventListener('input', hitungBmi));
+    ['tinggiBadan', 'beratBadan'].forEach(i => { if ($id(i)) $id(i).addEventListener('input', hitungBmi); });
 
     function ringkas() {
         const poli = $id('nmPoli').value, dk = $id('namadokter').value, tipe = $id('typePasien').value;
@@ -378,12 +424,17 @@
             ['saturasiOksigen', 'SpO₂', 50, 100], ['tinggiBadan', 'tinggi badan', 30, 250], ['beratBadan', 'berat badan', 0.5, 350], ['lingkarPerut', 'lingkar perut', 20, 250]];
         const salah = [];
         VITAL.forEach(([k, nm, a, b]) => {
-            const el = $id(k), v = el.value.trim().replace(',', '.');
+            const el = $id(k);
+            if (!el) return;
+            const v = el.value.trim().replace(',', '.');
             if (v !== '' && (isNaN(+v) || +v < a || +v > b)) { el.classList.add('is-invalid'); salah.push(nm + ' ' + a + '–' + b); }
         });
         if (salah.length) err.push('nilai tidak wajar: ' + salah.join(', '));
-        const s = $id('sistole').value, d = $id('diastole').value;
-        if ((s && !d) || (!s && d)) tandai($id(s ? 'diastole' : 'sistole'), 'sistole & diastole diisi berpasangan');
+        const elSis = $id('sistole'), elDia = $id('diastole');
+        if (elSis && elDia) {
+            const s = elSis.value, d = elDia.value;
+            if ((s && !d) || (!s && d)) tandai($id(s ? 'diastole' : 'sistole'), 'sistole & diastole diisi berpasangan');
+        }
         $id('pdError').textContent = err.length ? 'Lengkapi: ' + err.join(', ') + '.' : '';
         $id('pdError').classList.toggle('d-none', !err.length);
         return !err.length;
@@ -405,12 +456,22 @@
         $.ajax({ type: 'POST', url: 'controller/admisi/services/prosesPendaftaranTunggal.php', dataType: 'json', data: formData })
             .done(res => {
                 if (res && res.success) {
-                    Swal.fire({
-                        icon: 'success', title: 'Pasien terdaftar',
-                        html: `<div class="small">${esc(P.nama)} · ${esc($id('nmPoli').value)}${$id('namadokter').value && sakit() ? ' · ' + esc($id('namadokter').value) : ''}</div>` +
-                            (res.antian ? `<div class="mt-2">Nomor antrian</div><div style="font-size:2.2rem;font-weight:800;color:#5d87ff">${esc(res.antian)}</div>` : ''),
-                        showDenyButton: true, confirmButtonText: '<i class="fas fa-user-plus me-1"></i>Daftar pasien lain', denyButtonText: 'Ke daftar registrasi', denyButtonColor: '#6c757d'
-                    }).then(r => { if (r.isDenied) location.assign('module/admisi/registrasi-poliklinik'); else batal(); });
+                    if (typeof window.ON_PENDAFTARAN_SUCCESS === 'function') {
+                        window.ON_PENDAFTARAN_SUCCESS(res, {
+                            nama: P ? P.nama : '',
+                            poli: $id('nmPoli').value,
+                            dokter: sakit() ? $id('namadokter').value : '',
+                            tipe: $id('typePasien').value,
+                            reset: batal
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'success', title: 'Pasien terdaftar',
+                            html: `<div class="small">${esc(P.nama)} · ${esc($id('nmPoli').value)}${$id('namadokter').value && sakit() ? ' · ' + esc($id('namadokter').value) : ''}</div>` +
+                                (res.antian ? `<div class="mt-2">Nomor antrian</div><div style="font-size:2.2rem;font-weight:800;color:#5d87ff">${esc(res.antian)}</div>` : ''),
+                            showDenyButton: true, confirmButtonText: '<i class="fas fa-user-plus me-1"></i>Daftar pasien lain', denyButtonText: 'Ke daftar registrasi', denyButtonColor: '#6c757d'
+                        }).then(r => { if (r.isDenied) location.assign('module/admisi/registrasi-poliklinik'); else batal(); });
+                    }
                 } else if (res && res.dobel) {
                     Swal.fire({ icon: 'warning', title: 'Sudah terdaftar', text: res.message + ' Tetap daftarkan lagi?', showCancelButton: true, confirmButtonText: 'Ya, daftarkan lagi', cancelButtonText: 'Batal', reverseButtons: true })
                         .then(r => { if (r.isConfirmed) { $id('paksa').value = '1'; simpan(); $id('paksa').value = '0'; } });
@@ -443,14 +504,18 @@
         if (bpjsXhr) bpjsXhr.abort();
         $id('pdArea').classList.add('d-none');
         $id('pdCari').value = '';
+        if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('reset', {});
         $id('pdCari').focus();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     $id('pdReset').addEventListener('click', batal);
+    window.PD_RESET = batal;
 
     /* =============== PASIEN BARU (CEK BPJS) =============== */
-    const nbModal = bootstrap.Modal.getOrCreateInstance($id('modalCariBPJS'));
+    const nbModalEl = $id('modalCariBPJS');
+    const nbModal = nbModalEl ? bootstrap.Modal.getOrCreateInstance(nbModalEl) : null;
     function bukaPasienBaru(nomor) {
+        if (!nbModal) return;
         $id('inputNIK').value = /^\d{13,16}$/.test(nomor || '') ? nomor : '';
         $id('formBPJS').classList.add('d-none');
         $id('btnTambahPasien').classList.add('d-none');
@@ -458,14 +523,16 @@
         nbModal.show();
         setTimeout(() => $id('inputNIK').focus(), 300);
     }
-    $id('btnCariBPJS').addEventListener('click', () => bukaPasienBaru(''));
-    $id('inputNIK').addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '');
-        const n = this.value.length;
-        $id('nbHint').textContent = n === 16 ? 'NIK' : n === 13 ? 'No. kartu BPJS' : n ? n + ' digit (butuh 13 atau 16)' : ' ';
-    });
-    $id('inputNIK').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $id('btnSearchBPJS').click(); } });
-    $id('btnSearchBPJS').addEventListener('click', function () {
+    if ($id('btnCariBPJS')) $id('btnCariBPJS').addEventListener('click', () => bukaPasienBaru(''));
+    if ($id('inputNIK')) {
+        $id('inputNIK').addEventListener('input', function () {
+            this.value = this.value.replace(/\D/g, '');
+            const n = this.value.length;
+            $id('nbHint').textContent = n === 16 ? 'NIK' : n === 13 ? 'No. kartu BPJS' : n ? n + ' digit (butuh 13 atau 16)' : ' ';
+        });
+        $id('inputNIK').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $id('btnSearchBPJS').click(); } });
+    }
+    if ($id('btnSearchBPJS')) $id('btnSearchBPJS').addEventListener('click', function () {
         const no = $id('inputNIK').value.trim();
         if (no.length !== 13 && no.length !== 16) { $id('nbHint').innerHTML = '<span class="text-danger">Masukkan NIK 16 digit atau no. BPJS 13 digit.</span>'; return; }
         const btn = this;
@@ -503,7 +570,7 @@
             .fail(() => Swal.fire('Gagal', 'Gagal menghubungi layanan BPJS.', 'error'))
             .always(() => { btn.disabled = false; btn.textContent = 'Cek'; });
     });
-    $id('btnTambahPasien').addEventListener('click', function () {
+    if ($id('btnTambahPasien')) $id('btnTambahPasien').addEventListener('click', function () {
         const btn = this, label = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan…';
