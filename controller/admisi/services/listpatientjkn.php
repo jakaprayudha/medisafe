@@ -33,7 +33,7 @@ $st->close();
 $filter = ['belum' => ' AND pv.visit_status = 10', 'sudah' => ' AND pv.visit_status IN (0,1,2,3)', 'selesai' => ' AND pv.visit_status = 4', 'batal' => ' AND pv.visit_status = 99'];
 $status = (string) ($_GET['status'] ?? '');
 $st = $koneksi->prepare("SELECT pv.visit_ID, pv.visit_status, pv.visit_antrian, pv.visit_date, pv.visit_time, pv.noKartu, pv.id_doctor, pv.id_poli,
-        mp.patient_name, mp.patient_gender, mp.nomor_rm, mp.patient_phone, md.nmDokter
+        mp.patient_name, mp.patient_gender, mp.nomor_rm, mp.patient_phone, mp.patient_nik, mp.patient_datebirth, md.nmDokter
     FROM pasien_visit pv
     LEFT JOIN ms_patient mp ON mp.id_patient = pv.id_patient
     LEFT JOIN master_doctor_bpjs md ON md.kdDokter = pv.code_doctor AND md.id_customer = pv.id_customer
@@ -52,6 +52,8 @@ $data = array_map(fn($r) => [
     'visit_date' => $r['visit_date'],
     'visit_time' => $r['visit_time'],
     'nomor_rm' => $r['nomor_rm'],
+    'nik' => $r['patient_nik'],
+    'tgl_lahir' => $r['patient_datebirth'],
     'no_bpjs' => $r['noKartu'],
     'patient_name' => $r['patient_name'],
     'patient_gender' => $r['patient_gender'],
