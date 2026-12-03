@@ -11,6 +11,10 @@ require '../../../vendor/autoload.php';
 require_once '../../../database/connect.php';
 require_once '../../admin/getdataclinic.php';
 require_once __DIR__ . '/../../../controller/visit/operationMarkerStore.php';
+require_once __DIR__ . '/bundle_klaim_progress_lib.php';
+
+// session hanya dibaca: lepas kuncinya agar request lain (termasuk polling progres) tidak tertahan selama PDF dibuat
+session_write_close();
 
 set_time_limit(300);
 $memLimit = trim((string)ini_get('memory_limit'));
@@ -32,6 +36,7 @@ use setasign\Fpdi\Fpdi;
 
 $visit = $_GET['no'] ?? '';
 $rm    = $_GET['rm'] ?? '';
+$progres = new KlaimProgres((string) ($_GET['progress'] ?? ''));
 
 if (empty($visit) || empty($rm)) {
     die('Parameter tidak lengkap — tambahkan ?no=VISIT_ID&rm=NOMOR_RM');
@@ -284,6 +289,43 @@ try {
 }
 
 // =============================================================================
+// DAFTAR LANGKAH (untuk progres di layar)
+// =============================================================================
+
+$labelForm = [
+    'formulir_dokumen.php'          => 'Dokumentasi perawatan',
+    'formulir_pasien.php'           => 'Identitas pasien',
+    'formulir_triase.php'           => 'Triase',
+    'formulir_pengantar_ranap.php'  => 'Surat pengantar rawat inap',
+    'formulir_cpo.php'              => 'Catatan pemberian obat (CPO)',
+    'formulir_cppt.php'             => 'CPPT',
+    'formulir_lab.php'              => 'Hasil laboratorium',
+    'formulir_resume_v2.php'        => 'Resume medis',
+    'formulir_ekg.php'              => 'Hasil EKG',
+    'formulir_penanda_operasi.php'  => 'Penanda lokasi operasi',
+];
+$dokLain = [];
+$qDokLain = mysqli_query(
+    $koneksi,
+    "
+    SELECT dokumen_path, judul_dokumen
+    FROM pasien_dokumen_klaim_lainnya
+    WHERE visit_ID='$visit'
+    ORDER BY id_dokumen ASC
+"
+);
+while ($qDokLain && ($dok = mysqli_fetch_assoc($qDokLain))) $dokLain[] = $dok;
+
+$langkah = [];
+foreach ($phpForms as $file) $langkah['f:' . $file] = $labelForm[$file] ?? ucwords(str_replace(['formulir_', '_', '.php'], ['', ' ', ''], $file));
+foreach (['file_spp' => 'SEP', 'file_fkpp' => 'FKPP'] as $col => $label) {
+    if (!empty($visitInfo[$col])) $langkah['u:' . $col] = $label . ' (unggahan)';
+}
+foreach ($dokLain as $i => $dok) $langkah['d:' . $i] = trim((string) ($dok['judul_dokumen'] ?? '')) ?: 'Dokumen klaim lainnya ' . ($i + 1);
+$langkah['gabung'] = 'Menggabungkan menjadi satu PDF';
+$progres->mulai($langkah);
+
+// =============================================================================
 // RENDER FORMULIR → PDF SEMENTARA
 // =============================================================================
 
@@ -291,14 +333,19 @@ $siteRoot = realpath(__DIR__ . '/../../../') . '/';
 $allPdfs = [];
 
 foreach ($phpForms as $file) {
+    $progres->proses('f:' . $file);
     $path = renderFormulirToPdf($file, $tempDir, $fontDir, $siteRoot);
     if (!$path && $file === 'formulir_penanda_operasi.php') {
+        $progres->gagal('f:' . $file, 'Gagal membuat PDF penanda operasi.');
         http_response_code(500);
         exit('Gagal membuat PDF penanda operasi. Bundle Klaim tidak dibuat agar dokumen tidak terlewat.');
     }
     if ($path) {
         $allPdfs[]   = $path;
         $tempPaths[] = $path;
+        $progres->selesai('f:' . $file);
+    } else {
+        $progres->lewati('f:' . $file, 'tidak dapat dibuat');
     }
 }
 
@@ -311,11 +358,14 @@ $uploadDir = realpath(__DIR__ . '/../../../uploads/dokumen/') . '/';
 foreach (['file_spp' => 'SEP', 'file_fkpp' => 'FKPP'] as $col => $label) {
     $filename = $visitInfo[$col] ?? '';
     if (!empty($filename)) {
+        $progres->proses('u:' . $col);
         $fullPath = $uploadDir . $filename;
         if (is_readable($fullPath)) {
             $allPdfs[] = flattenPdfForFpdi($fullPath, $tempDir, $tempPaths);
+            $progres->selesai('u:' . $col);
         } else {
             error_log("[bundle_klaim] $label tidak ditemukan: $fullPath");
+            $progres->lewati('u:' . $col, 'berkas tidak ditemukan');
         }
     }
 }
@@ -324,21 +374,13 @@ foreach (['file_spp' => 'SEP', 'file_fkpp' => 'FKPP'] as $col => $label) {
 // TAMBAHKAN DOKUMEN KLAIM LAINNYA
 // =============================================================================
 
-$qDokLain = mysqli_query(
-    $koneksi,
-    "
-    SELECT dokumen_path, judul_dokumen
-    FROM pasien_dokumen_klaim_lainnya
-    WHERE visit_ID='$visit'
-    ORDER BY id_dokumen ASC
-"
-);
+foreach ($dokLain as $iDok => $dok) {
 
-while ($dok = mysqli_fetch_assoc($qDokLain)) {
-
+    $progres->proses('d:' . $iDok);
     $pathDok = trim($dok['dokumen_path'] ?? '');
 
     if (empty($pathDok)) {
+        $progres->lewati('d:' . $iDok, 'berkas kosong');
         continue;
     }
 
@@ -353,6 +395,7 @@ while ($dok = mysqli_fetch_assoc($qDokLain)) {
             "[bundle_klaim] Dokumen lainnya tidak ditemukan: " .
                 $pathDok
         );
+        $progres->lewati('d:' . $iDok, 'berkas tidak ditemukan');
 
         continue;
     }
@@ -366,6 +409,7 @@ while ($dok = mysqli_fetch_assoc($qDokLain)) {
             "[bundle_klaim] Skip non PDF: " .
                 $fullPath
         );
+        $progres->lewati('d:' . $iDok, 'bukan PDF');
 
         continue;
     }
@@ -376,6 +420,7 @@ while ($dok = mysqli_fetch_assoc($qDokLain)) {
         $tempDir,
         $tempPaths
     );
+    $progres->selesai('d:' . $iDok);
 }
 
 // =============================================================================
@@ -383,9 +428,11 @@ while ($dok = mysqli_fetch_assoc($qDokLain)) {
 // =============================================================================
 
 if (empty($allPdfs)) {
+    $progres->gagal('gabung', 'Tidak ada dokumen yang dapat digabungkan.');
     die('Tidak ada dokumen yang dapat digabungkan untuk visit: ' . htmlspecialchars($visit));
 }
 
+$progres->proses('gabung');
 $pdf = new Fpdi();
 
 foreach ($allPdfs as $filePath) {
@@ -435,6 +482,8 @@ if ($debugMode) {
     exit;
 }
 
+$progres->selesai('gabung');
+$progres->tuntas();
 header('Content-Type: application/pdf');
 $download = $_GET['download'] ?? '';
 
