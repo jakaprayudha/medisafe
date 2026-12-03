@@ -707,37 +707,20 @@ date_default_timezone_set('Asia/Jakarta');
         <div class="card-body p-4 p-md-5">
           <div class="text-center mb-4">
             <h3 class="fw-bold mb-1 text-dark">Check-In Antrean Mobile JKN</h3>
-            <p class="text-muted mb-0">Masukkan <b>Nama Pasien</b> atau <b>Nomor BPJS</b> yang terdaftar hari ini di Mobile JKN</p>
+            <p class="text-muted mb-0">Ketik <b>Nama Pasien</b>, <b>Nomor Kartu BPJS</b>, atau <b>NIK</b> yang terdaftar hari ini di Mobile JKN</p>
           </div>
-          <div class="d-flex flex-column flex-md-row gap-2">
-            <div class="pd-cari flex-grow-1">
-              <i class="fas fa-search"></i>
-              <input type="search" id="ktMjknCari" class="form-control kt-kb-input" data-kb-mode="qwerty" data-kb-label="Cari Nama atau No. BPJS (Mobile JKN)" placeholder="Ketik Nama atau Nomor BPJS Anda…" autocomplete="off">
-              <button type="button" class="btn btn-outline-primary kt-kb-trigger" data-open-kb="ktMjknCari">
-                <i class="fas fa-keyboard me-1"></i>Ketik
-              </button>
-            </div>
-            <button type="button" class="btn btn-primary btn-lg px-4 fw-bold" id="btnCariMjkn" style="border-radius:16px;min-height:64px;">
-              <i class="fas fa-search me-2"></i>Cari
+          <div class="pd-cari">
+            <i class="fas fa-search"></i>
+            <input type="search" id="ktMjknCari" class="form-control kt-kb-input" data-kb-mode="qwerty" data-kb-label="Cari Nama, No. BPJS, atau NIK (Mobile JKN)" placeholder="Ketik Nama, No. BPJS, atau NIK Anda…" autocomplete="off">
+            <button type="button" class="btn btn-outline-primary kt-kb-trigger" data-open-kb="ktMjknCari">
+              <i class="fas fa-keyboard me-1"></i>Ketik
             </button>
+            <div class="pd-hasil d-none" id="ktMjknHasil"></div>
           </div>
           <div class="text-center small text-muted mt-3" id="ktMjknHint">
-            <i class="fas fa-circle-info me-1 text-info"></i>Pastikan Anda sudah mengambil nomor antrean hari ini melalui aplikasi Mobile JKN.
-          </div>
-
-          <!-- DAFTAR HASIL JIKA LEBIH DARI 1 COCOK -->
-          <div class="mt-4 d-none" id="ktMjknListWrap">
-            <div class="kt-step-label mb-2"><span class="kt-step-num"><i class="fas fa-list"></i></span> Pilih Data Booking Anda</div>
-            <div class="list-group" id="ktMjknList" style="border-radius:16px;overflow:hidden;"></div>
+            <i class="fas fa-hand-pointer me-1 text-info"></i>Nama akan muncul otomatis saat diketik — sentuh nama Anda untuk melanjutkan check-in.
           </div>
         </div>
-      </div>
-
-      <!-- LOADING CHECK-IN -->
-      <div class="kt-loading-card mb-3 d-none" id="ktMjknLoading">
-        <div class="spinner-border kt-loading-spinner mb-4" role="status" aria-hidden="true"></div>
-        <h4 class="fw-bold text-dark mb-2">Mencari Data Booking Mobile JKN…</h4>
-        <p class="text-muted mb-0">Mohon tunggu sebentar.</p>
       </div>
 
       <!-- DETAIL BOOKING VALID -->
@@ -753,6 +736,10 @@ date_default_timezone_set('Asia/Jakarta');
             <div class="kt-mjkn-row">
               <span>Nama Pasien</span>
               <strong id="ktMjknNama">-</strong>
+            </div>
+            <div class="kt-mjkn-row">
+              <span>NIK</span>
+              <strong id="ktMjknNik" class="font-monospace">-</strong>
             </div>
             <div class="kt-mjkn-row">
               <span>No. BPJS</span>
@@ -783,25 +770,6 @@ date_default_timezone_set('Asia/Jakarta');
             </button>
             <button type="button" class="btn btn-primary btn-lg px-5 fw-bold d-none" id="btnMjknCetakUlang" style="border-radius:16px;">
               <i class="fas fa-print me-2"></i>Cetak Ulang Tiket
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- TIDAK TERDAFTAR DI MOBILE JKN (DENGAN COUNTDOWN 10 DETIK) -->
-      <div class="card kt-mjkn-card mb-3 d-none" id="ktMjknNotFound">
-        <div class="card-body p-4 p-md-5 text-center">
-          <div class="mb-3 text-warning" style="font-size:3rem;"><i class="fas fa-triangle-exclamation"></i></div>
-          <h4 class="fw-bold text-dark mb-2">Data Mobile JKN Tidak Ditemukan</h4>
-          <p class="text-muted fs-5 mb-4" style="max-width:640px;margin:0 auto;">
-            Kamu belum melakukan pendaftaran melalui Mobile JKN. Silakan daftar terlebih dahulu melalui Mobile JKN atau mengambil antrean pasien BPJS lama.
-          </p>
-          <div class="d-flex flex-wrap justify-content-center gap-3">
-            <button type="button" class="btn btn-outline-dark btn-lg px-4 fw-bold" id="btnMjknTutup" style="border-radius:14px;">
-              <i class="fas fa-times me-2"></i>Tutup (<span id="ktMjknCountdown">10</span>)
-            </button>
-            <button type="button" class="btn btn-success kt-submit-btn px-5" id="btnMjknLanjutLama">
-              <i class="fas fa-arrow-right me-2"></i>Lanjut ke Pendaftaran Pasien Lama
             </button>
           </div>
         </div>
@@ -1160,6 +1128,45 @@ date_default_timezone_set('Asia/Jakarta');
       }
       updateClock();
       setInterval(updateClock, 1000);
+
+      /* ================= SESSION KEEP-ALIVE (HEARTBEAT TIAP 5 MENIT) ================= */
+      let sessionExpiredShown = false;
+      let keepAliveTimer = null;
+
+      function pingSessionKiosk() {
+        if (sessionExpiredShown || !navigator.onLine) return;
+        fetch('controller/session/keepAlive.php', {
+          method: 'POST',
+          cache: 'no-store',
+          credentials: 'same-origin'
+        })
+          .then(res => {
+            if (res.status === 401 && !sessionExpiredShown) {
+              sessionExpiredShown = true;
+              if (keepAliveTimer) clearInterval(keepAliveTimer);
+              Swal.fire({
+                icon: 'warning',
+                title: 'Sesi Kiosk Berakhir',
+                text: 'Sesi login telah berakhir. Silakan hubungi petugas untuk login kembali.',
+                confirmButtonText: 'Login Kembali',
+                confirmButtonColor: '#0f9b8e',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+              }).then(() => {
+                window.location.href = 'index';
+              });
+            }
+          })
+          .catch(() => {
+            // Abaikan error jaringan sementara; akan dicoba lagi pada interval berikutnya
+          });
+      }
+
+      keepAliveTimer = setInterval(pingSessionKiosk, 5 * 60 * 1000);
+      window.addEventListener('online', pingSessionKiosk);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pingSessionKiosk();
+      });
 
       /* ================= VIRTUAL KEYBOARD ================= */
       let kbTarget = null;
@@ -1611,17 +1618,185 @@ date_default_timezone_set('Asia/Jakarta');
       /* ================= CHECK-IN MOBILE JKN ================= */
       const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const tglJktHariIni = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+      const inisialNama = n => String(n || '?').replace(/^\s*(an|by|ny|tn|nn|sdr|sdri|drg?)\.?\s+/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+      const BLN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const fmtTglIndo = s => {
+        const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/) || String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})/);
+        if (!m) return '';
+        const [y, mo, d] = m[1].length === 4 ? [m[1], m[2], m[3]] : [m[3], m[2], m[1]];
+        return (+d) + ' ' + BLN_ID[mo - 1] + ' ' + y;
+      };
+      const sorotTeks = (teks, q) => {
+        const raw = String(teks || '');
+        if (!q) return escHtml(raw);
+        const i = raw.toLowerCase().indexOf(q.toLowerCase());
+        return i < 0 ? escHtml(raw) : escHtml(raw.slice(0, i)) + '<span class="pd-mark">' + escHtml(raw.slice(i, i + q.length)) + '</span>' + escHtml(raw.slice(i + q.length));
+      };
+
+      let mjknCache = [];
+      let mjknLoaded = false;
+      let mjknLoadingPromise = null;
+      let mjknMatches = [];
+      let mjknDebounce = null;
+
+      function muatDataMjkn(force) {
+        if (!force && mjknLoaded) return Promise.resolve(mjknCache);
+        if (mjknLoadingPromise) return mjknLoadingPromise;
+        const hari = tglJktHariIni();
+        mjknLoadingPromise = fetch(`controller/admisi/services/listpatientjkn.php?fromDate=${encodeURIComponent(hari)}&toDate=${encodeURIComponent(hari)}`, { cache: 'no-store' })
+          .then(res => res.json())
+          .then(res => {
+            mjknCache = (res && Array.isArray(res.data)) ? res.data : [];
+            mjknLoaded = true;
+            return mjknCache;
+          })
+          .finally(() => {
+            mjknLoadingPromise = null;
+          });
+        return mjknLoadingPromise;
+      }
+
+      function filterMjkn(rows, q) {
+        const qLow = q.toLowerCase();
+        const qDigits = q.replace(/\D/g, '');
+        return rows.filter(r => {
+          const nama = String(r.patient_name || '').toLowerCase();
+          const bpjs = String(r.no_bpjs || '').replace(/\D/g, '');
+          const nik = String(r.nik || '').replace(/\D/g, '');
+          const rm = String(r.nomor_rm || '').toLowerCase();
+          const antri = String(r.visit_antrian || '').toLowerCase();
+          if (nama.includes(qLow) || rm.includes(qLow) || antri === qLow) return true;
+          if (qDigits.length >= 3 && (bpjs.includes(qDigits) || nik.includes(qDigits))) return true;
+          return false;
+        });
+      }
+
+      function mulaiCountdownMjkn() {
+        if (mjknTimer) {
+          clearInterval(mjknTimer);
+          mjknTimer = null;
+        }
+        let sisa = 10;
+        const el = $id('ktMjknCountdown');
+        if (el) el.textContent = sisa;
+        mjknTimer = setInterval(() => {
+          sisa -= 1;
+          const numEl = $id('ktMjknCountdown');
+          if (sisa <= 0) {
+            kembaliKeAwal();
+          } else if (numEl) {
+            numEl.textContent = sisa;
+          }
+        }, 1000);
+      }
+
+      function lanjutKePasienLamaDariMjkn() {
+        stopCountdown();
+        if (typeof window.PD_RESET === 'function') {
+          window.PD_RESET();
+        }
+        showStep('ktStepBpjsLama');
+        setTimeout(() => {
+          const pdCari = $id('pdCari');
+          pdCari.focus();
+          if (mjknLastQuery) {
+            pdCari.value = mjknLastQuery;
+            pdCari.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }, 150);
+      }
+
+      function renderDropdownMjkn(q) {
+        const box = $id('ktMjknHasil');
+        if (mjknTimer) {
+          clearInterval(mjknTimer);
+          mjknTimer = null;
+        }
+        if (!mjknMatches.length) {
+          box.innerHTML = `<div class="pd-kosong p-4">
+            <div class="text-warning mb-2" style="font-size:2rem;"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="fw-bold text-dark fs-6 mb-1">Data "${escHtml(q)}" tidak ditemukan di Mobile JKN</div>
+            <div class="small text-muted mb-3" style="max-width:560px;margin:0 auto;">
+              Kamu belum melakukan pendaftaran melalui Mobile JKN. Silakan daftar terlebih dahulu melalui Mobile JKN atau mengambil antrean pasien BPJS lama.
+            </div>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+              <button type="button" class="btn btn-outline-dark fw-bold px-4" data-mjkn-tutup="1" style="border-radius:12px;">
+                <i class="fas fa-times me-1"></i>Tutup (<span id="ktMjknCountdown">10</span>)
+              </button>
+              <button type="button" class="btn btn-success fw-bold px-4" data-mjkn-lama="1" style="border-radius:12px;">
+                <i class="fas fa-arrow-right me-1"></i>Lanjut ke Pendaftaran Pasien Lama
+              </button>
+            </div>
+          </div>`;
+          box.classList.remove('d-none');
+          mulaiCountdownMjkn();
+          return;
+        }
+        box.innerHTML = mjknMatches.slice(0, 15).map((r, i) => {
+          const statusBadge = r.visit_status === 10
+            ? '<span class="badge bg-warning-subtle text-dark ms-1">Belum Check-In</span>'
+            : r.visit_status === 99
+              ? '<span class="badge bg-danger-subtle text-danger ms-1">Batal</span>'
+              : '<span class="badge bg-primary-subtle text-primary ms-1">Sudah Check-In</span>';
+          const jam = r.visit_time ? String(r.visit_time).slice(0, 5) : '';
+          const lahir = fmtTglIndo(r.tgl_lahir);
+          return `<div class="pd-item" data-mjkn-drop="${i}">
+            <span class="pd-ava ${r.patient_gender === 'Perempuan' ? 'p' : ''}">${escHtml(inisialNama(r.patient_name))}</span>
+            <div class="min-w-0 flex-grow-1 text-start">
+              <div class="fw-bold text-truncate">${sorotTeks(r.patient_name || '-', q)} ${statusBadge}</div>
+              <div class="small text-muted text-truncate">
+                <span class="pd-rm">${sorotTeks(r.nomor_rm || '-', q)}</span>
+                ${lahir ? ' · Lahir ' + escHtml(lahir) : ''}
+                ${r.nik ? ' · NIK ' + sorotTeks(r.nik, q) : ''}
+                ${r.no_bpjs ? ' · BPJS ' + sorotTeks(r.no_bpjs, q) : ''}
+              </div>
+              <div class="small text-primary fw-semibold text-truncate mt-1">
+                ${escHtml(r.poli_name || '-')} · ${escHtml(r.doctor_name || '-')}${jam ? ' · ' + escHtml(jam) + ' WIB' : ''}
+              </div>
+            </div>
+            <span class="badge bg-success-subtle text-success fs-6 px-3 py-2 text-nowrap">${escHtml(r.visit_antrian || '-')}</span>
+          </div>`;
+        }).join('');
+        box.classList.remove('d-none');
+      }
+
+      function liveCariMjkn() {
+        const q = $id('ktMjknCari').value.trim();
+        const box = $id('ktMjknHasil');
+        mjknLastQuery = q;
+        if (mjknTimer) {
+          clearInterval(mjknTimer);
+          mjknTimer = null;
+        }
+        if (q.length < 2) {
+          box.classList.add('d-none');
+          return;
+        }
+        if (!mjknLoaded) {
+          box.innerHTML = '<div class="pd-kosong"><span class="spinner-border spinner-border-sm me-2"></span>Mencari booking Mobile JKN…</div>';
+          box.classList.remove('d-none');
+        }
+        muatDataMjkn(false)
+          .then(rows => {
+            if ($id('ktMjknCari').value.trim() !== q) return;
+            mjknMatches = filterMjkn(rows, q);
+            renderDropdownMjkn(q);
+          })
+          .catch(() => {
+            box.innerHTML = '<div class="pd-kosong text-danger">Gagal memuat data Mobile JKN. Coba lagi.</div>';
+            box.classList.remove('d-none');
+          });
+      }
 
       function resetCheckinView() {
         stopCountdown();
         mjknSelected = null;
+        mjknMatches = [];
         $id('ktMjknCari').value = '';
+        $id('ktMjknHasil').classList.add('d-none');
+        $id('ktMjknHasil').innerHTML = '';
         $id('ktMjknSearchCard').classList.remove('d-none');
-        $id('ktMjknListWrap').classList.add('d-none');
-        $id('ktMjknList').innerHTML = '';
-        $id('ktMjknLoading').classList.add('d-none');
         $id('ktMjknDetail').classList.add('d-none');
-        $id('ktMjknNotFound').classList.add('d-none');
       }
 
       function tampilkanDetailMjkn(item) {
@@ -1629,9 +1804,8 @@ date_default_timezone_set('Asia/Jakarta');
         closeKeyboard();
         mjknSelected = item;
 
+        $id('ktMjknHasil').classList.add('d-none');
         $id('ktMjknSearchCard').classList.add('d-none');
-        $id('ktMjknLoading').classList.add('d-none');
-        $id('ktMjknNotFound').classList.add('d-none');
         $id('ktMjknDetail').classList.remove('d-none');
 
         const jam = item.visit_time ? String(item.visit_time).slice(0, 5) + ' WIB' : '-';
@@ -1639,6 +1813,7 @@ date_default_timezone_set('Asia/Jakarta');
 
         $id('ktMjknAntrian').textContent = item.visit_antrian || '-';
         $id('ktMjknNama').textContent = item.patient_name || '-';
+        $id('ktMjknNik').textContent = item.nik || '-';
         $id('ktMjknBpjs').textContent = item.no_bpjs || '-';
         $id('ktMjknPoli').textContent = item.poli_name || '-';
         $id('ktMjknDokter').textContent = item.doctor_name || '-';
@@ -1674,148 +1849,56 @@ date_default_timezone_set('Asia/Jakarta');
         }
       }
 
-      function tampilkanMjknTidakDitemukan() {
-        stopCountdown();
-        closeKeyboard();
-        $id('ktMjknSearchCard').classList.add('d-none');
-        $id('ktMjknLoading').classList.add('d-none');
-        $id('ktMjknDetail').classList.add('d-none');
-        $id('ktMjknNotFound').classList.remove('d-none');
-
-        let sisa = 10;
-        $id('ktMjknCountdown').textContent = sisa;
-        mjknTimer = setInterval(() => {
-          sisa -= 1;
-          if (sisa <= 0) {
-            kembaliKeAwal();
-          } else {
-            $id('ktMjknCountdown').textContent = sisa;
-          }
-        }, 1000);
-      }
-
-      function cariBookingMjkn() {
-        const q = $id('ktMjknCari').value.trim();
-        if (q.length < 2) {
-          Swal.fire({
-            icon: 'warning',
-            title: 'Masukkan Nama atau No. BPJS',
-            text: 'Ketik minimal 2 karakter nama pasien atau nomor kartu BPJS Anda.',
-            confirmButtonColor: '#0f9b8e'
-          });
-          return;
-        }
-
-        mjknLastQuery = q;
-        stopCountdown();
-        closeKeyboard();
-        $id('ktMjknSearchCard').classList.add('d-none');
-        $id('ktMjknDetail').classList.add('d-none');
-        $id('ktMjknNotFound').classList.add('d-none');
-        $id('ktMjknLoading').classList.remove('d-none');
-
-        const hari = tglJktHariIni();
-        fetch(`controller/admisi/services/listpatientjkn.php?fromDate=${encodeURIComponent(hari)}&toDate=${encodeURIComponent(hari)}`, { cache: 'no-store' })
-          .then(res => res.json())
-          .then(res => {
-            const rows = (res && Array.isArray(res.data)) ? res.data : [];
-            const qLow = q.toLowerCase();
-            const qDigits = q.replace(/\D/g, '');
-
-            const cocok = rows.filter(r => {
-              const nama = String(r.patient_name || '').toLowerCase();
-              const bpjs = String(r.no_bpjs || '').replace(/\D/g, '');
-              const rm = String(r.nomor_rm || '').toLowerCase();
-              const antri = String(r.visit_antrian || '').toLowerCase();
-              if (nama.includes(qLow) || rm.includes(qLow) || antri === qLow) return true;
-              if (qDigits.length >= 4 && bpjs.includes(qDigits)) return true;
-              return false;
-            });
-
-            if (!cocok.length) {
-              tampilkanMjknTidakDitemukan();
-              return;
-            }
-
-            if (cocok.length === 1) {
-              tampilkanDetailMjkn(cocok[0]);
-              return;
-            }
-
-            // Lebih dari 1 hasil cocok -> tampilkan daftar sentuh untuk dipilih
-            $id('ktMjknLoading').classList.add('d-none');
-            $id('ktMjknSearchCard').classList.remove('d-none');
-            $id('ktMjknListWrap').classList.remove('d-none');
-            $id('ktMjknList').innerHTML = cocok.map((r, idx) => {
-              const statusTxt = r.visit_status === 10 ? '<span class="badge bg-warning-subtle text-dark">Belum Check-In</span>'
-                : r.visit_status === 99 ? '<span class="badge bg-danger-subtle text-danger">Batal</span>'
-                : '<span class="badge bg-primary-subtle text-primary">Sudah Check-In</span>';
-              const jam = r.visit_time ? String(r.visit_time).slice(0, 5) : '-';
-              return `<button type="button" class="list-group-item list-group-item-action p-3 d-flex flex-wrap align-items-center justify-content-between gap-2" data-mjkn-idx="${idx}">
-                <div class="text-start">
-                  <div class="fw-bold fs-6 text-dark">${escHtml(r.patient_name || '-')} ${statusTxt}</div>
-                  <div class="small text-muted">BPJS: <span class="font-monospace">${escHtml(r.no_bpjs || '-')}</span> · ${escHtml(r.poli_name || '-')} · ${escHtml(r.doctor_name || '-')} · ${escHtml(jam)}</div>
-                </div>
-                <span class="badge bg-success-subtle text-success fs-6 px-3 py-2">${escHtml(r.visit_antrian || '-')}</span>
-              </button>`;
-            }).join('');
-
-            $id('ktMjknList').onclick = e => {
-              const btn = e.target.closest('[data-mjkn-idx]');
-              if (!btn) return;
-              const picked = cocok[Number(btn.dataset.mjknIdx)];
-              if (picked) tampilkanDetailMjkn(picked);
-            };
-          })
-          .catch(() => {
-            $id('ktMjknLoading').classList.add('d-none');
-            $id('ktMjknSearchCard').classList.remove('d-none');
-            Swal.fire({
-              icon: 'error',
-              title: 'Gagal Memuat Data',
-              text: 'Tidak dapat memeriksa data Mobile JKN. Silakan coba lagi.',
-              confirmButtonColor: '#0f9b8e'
-            });
-          });
-      }
-
       /* ================= EVENT TOMBOL KIOSK ================= */
       $id('btnPilihCheckin').addEventListener('click', function () {
         resetCheckinView();
         showStep('ktStepCheckin');
+        muatDataMjkn(true).catch(() => {});
         setTimeout(() => $id('ktMjknCari').focus(), 150);
       });
 
-      $id('btnBackFromCheckin').addEventListener('click', kembaliKeAwal);
-      $id('btnCariMjkn').addEventListener('click', cariBookingMjkn);
-      $id('ktMjknCari').addEventListener('keydown', e => {
-        if (e.key === 'Enter') {
+      $id('ktMjknCari').addEventListener('input', () => {
+        clearTimeout(mjknDebounce);
+        mjknDebounce = setTimeout(liveCariMjkn, 150);
+      });
+
+      $id('ktMjknHasil').addEventListener('mousedown', e => {
+        const it = e.target.closest('[data-mjkn-drop]');
+        if (it) {
           e.preventDefault();
-          cariBookingMjkn();
+          const picked = mjknMatches[Number(it.dataset.mjknDrop)];
+          if (picked) tampilkanDetailMjkn(picked);
+          return;
+        }
+        if (e.target.closest('[data-mjkn-tutup]')) {
+          e.preventDefault();
+          kembaliKeAwal();
+          return;
+        }
+        if (e.target.closest('[data-mjkn-lama]')) {
+          e.preventDefault();
+          lanjutKePasienLamaDariMjkn();
         }
       });
+
+      $id('ktMjknCari').addEventListener('blur', () => {
+        setTimeout(() => {
+          // Jangan tutup dropdown jika sedang menampilkan pilihan tidak ditemukan
+          if (!$id('ktMjknHasil').querySelector('[data-mjkn-lama]')) {
+            $id('ktMjknHasil').classList.add('d-none');
+          }
+        }, 180);
+      });
+
+      $id('ktMjknCari').addEventListener('focus', () => {
+        if ($id('ktMjknCari').value.trim().length >= 2) liveCariMjkn();
+      });
+
+      $id('btnBackFromCheckin').addEventListener('click', kembaliKeAwal);
 
       $id('btnMjknCariUlang').addEventListener('click', () => {
         resetCheckinView();
         setTimeout(() => $id('ktMjknCari').focus(), 120);
-      });
-
-      $id('btnMjknTutup').addEventListener('click', kembaliKeAwal);
-
-      $id('btnMjknLanjutLama').addEventListener('click', () => {
-        stopCountdown();
-        if (typeof window.PD_RESET === 'function') {
-          window.PD_RESET();
-        }
-        showStep('ktStepBpjsLama');
-        setTimeout(() => {
-          const pdCari = $id('pdCari');
-          pdCari.focus();
-          if (mjknLastQuery) {
-            pdCari.value = mjknLastQuery;
-            pdCari.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-        }, 150);
       });
 
       $id('btnDoCheckin').addEventListener('click', function () {
