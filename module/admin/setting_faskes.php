@@ -1,6 +1,14 @@
 <?php
 $title = 'Setting Bisnis';
 require '../../controller/view.php';
+// pratinjau logo klinik ($logoPath dulu tidak pernah diisi -> gambar rusak)
+$stLogo = $koneksi->prepare("SELECT image_clinic FROM setting_clinic WHERE id_customer = ? LIMIT 1");
+$idcLogo = (int) ($_SESSION['id_customer'] ?? 0);
+$stLogo->bind_param('i', $idcLogo);
+$stLogo->execute();
+$imgClinic = (string) ($stLogo->get_result()->fetch_assoc()['image_clinic'] ?? '');
+$stLogo->close();
+$logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/images/logos/default.png';
 ?>
 <!doctype html>
 <html lang="en">
@@ -140,6 +148,38 @@ require '../../controller/view.php';
                     </button>
 
                     <button class="btn btn-primary w-100">⬆ Upload</button>
+                  </form>
+
+                </div>
+              </div>
+
+              <!-- LOGO PEMDA (kop formulir cetak) -->
+              <div class="card shadow-sm border-0 text-center mb-3">
+                <div class="card-body p-4">
+
+                  <h5 class="fw-bold mb-1">Logo Pemda</h5>
+                  <small class="text-muted d-block mb-3">Tampil di kiri kop formulir cetak (resume, lab, EKG, USG, persalinan, KB, dll.)</small>
+
+                  <div class="logo-wrapper mb-3">
+                    <img id="previewPemda" src="" class="img-fluid rounded shadow-sm d-none">
+                    <div id="kosongPemda" class="text-muted small py-4">Belum ada logo Pemda</div>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-3">
+                    <div class="text-start">
+                      <div class="fw-semibold">Tampilkan di cetakan</div>
+                      <small class="text-muted" id="ketPemda">-</small>
+                    </div>
+                    <div class="form-check form-switch m-0">
+                      <input class="form-check-input" type="checkbox" id="tampilPemda" style="width: 50px; height: 25px;" disabled>
+                    </div>
+                  </div>
+
+                  <form id="uploadPemdaForm" enctype="multipart/form-data">
+                    <input type="file" name="logo" id="logoPemda" accept="image/png,image/jpeg,image/webp" hidden>
+                    <button type="button" class="btn btn-outline-primary w-100 mb-2" onclick="$('#logoPemda').click()">📁 Pilih Logo Pemda</button>
+                    <button class="btn btn-primary w-100 mb-2">⬆ Upload</button>
+                    <button type="button" id="hapusPemda" class="btn btn-outline-danger w-100 d-none">🗑 Hapus Logo</button>
                   </form>
 
                 </div>
@@ -344,6 +384,69 @@ require '../../controller/view.php';
   $(document).ready(function() {
     loadRole();
   });
+</script>
+<script>
+  // ================= LOGO PEMDA =================
+  (function() {
+    const API = 'controller/master/logoPemdaController';
+
+    function tampilkan(logo, tampil) {
+      $('#previewPemda').toggleClass('d-none', !logo).attr('src', logo || '');
+      $('#kosongPemda').toggleClass('d-none', !!logo);
+      $('#hapusPemda').toggleClass('d-none', !logo);
+      $('#tampilPemda').prop('checked', tampil == 1).prop('disabled', !logo);
+      $('#ketPemda').text(!logo ? 'Unggah logo terlebih dahulu' : (tampil == 1 ? 'Logo Pemda tampil di kop' : 'Logo Pemda disembunyikan'));
+    }
+
+    function muat() {
+      fetch(API).then(r => r.json()).then(j => {
+        if (j.status === 'success') tampilkan(j.logo, j.tampil);
+        else $('#ketPemda').text(j.message || 'Gagal memuat');
+      });
+    }
+
+    function kirim(fd) {
+      return fetch(API, { method: 'POST', body: fd }).then(r => r.json()).then(j => {
+        if (j.status !== 'success') throw new Error(j.message || 'Gagal menyimpan');
+        return j;
+      });
+    }
+
+    $('#logoPemda').on('change', function() {
+      if (!this.files[0]) return;
+      const rd = new FileReader();
+      rd.onload = e => { $('#previewPemda').removeClass('d-none').attr('src', e.target.result); $('#kosongPemda').addClass('d-none'); };
+      rd.readAsDataURL(this.files[0]);
+    });
+
+    $('#uploadPemdaForm').on('submit', function(e) {
+      e.preventDefault();
+      if (!$('#logoPemda')[0].files[0]) return Swal.fire('Pilih logo', 'Pilih berkas logo Pemda terlebih dahulu.', 'info');
+      const fd = new FormData(this);
+      fd.append('aksi', 'upload');
+      kirim(fd).then(() => { Swal.fire('Berhasil', 'Logo Pemda diperbarui.', 'success'); $('#logoPemda').val(''); muat(); })
+        .catch(err => { Swal.fire('Gagal', err.message, 'error'); muat(); });
+    });
+
+    $('#tampilPemda').on('change', function() {
+      const fd = new FormData();
+      fd.append('aksi', 'tampil');
+      fd.append('tampil', this.checked ? '1' : '0');
+      kirim(fd).then(muat).catch(err => { Swal.fire('Gagal', err.message, 'error'); muat(); });
+    });
+
+    $('#hapusPemda').on('click', function() {
+      Swal.fire({ icon: 'warning', title: 'Hapus logo Pemda?', text: 'Kop formulir cetak akan tampil tanpa logo Pemda.', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' })
+        .then(r => {
+          if (!r.isConfirmed) return;
+          const fd = new FormData();
+          fd.append('aksi', 'hapus');
+          kirim(fd).then(muat).catch(err => Swal.fire('Gagal', err.message, 'error'));
+        });
+    });
+
+    $(muat);
+  })();
 </script>
 
 </html>
