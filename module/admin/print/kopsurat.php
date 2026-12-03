@@ -2,6 +2,9 @@
 // Menggunakan require_once mencegah fatal error saat cetak bundling
 require_once '../../../database/connect.php';
 require_once '../../admin/getdataclinic.php';
+require_once __DIR__ . '/../../../utility/logoPemda.php';
+// logo Pemda per faskes (Setting > Faskes); null = disembunyikan / belum diunggah
+$logoPemdaKop = logoPemdaSrc($datafaskes ?? null, '../../../');
 ?>
 
 <!-- 
@@ -12,7 +15,9 @@ require_once '../../admin/getdataclinic.php';
   <tr>
     <!-- KOLOM 1: LOGO KIRI -->
     <td style="width: 80px; vertical-align: middle; text-align: left; padding: 0;">
-      <img src="../../../assets/images/logos/logodeliserdang.png" style="width: 70px; height: auto; display: block;">
+      <?php if ($logoPemdaKop): ?>
+        <img src="<?= htmlspecialchars($logoPemdaKop) ?>" style="width: 70px; height: auto; display: block;">
+      <?php endif; ?>
     </td>
 
     <!-- KOLOM 2: NAMA KLINIK & ALAMAT (TENGAH) -->
