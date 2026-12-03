@@ -124,7 +124,7 @@ require '../../controller/view.php';
       const API = 'controller/admin/gabungRme.php';
       const WARNA = ['#5d87ff', '#13deb9', '#ffae1f', '#fa896b', '#a855f7', '#14b8a6', '#f472b6', '#539bff'];
       const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      const STATUS = { 0: ['Menunggu', 'secondary'], 1: ['Diperiksa', 'info'], 4: ['Selesai', 'success'], 10: ['Rawat inap', 'primary'], 99: ['Batal', 'danger'] };
+      const STATUS = { 0: ['Menunggu', 'secondary'], 1: ['Diperiksa', 'info'], 2: ['Diperiksa', 'info'], 3: ['Selesai', 'success'], 4: ['Selesai', 'success'], 10: ['Belum check-in', 'warning'], 99: ['Batal', 'danger'] };
       const $id = id => document.getElementById(id);
       const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const fmt = n => Number(n || 0).toLocaleString('id-ID');
