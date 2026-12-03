@@ -60,6 +60,55 @@ session_write_close();
     .badge.bg-warning, .badge.bg-warning-subtle { color: #1f2937 !important; }
     .badge.bg-warning-subtle { background-color: #fef3c7 !important; }
     .ri-kosong { padding: 36px 12px; text-align: center; color: #475569; }
+    /* dialog progres bundle klaim */
+    .kp-latar { position: fixed; inset: 0; z-index: 2000; background: rgba(15, 23, 42, .55); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; transition: opacity .2s; }
+    .kp-latar.tampil { opacity: 1; }
+    .kp-kotak { width: 100%; max-width: 460px; background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); overflow: hidden; transform: translateY(12px) scale(.98); transition: transform .25s; }
+    .kp-latar.tampil .kp-kotak { transform: none; }
+    .kp-kepala { display: flex; align-items: center; gap: 14px; padding: 20px 22px; background: linear-gradient(135deg, #5d87ff, #3b5bdb); color: #fff; }
+    .kp-latar.ok .kp-kepala { background: linear-gradient(135deg, #22c55e, #15803d); }
+    .kp-latar.err .kp-kepala { background: linear-gradient(135deg, #f87171, #b91c1c); }
+    .kp-anim { position: relative; width: 52px; height: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .kp-anim i { position: relative; font-size: 1.6rem; z-index: 1; }
+    .kp-anim span { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .7); animation: kp-denyut 1.8s ease-out infinite; }
+    .kp-anim span:nth-child(2) { animation-delay: .6s; }
+    .kp-anim span:nth-child(3) { animation-delay: 1.2s; }
+    .kp-latar.ok .kp-anim span, .kp-latar.err .kp-anim span { animation: none; opacity: 0; }
+    .kp-latar.ok .kp-anim i { animation: kp-pop .4s ease-out; }
+    @keyframes kp-denyut { from { transform: scale(.55); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+    @keyframes kp-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+    .kp-t1 { font-weight: 700; font-size: 1.02rem; }
+    .kp-t2 { font-size: .82rem; opacity: .9; margin-top: 2px; }
+    .kp-badan { padding: 18px 22px 8px; }
+    .kp-baris { display: flex; justify-content: space-between; gap: 10px; font-size: .85rem; color: #334155; margin-bottom: 8px; }
+    .kp-sekarang { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kp-persen { font-weight: 700; color: #3b5bdb; font-variant-numeric: tabular-nums; }
+    .kp-latar.ok .kp-persen { color: #15803d; }
+    .kp-bar { height: 10px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+    .kp-isi { height: 100%; width: 0; border-radius: 99px; transition: width .5s ease; background: linear-gradient(90deg, #5d87ff, #7c3aed); background-size: 28px 28px;
+      background-image: linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%), linear-gradient(90deg, #5d87ff, #7c3aed);
+      animation: kp-garis 1s linear infinite; }
+    .kp-latar.ok .kp-isi { background: #22c55e; animation: none; }
+    .kp-latar.err .kp-isi { background: #ef4444; animation: none; }
+    @keyframes kp-garis { to { background-position: 28px 0, 0 0; } }
+    .kp-daftar { list-style: none; margin: 14px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
+    .kp-daftar li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: .86rem; color: #94a3b8; border-bottom: 1px dashed #eef2f7; }
+    .kp-daftar li:last-child { border-bottom: 0; }
+    .kp-daftar li.proses { color: #1e293b; font-weight: 600; }
+    .kp-daftar li.selesai { color: #334155; }
+    .kp-daftar li.lewati { color: #92400e; }
+    .kp-daftar li.gagal { color: #b91c1c; font-weight: 600; }
+    .kp-daftar li small { margin-left: auto; font-size: .74rem; color: #a16207; white-space: nowrap; }
+    .kp-daftar li.kp-memuat { color: #475569; }
+    .kp-ic { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; }
+    .kp-ic.antri { border: 2px solid #cbd5e1; }
+    .kp-ic.proses { color: #3b5bdb; font-size: 1rem; }
+    .kp-ic.selesai { background: #22c55e; color: #fff; animation: kp-pop .3s ease-out; }
+    .kp-ic.lewati { background: #fde68a; color: #92400e; }
+    .kp-ic.gagal { background: #ef4444; color: #fff; }
+    .kp-pesan { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: .84rem; }
+    .kp-kaki { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 22px 18px; }
+    .kp-waktu { font-size: .8rem; color: #64748b; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 
@@ -273,6 +322,174 @@ session_write_close();
         x += `<a class="btn btn-sm ri-b ri-b-unduh" href="${klaim}&download=1" title="Download PDF klaim"><i class="ti ti-download"></i></a>`;
         return `<div class="ri-aksi">${x}</div>`;
       }
+
+      // ===== Preview / download bundle klaim: dialog progres sampai PDF benar-benar siap =====
+      // PDF dibuat di server (bisa puluhan detik). bundle_klaim menulis progres per dokumen (?progress=token)
+      // yang dibaca lewat bundle_klaim_progress; tab PDF baru dibuka setelah berkas utuh diterima.
+      let klaimJalan = false;
+      const IKON_LANGKAH = {
+        antri: '<span class="kp-ic antri"></span>',
+        proses: '<span class="kp-ic proses"><i class="ti ti-loader-2 icon-spin"></i></span>',
+        selesai: '<span class="kp-ic selesai"><i class="ti ti-check"></i></span>',
+        lewati: '<span class="kp-ic lewati"><i class="ti ti-minus"></i></span>',
+        gagal: '<span class="kp-ic gagal"><i class="ti ti-x"></i></span>',
+      };
+
+      function namaBerkas(res) {
+        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') || '');
+        return m ? decodeURIComponent(m[1]) : 'Bundle_Klaim.pdf';
+      }
+
+      function tokenAcak() {
+        const b = new Uint8Array(16);
+        crypto.getRandomValues(b);
+        return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+      }
+
+      function dialogKlaim(r, unduh, batal) {
+        const el = $(`
+          <div class="kp-latar" role="dialog" aria-modal="true" aria-label="Menyiapkan bundle klaim">
+            <div class="kp-kotak">
+              <div class="kp-kepala">
+                <div class="kp-anim"><span></span><span></span><span></span><i class="ti ti-file-text"></i></div>
+                <div class="kp-judul">
+                  <div class="kp-t1">${unduh ? 'Menyiapkan unduhan bundle klaim' : 'Menyiapkan bundle klaim'}</div>
+                  <div class="kp-t2">${esc(r.patient_name || '-')}${r.nomor_rm ? ' · RM ' + esc(r.nomor_rm) : ''}</div>
+                </div>
+              </div>
+              <div class="kp-badan">
+                <div class="kp-baris"><span class="kp-sekarang">Memeriksa data kunjungan…</span><span class="kp-persen">0%</span></div>
+                <div class="kp-bar"><div class="kp-isi"></div></div>
+                <ul class="kp-daftar"><li class="kp-memuat"><span class="kp-ic proses"><i class="ti ti-loader-2 icon-spin"></i></span><span>Menyusun daftar dokumen…</span></li></ul>
+                <div class="kp-pesan d-none"></div>
+              </div>
+              <div class="kp-kaki">
+                <span class="kp-waktu"><i class="ti ti-clock me-1"></i><span class="kp-detik">0</span> detik</span>
+                <div class="kp-tombol"><button type="button" class="btn btn-sm btn-light kp-batal">Batal</button></div>
+              </div>
+            </div>
+          </div>`).appendTo('body');
+        const mulai = Date.now();
+        const jam = setInterval(() => el.find('.kp-detik').text(Math.round((Date.now() - mulai) / 1000)), 1000);
+        el.find('.kp-batal').on('click', batal);
+        requestAnimationFrame(() => el.addClass('tampil'));
+        let persenTerakhir = 0;
+
+        return {
+          progres(d) {
+            const L = d.langkah || [];
+            if (!L.length) return;
+            const beres = L.filter(x => x.status === 'selesai' || x.status === 'lewati').length;
+            const sedang = L.find(x => x.status === 'proses');
+            // langkah yang sedang dikerjakan dihitung setengah agar bar terus bergerak
+            const persen = Math.max(persenTerakhir, Math.min(99, Math.round(((beres + (sedang ? 0.5 : 0)) / L.length) * 100)));
+            persenTerakhir = persen;
+            el.find('.kp-isi').css('width', persen + '%');
+            el.find('.kp-persen').text(persen + '%');
+            el.find('.kp-sekarang').text(sedang ? (sedang.label.startsWith('Menggabungkan') ? sedang.label + '…' : 'Membuat: ' + sedang.label + '…') : `${beres} dari ${L.length} dokumen`);
+            el.find('.kp-daftar').html(L.map(x => `<li class="${x.status}">${IKON_LANGKAH[x.status] || IKON_LANGKAH.antri}<span>${esc(x.label)}</span>${x.ket ? `<small>${esc(x.ket)}</small>` : ''}</li>`).join(''));
+            const aktif = el.find('.kp-daftar li.proses')[0];
+            if (aktif) aktif.scrollIntoView({ block: 'nearest' });
+          },
+          berhasil(teks, tombol) {
+            clearInterval(jam);
+            el.addClass('ok');
+            el.find('.kp-isi').css('width', '100%');
+            el.find('.kp-persen').text('100%');
+            el.find('.kp-sekarang').text(teks);
+            el.find('.kp-daftar li').not('.lewati, .gagal').attr('class', 'selesai').find('.kp-ic').replaceWith(IKON_LANGKAH.selesai);
+            el.find('.kp-anim i').attr('class', 'ti ti-circle-check');
+            el.find('.kp-tombol').html(tombol || '');
+          },
+          gagal(pesan) {
+            clearInterval(jam);
+            el.addClass('err');
+            el.find('.kp-anim i').attr('class', 'ti ti-alert-triangle');
+            el.find('.kp-sekarang').text('Bundle klaim gagal dibuat');
+            el.find('.kp-pesan').removeClass('d-none').text(pesan);
+            el.find('.kp-tombol').html('<button type="button" class="btn btn-sm btn-danger kp-tutup">Tutup</button>');
+            el.find('.kp-tutup').on('click', () => this.tutup());
+          },
+          el,
+          tutup() {
+            clearInterval(jam);
+            el.removeClass('tampil');
+            setTimeout(() => el.remove(), 250);
+          },
+        };
+      }
+
+      async function bukaKlaim(btn, unduh) {
+        if (klaimJalan) return;
+        klaimJalan = true;
+        const r = table.row($(btn).closest('tr')).data() || {};
+        const ikon = btn.querySelector('i'), ikonAsli = ikon.className;
+        btn.classList.add('disabled');
+        ikon.className = 'ti ti-loader-2 icon-spin';
+        const token = tokenAcak();
+        const ctl = new AbortController(), batas = setTimeout(() => ctl.abort(), 300000);
+        const dlg = dialogKlaim(r, unduh, () => ctl.abort());
+        let jalan = true;
+        const tanya = async () => {
+          while (jalan) {
+            try {
+              const p = await (await fetch('module/admin/print/bundle_klaim_progress?t=' + token, { cache: 'no-store' })).json();
+              if (jalan) dlg.progres(p);
+            } catch (e) {}
+            await new Promise(ok => setTimeout(ok, 700));
+          }
+        };
+        tanya();
+        try {
+          const res = await fetch(btn.href + '&progress=' + token, { credentials: 'same-origin', cache: 'no-store', signal: ctl.signal });
+          const jenis = res.headers.get('Content-Type') || '';
+          if (!res.ok || !jenis.includes('pdf')) {
+            const teks = (await res.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+            throw new Error(teks.slice(0, 300) || ('Server mengembalikan status ' + res.status));
+          }
+          const blob = await res.blob();
+          if (!blob.size) throw new Error('Dokumen kosong.');
+          jalan = false;
+          const url = URL.createObjectURL(blob);
+          setTimeout(() => URL.revokeObjectURL(url), 300000);
+          const mb = (blob.size / 1048576).toFixed(1);
+          if (unduh) {
+            const a = Object.assign(document.createElement('a'), { href: url, download: namaBerkas(res) });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            dlg.berhasil(`PDF diunduh (${mb} MB)`);
+            setTimeout(() => dlg.tutup(), 1500);
+          } else {
+            const win = window.open(url, '_blank');
+            if (win) {
+              dlg.berhasil(`PDF siap (${mb} MB) dan dibuka di tab baru`);
+              setTimeout(() => dlg.tutup(), 1200);
+            } else {
+              // browser memblokir tab yang dibuka setelah menunggu lama -> buka lewat klik pengguna
+              dlg.berhasil(`PDF siap (${mb} MB)`, '<button type="button" class="btn btn-sm btn-light kp-tutup me-2">Tutup</button><button type="button" class="btn btn-sm btn-primary kp-buka"><i class="ti ti-external-link me-1"></i>Buka PDF</button>');
+              dlg.el.find('.kp-tutup').on('click', () => dlg.tutup());
+              dlg.el.find('.kp-buka').on('click', () => { window.open(url, '_blank'); dlg.tutup(); });
+            }
+          }
+        } catch (e) {
+          jalan = false;
+          dlg.gagal(e.name === 'AbortError' ? 'Dibatalkan atau waktu habis (lebih dari 5 menit).' : (e.message || 'Server tidak merespon.'));
+        } finally {
+          jalan = false;
+          clearTimeout(batas);
+          klaimJalan = false;
+          btn.classList.remove('disabled');
+          ikon.className = ikonAsli;
+          fetch('module/admin/print/bundle_klaim_progress?hapus=1&t=' + token, { cache: 'no-store' }).catch(() => {});
+        }
+      }
+
+      $('#tblInap').on('click', '.ri-b-klaim, .ri-b-unduh', function(e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // biarkan buka tab manual
+        e.preventDefault();
+        bukaKlaim(this, this.classList.contains('ri-b-unduh'));
+      });
 
       function hitungChip() {
         const d = table.rows().data().toArray();
