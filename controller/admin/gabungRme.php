@@ -104,7 +104,7 @@ function gStatKunjungan(mysqli $db, int $idc, array $ids): array
    $out = [];
    foreach (array_chunk(array_values(array_unique(array_map('strval', $ids))), 500) as $c) {
       $rows = gQ($db, "SELECT id_patient, COUNT(*) n, MIN(visit_date) awal, MAX(visit_date) akhir
-         FROM pasien_visit WHERE id_patient IN (" . gIn(count($c)) . ") AND id_customer = ? AND visit_status <> 99 GROUP BY id_patient",
+         FROM pasien_visit WHERE id_patient IN (" . gIn(count($c)) . ") AND id_customer = ? AND COALESCE(visit_status, 0) <> 99 GROUP BY id_patient",
          str_repeat('s', count($c)) . 'i', array_merge($c, [$idc]));
       foreach ($rows as $r) $out[(int) $r['id_patient']] = $r;
    }

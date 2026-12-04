@@ -21,6 +21,9 @@
  *  - pasien_gizi (id_patient) belum ikut dipindah -> asesmen gizi yatim setelah RM dihapus.
  *  - UPDATE dijalankan sekali per tabel untuk semua RM yang digabung (dulu sekali per tabel per RM: puluhan
  *    query x N RM di dalam transaksi yang mengunci baris pasien).
+ *  - Berkas KTP / KK / kartu BPJS yang diupload di RM yang digabung hilang (kolom patient_*_file tidak ikut dilengkapi),
+ *    sehingga dokumen identitas di bundle klaim kosong setelah digabung.
+ *  - total_visit tidak menghitung kunjungan dengan visit_status NULL.
  */
 
 /** Kegagalan yang pesannya aman & berguna ditampilkan ke petugas. */
@@ -66,7 +69,9 @@ const G_KOLOM_LENGKAPI = ['patient_nik', 'idsh', 'patient_bpjs', 'patient_datebi
    'patient_address', 'patient_place', 'patient_religion', 'patient_blood', 'patient_provinsi', 'patient_kabupaten', 'patient_kecamatan',
    'patient_kelurahan', 'patient_desa', 'patient_marital_status', 'patient_nationality', 'patient_education', 'patient_occupation',
    'patient_emergency_contact_name', 'patient_emergency_contact_relation', 'patient_emergency_contact_phone', 'patient_allergy',
-   'patient_disability', 'patient_kk', 'patient_ktp'];
+   'patient_disability', 'patient_kk', 'patient_ktp',
+   // berkas KTP / KK / kartu BPJS yang diupload (dipakai cetak dokumen identitas & bundle klaim)
+   'patient_ktp_file', 'patient_kk_file', 'patient_bpjs_file'];
 
 /** Kolom yang benar-benar ada (lingkungan lama mungkin belum punya semua tabel). */
 function gKolomAda(mysqli $db, array $tabel): array
@@ -270,7 +275,7 @@ function gProsesGabung(mysqli $db, int $idc, int $utamaId, array $gabungIds, str
          $val[] = mb_substr(implode(', ', $lain), 0, 255);
       }
       if (array_key_exists('total_visit', $utama)) {
-         $tot = (int) (gQ($db, "SELECT COUNT(*) n FROM pasien_visit WHERE id_patient = ? AND id_customer = ? AND visit_status <> 99", 'si', [$utamaStr, $idc])[0]['n'] ?? 0);
+         $tot = (int) (gQ($db, "SELECT COUNT(*) n FROM pasien_visit WHERE id_patient = ? AND id_customer = ? AND COALESCE(visit_status, 0) <> 99", 'si', [$utamaStr, $idc])[0]['n'] ?? 0);
          $set[] = '`total_visit` = ?';
          $val[] = (string) $tot;
       }
