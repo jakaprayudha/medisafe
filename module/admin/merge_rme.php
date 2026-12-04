@@ -124,7 +124,8 @@ require '../../controller/view.php';
       const API = 'controller/admin/gabungRme.php';
       const WARNA = ['#5d87ff', '#13deb9', '#ffae1f', '#fa896b', '#a855f7', '#14b8a6', '#f472b6', '#539bff'];
       const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      const STATUS = { 0: ['Menunggu', 'secondary'], 1: ['Diperiksa', 'info'], 2: ['Diperiksa', 'info'], 3: ['Selesai', 'success'], 4: ['Selesai', 'success'], 10: ['Belum check-in', 'warning'], 99: ['Batal', 'danger'] };
+      // sama dengan pasien_visit.visit_status di laporan (controller/report/appointmentService.php)
+      const STATUS = { 0: ['Belum dilayani', 'secondary'], 1: ['Menunggu', 'secondary'], 2: ['Dipanggil', 'info'], 3: ['Dilayani', 'info'], 4: ['Selesai', 'success'], 10: ['Belum check-in', 'warning'], 99: ['Batal', 'danger'] };
       const $id = id => document.getElementById(id);
       const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const fmt = n => Number(n || 0).toLocaleString('id-ID');
@@ -227,11 +228,12 @@ require '../../controller/view.php';
 
       /* ---------------- modal tinjau ---------------- */
       const modal = bootstrap.Modal.getOrCreateInstance($id('grModal'));
-      let G = null, utama = null, ikut = new Set();
+      let G = null, utama = null, ikut = new Set(), wajibPaksa = false; // wajibPaksa: server minta konfirmasi (mis. nama jauh berbeda)
       $id('grList').addEventListener('click', e => { const b = e.target.closest('.gr-buka'); if (b) buka(+b.dataset.id); });
 
       async function buka(id) {
         G = null;
+        wajibPaksa = false;
         $id('grSub').textContent = '';
         $id('grBody').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
         $id('grFoot').classList.add('d-none');
@@ -297,8 +299,8 @@ require '../../controller/view.php';
           ${peringatan ? `<div class="alert alert-warning small py-2"><div class="fw-semibold mb-1"><i class="fas fa-triangle-exclamation me-1"></i>Periksa kembali — identitas berbeda dengan RM utama:</div><ul class="mb-1 ps-3">${peringatan}</ul>Bisa jadi anggota keluarga yang memakai NIK / kartu yang sama (mis. bayi dengan NIK ibu). Jangan digabung jika bukan orang yang sama.</div>` : ''}
           <div class="row g-3 mb-3">${kolom}</div>
           <div class="fw-semibold small mb-2"><i class="fas fa-clock-rotate-left me-1 text-muted"></i>Riwayat kunjungan gabungan</div>${tl}`;
-        $id('grPaksaWrap').classList.toggle('d-none', !peringatan);
-        if (!peringatan) $id('grPaksa').checked = false;
+        $id('grPaksaWrap').classList.toggle('d-none', !peringatan && !wajibPaksa);
+        if (!peringatan && !wajibPaksa) $id('grPaksa').checked = false;
         $id('grKonfirmasi').placeholder = 'Ketik ' + u.rm + ' untuk konfirmasi';
         const nK = D.filter(m => ikut.has(m.id)).reduce((a, m) => a + m.kunjungan, 0);
         $id('grRingkas').innerHTML = ikut.size ? `<b>${ikut.size} RM</b> (${fmt(nK)} kunjungan) akan digabung ke <span class="gr-rm">${esc(u.rm)}</span>` : 'Pilih minimal satu RM untuk digabung.';
@@ -336,7 +338,8 @@ require '../../controller/view.php';
           const j = await api('action=gabung', { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ utama, gabung: [...ikut], konfirmasi: $id('grKonfirmasi').value.trim(), paksa: $id('grPaksa').checked }) });
           if (j.perlu_paksa) {
-            // server mendeteksi perbedaan identitas yang belum dikonfirmasi
+            // server mendeteksi perbedaan identitas yang belum dikonfirmasi (termasuk nama yang jauh berbeda)
+            wajibPaksa = true;
             $id('grPaksaWrap').classList.remove('d-none');
             Swal.fire({ icon: 'warning', title: 'Perlu dipastikan', html: esc(j.message) + '<ul class="text-start small mt-2">' + j.peringatan.map(p => `<li>${esc(p.rm)} ${esc(p.nama)}: ${esc(p.alasan.join(', '))}</li>`).join('') + '</ul>' });
             return;
