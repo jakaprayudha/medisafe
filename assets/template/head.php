@@ -8,20 +8,22 @@
      akhir (menu aktif terbuka, posisi gulir dipulihkan). Browser tanpa dukungan tetap berpindah halaman biasa. -->
 <meta name="view-transition" content="same-origin">
 <link rel="expect" href="#ms-akhir" blocking="render">
+<link rel="preload" href="assets/css/icons/tabler-icons/fonts/tabler-icons.woff2" as="font" type="font/woff2" crossorigin>
 <style>
    @view-transition { navigation: auto; }
    .left-sidebar { view-transition-name: ms-sidebar; }
    .app-header { view-transition-name: ms-navbar; }
    .ms-copyright { view-transition-name: ms-footer; }
+   /* ruang ikon dipesan sejak awal: teks menu tidak bergeser saat iconify belum selesai menggambar ikon */
+   #sidebarnav iconify-icon, .app-header iconify-icon { min-width: 1em; min-height: 1em; }
+   #sidebarnav .ti { display: inline-block; min-width: 1em; }
    /* bagian tetap: langsung tampil keadaan baru, tanpa animasi */
    ::view-transition-group(ms-sidebar), ::view-transition-group(ms-navbar), ::view-transition-group(ms-footer) { animation: none; }
    ::view-transition-old(ms-sidebar), ::view-transition-old(ms-navbar), ::view-transition-old(ms-footer) { display: none; }
    ::view-transition-new(ms-sidebar), ::view-transition-new(ms-navbar), ::view-transition-new(ms-footer) { animation: none; }
-   /* isi konten: pudar singkat */
-   ::view-transition-old(root) { animation: 110ms ease-out both ms-vt-keluar; }
-   ::view-transition-new(root) { animation: 170ms ease-out both ms-vt-masuk; }
-   @keyframes ms-vt-keluar { to { opacity: 0; } }
-   @keyframes ms-vt-masuk { from { opacity: 0; transform: translateY(6px); } }
+   /* isi halaman diganti langsung (tanpa crossfade) supaya tidak ada bayangan ganda / kedip putih */
+   ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+   ::view-transition-old(root) { display: none; }
    @media (prefers-reduced-motion: reduce) {
       ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
    }
@@ -60,8 +62,6 @@
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.1/css/dataTables.bootstrap5.min.css">
 <!-- Tambahkan Font Awesome CSS -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-<!-- CSS Select2 -->
-<link href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.1.0-beta.1/css/select2.min.css" rel="stylesheet" />
 <!-- <script src="assets/js/sweet-alert/sweetalert.min.js"></script> -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous"></script>
 <!-- Select2 CSS -->
