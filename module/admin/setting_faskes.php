@@ -42,6 +42,21 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
     .btn {
       border-radius: 10px;
     }
+
+    /* pilihan model cetakan */
+    .mc-opsi { display: block; position: relative; border: 2px solid #e5eaef; border-radius: 14px; padding: 14px 14px 12px 46px; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s, background .15s; }
+    .mc-opsi:hover { border-color: #b4c6ff; }
+    .mc-opsi input { position: absolute; left: 16px; top: 17px; width: 18px; height: 18px; accent-color: #5d87ff; }
+    .mc-opsi.aktif { border-color: #5d87ff; background: #f5f8ff; box-shadow: 0 4px 14px rgba(93, 135, 255, .15); }
+    .mc-opsi .mc-judul { font-weight: 700; color: #111827; }
+    .mc-opsi .mc-ket { font-size: .8rem; color: #64748b; margin-top: 2px; }
+    .mc-opsi .mc-mini { display: flex; gap: 8px; margin-top: 10px; }
+    .mc-mini .hal { width: 54px; height: 70px; border-radius: 4px; border: 1px solid #cbd5e1; background: #fff; padding: 5px; display: flex; flex-direction: column; gap: 3px; }
+    .mc-mini .hal i { display: block; height: 3px; border-radius: 2px; background: #cbd5e1; }
+    .mc-mini .hal .kop { height: 8px; background: #94a3b8; }
+    .mc-mini.v2 .hal .kop { background: linear-gradient(90deg, #5d87ff, #7c3aed); }
+    .mc-mini .hal .qr { margin-top: auto; align-self: flex-end; width: 14px; height: 14px; background: repeating-linear-gradient(45deg, #111 0 2px, #fff 2px 4px); }
+    .mc-mini .hal .ttd { margin-top: auto; align-self: flex-end; width: 18px; height: 6px; border-bottom: 2px solid #475569; border-radius: 0 0 50% 50%; }
   </style>
 </head>
 
@@ -150,6 +165,31 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
                     <button class="btn btn-primary w-100">⬆ Upload</button>
                   </form>
 
+                </div>
+              </div>
+
+              <!-- MODEL CETAKAN -->
+              <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body p-4">
+                  <h5 class="fw-bold mb-1 text-center">🖨️ Model Cetakan</h5>
+                  <small class="text-muted d-block mb-3 text-center">Berlaku untuk cetakan & bundle klaim faskes ini</small>
+
+                  <label class="mc-opsi mb-2" data-model="1">
+                    <input type="radio" name="mc_model" value="1">
+                    <div class="mc-judul">Model 1 · Standar</div>
+                    <div class="mc-ket">Tampilan cetakan yang dipakai saat ini, tanda tangan gambar (scan).</div>
+                    <div class="mc-mini"><div class="hal"><i class="kop"></i><i></i><i></i><i style="width:70%"></i><i></i><span class="ttd"></span></div></div>
+                  </label>
+
+                  <label class="mc-opsi" data-model="2">
+                    <input type="radio" name="mc_model" value="2">
+                    <div class="mc-judul">Model 2 · Modern + TTE <span class="badge bg-primary-subtle text-primary ms-1">Baru</span></div>
+                    <div class="mc-ket">Tampilan baru dengan tanda tangan elektronik: QR verifikasi + identitas eKYC penanda tangan.</div>
+                    <div class="mc-mini v2"><div class="hal"><i class="kop"></i><i></i><i></i><i style="width:70%"></i><i></i><span class="qr"></span></div></div>
+                    <div class="mc-ket mt-2" id="mcTersedia">Memuat…</div>
+                  </label>
+
+                  <small class="d-block mt-3 text-muted" id="mcStatus"></small>
                 </div>
               </div>
 
@@ -386,6 +426,68 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
   });
 </script>
 <script>
+  // ================= MODEL CETAKAN =================
+  (function() {
+    const API = 'controller/master/modelCetakanController';
+    const NAMA = { 1: 'Model 1 (Standar)', 2: 'Model 2 (Modern + TTE)' };
+    let model = 1, sibuk = false;
+
+    function tandai(m) {
+      model = m;
+      $('input[name="mc_model"]').prop('checked', false).filter(`[value="${m}"]`).prop('checked', true);
+      $('.mc-opsi').removeClass('aktif').filter(`[data-model="${m}"]`).addClass('aktif');
+    }
+    function status(html) { $('#mcStatus').html(html); }
+    function jam() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+    // baca respons sebagai JSON; bila bukan JSON (error PHP / halaman login), tampilkan potongan isinya agar penyebab terlihat
+    function minta(opsi) {
+      return fetch(API, Object.assign({ cache: 'no-store' }, opsi || {})).then(r => r.text().then(t => {
+        let j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (!j) throw new Error(`Respons server tidak valid (HTTP ${r.status}): ${t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || '(kosong)'}`);
+        if (!r.ok || j.status !== 'success') throw new Error((j.message || 'Gagal') + ` (HTTP ${r.status})`);
+        return j;
+      }));
+    }
+
+    function muat() {
+      return minta().then(j => {
+        tandai(+j.model);
+        status(`<i class="ti ti-info-circle me-1"></i>Tersimpan otomatis saat dipilih (tanpa tombol simpan). Aktif sekarang: <b>${NAMA[+j.model]}</b>`);
+        return +j.model;
+      });
+    }
+
+    muat().catch(e => status(`<span class="text-danger"><i class="ti ti-alert-triangle me-1"></i>Gagal memuat model cetakan: ${$('<i>').text(e.message).html()}</span>`));
+    $('#mcTersedia').html('<i class="ti ti-circle-check text-success me-1"></i>Berlaku untuk semua cetakan RME, surat & bundle klaim: kop baru, tanda tangan petugas berupa QR TTE, kode verifikasi. SEP & struk tetap format standar.');
+
+    // catatan: nama radio sengaja bukan "model_cetakan" — auto-bind profil faskes mengisi semua [name=<kolom setting_clinic>]
+    $(document).on('change', 'input[name="mc_model"]', function() {
+      const baru = +$(this).closest('.mc-opsi').data('model'), lama = model;
+      if (sibuk || baru === lama) return;
+      sibuk = true;
+      tandai(baru);
+      $('input[name="mc_model"]').prop('disabled', true);
+      status('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan ' + NAMA[baru] + '…');
+      const fd = new FormData();
+      fd.append('model', baru);
+      minta({ method: 'POST', body: fd })
+        .then(() => muat()) // baca ulang dari database untuk memastikan benar-benar tersimpan
+        .then(m => {
+          if (m !== baru) throw new Error(`Server menjawab berhasil, tetapi database masih ${NAMA[m]}.`);
+          status(`<span class="text-success"><i class="ti ti-circle-check me-1"></i>Berhasil disimpan pukul ${jam()}. Aktif sekarang: <b>${NAMA[m]}</b></span>`);
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: NAMA[m] + ' berhasil disimpan', showConfirmButton: false, timer: 2500 });
+        })
+        .catch(e => {
+          tandai(lama);
+          status(`<span class="text-danger"><i class="ti ti-alert-triangle me-1"></i>Gagal menyimpan pukul ${jam()}: ${$('<i>').text(e.message).html()}</span>`);
+          Swal.fire('Gagal menyimpan model cetakan', e.message, 'error');
+        })
+        .finally(() => { sibuk = false; $('input[name="mc_model"]').prop('disabled', false); });
+    });
+  })();
+
   // ================= LOGO PEMDA =================
   (function() {
     const API = 'controller/master/logoPemdaController';

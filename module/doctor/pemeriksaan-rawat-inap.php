@@ -317,7 +317,8 @@ session_write_close();
       function tombol(r) {
         let x = `<a class="btn btn-sm btn-primary" href="module/admin/rme_inap?${q(r)}" title="Pemeriksaan rawat inap (CPPT)"><i class="ti ti-stethoscope me-1"></i>${r.tanggal_pulang ? 'Buka RME' : 'Periksa'}</a>`;
         if (r.patient_gender === 'Perempuan') x += `<a class="btn btn-sm ri-b ri-b-salin" href="module/admin/rme_persalinan?${q(r)}" title="RME persalinan"><i class="ti ti-baby-carriage"></i></a>`;
-        const klaim = `module/admin/print/bundle_klaim?id_patient=${encodeURIComponent(r.id_patient)}&${q(r)}`;
+        // lewat pengarah: model cetakan 1/2 sesuai Setting > Faskes
+        const klaim = `module/cetak/buka?doc=bundle_klaim&id_patient=${encodeURIComponent(r.id_patient)}&${q(r)}`;
         x += `<a class="btn btn-sm ri-b ri-b-klaim" target="_blank" rel="noopener" href="${klaim}" title="Preview RME klaim"><i class="ti ti-file-search"></i></a>`;
         x += `<a class="btn btn-sm ri-b ri-b-unduh" href="${klaim}&download=1" title="Download PDF klaim"><i class="ti ti-download"></i></a>`;
         return `<div class="ri-aksi">${x}</div>`;

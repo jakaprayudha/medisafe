@@ -203,7 +203,7 @@ $rme_type = $setting ? $setting['rme_type'] : 1; // default 1
                   <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="z-index:1055; min-width: 180px;">
                     <li>
                      <a class="dropdown-item" target="_blank"
-                        href="module/admin/print/bundle_klaim?id_patient=${row.id_patient}&no=${encodeURIComponent(row.visit_ID)}&rm=${encodeURIComponent(row.nomor_rm)}&rme=c">
+                        href="module/cetak/buka?doc=bundle_klaim&id_patient=${row.id_patient}&no=${encodeURIComponent(row.visit_ID)}&rm=${encodeURIComponent(row.nomor_rm)}&rme=c">
                         <i class="bi bi-clipboard2-pulse me-2"></i>Preview RME Klaim
                       </a>
                     </li>
@@ -227,7 +227,7 @@ $rme_type = $setting ? $setting['rme_type'] : 1; // default 1
                         <!-- 🔥 DOWNLOAD -->
                         <li>
                          <a class="dropdown-item text-success"
-                            href="module/admin/print/bundle_klaim?id_patient=${row.id_patient}&no=${encodeURIComponent(row.visit_ID)}&rm=${encodeURIComponent(row.nomor_rm)}&rme=c&download=1">
+                            href="module/cetak/buka?doc=bundle_klaim&id_patient=${row.id_patient}&no=${encodeURIComponent(row.visit_ID)}&rm=${encodeURIComponent(row.nomor_rm)}&rme=c&download=1">
                             <i class="bi bi-download me-2"></i>Download PDF Klaim
                           </a>
                         </li>

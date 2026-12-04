@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/../../../utility/cetakModel2.php'; // cetakan model 2 (TTE) bila dipilih faskes ?>
 <?php
 /**
  * Cetak hasil pemeriksaan USG kunjungan (semua pemeriksaan, satu halaman per pemeriksaan).

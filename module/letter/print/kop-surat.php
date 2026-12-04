@@ -6,6 +6,12 @@
   $idcustomer =  $_SESSION['id_customer'];
   $checkClinic = mysqli_query($koneksi, "SELECT * FROM setting_clinic LEFT JOIN ms_faskes ON ms_faskes.id_clinic = setting_clinic.id  WHERE setting_clinic.id_customer='$idcustomer'");
   $dataClinic = mysqli_fetch_array($checkClinic);
+  // cetakan model 2 (Setting > Faskes > Model Cetakan): kop modern
+  if (defined('CETAK_M2_AKTIF')) {
+    require_once __DIR__ . '/../../cetak2/inc/kop.php';
+    echo m2KopSurat();
+    return;
+  }
   ?>
  <div class="kop">
    <div class="kop-logo">

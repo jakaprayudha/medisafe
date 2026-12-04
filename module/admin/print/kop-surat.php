@@ -37,6 +37,20 @@ $usia = hitungUsia(
 
 $title    = $title    ?? "ASESMEN AWAL MEDIS";
 $subtitle = $subtitle ?? "PASIEN GAWAT DARURAT (IGD)";
+
+// cetakan model 2 (Setting > Faskes > Model Cetakan): kop modern, data pasien sama
+if (defined('CETAK_M2_AKTIF')) {
+  require_once __DIR__ . '/../../cetak2/inc/kop.php';
+  echo m2KopFormulir((string) $title, (string) $subtitle, [
+    ['Nama', $datapasien['patient_name'] ?? ''],
+    ['No. RM', $datapasien['nomor_rm'] ?? ''],
+    ['Tgl lahir', ($datapasien['patient_datebirth'] ?? '') . ($usia && $usia !== '-' ? ' (' . $usia . ')' : '')],
+    ['JK', $datapasien['patient_gender'] ?? ''],
+    ['Masuk', trim(($datapasien['visit_date'] ?? '') . ' ' . ($datatriase['jam_masuk'] ?? ''))],
+    ['Dokter', $datapasien['id_doctor'] ?? ''],
+  ]);
+  return;
+}
 ?>
 
 <!-- =========================

@@ -22,7 +22,7 @@ $database = "db_medisafe";
 $koneksi = mysqli_connect($host, $uname, $password, $database);
 
 // 🛡️ HALAMAN YANG TIDAK PERLU LOGIN (basename file)
-$public_pages = ['index.php', 'auth.php', 'reset.php', 'verifikasi-surat.php'];
+$public_pages = ['index.php', 'auth.php', 'reset.php', 'verifikasi-surat.php', 'verifikasi-tte.php'];
 
 $current_page = basename($_SERVER['PHP_SELF']);
 
