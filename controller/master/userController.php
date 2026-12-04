@@ -23,6 +23,24 @@ requireRole(['admin', 'superadmin', 'administrator']);
 const ROLE_STAF = ['bidan', 'perawat', 'receptionis', 'kasir', 'apoteker', 'analislab'];
 /** Akun role ini hanya boleh diubah oleh pemiliknya sendiri. */
 const ROLE_TERKUNCI = ['admin', 'superadmin', 'administrator'];
+/**
+ * Data tambahan user (semua opsional). Kolom ditambahkan otomatis ke ms_users bila belum ada
+ * (lihat juga migrations/20261204b_user_data_tambahan.sql). Mengembalikan daftar kolom yang tersedia.
+ */
+const USER_KOLOM_EKSTRA = [
+   'no_hp' => 'VARCHAR(20) NULL',
+   'email' => 'VARCHAR(100) NULL',
+   'nik' => 'VARCHAR(16) NULL',
+   'nip' => 'VARCHAR(30) NULL',
+   'jenis_kelamin' => 'CHAR(1) NULL',
+   'tgl_lahir' => 'DATE NULL',
+   'alamat' => 'VARCHAR(255) NULL',
+   'jabatan' => 'VARCHAR(100) NULL',
+   'no_str' => 'VARCHAR(50) NULL',
+   'no_sip' => 'VARCHAR(50) NULL',
+];
+
+$GLOBALS['USER_EKSTRA'] = userSiapkanKolom($koneksi);
 
 function jawab(array $data, int $code = 200): void
 {
@@ -55,6 +73,83 @@ switch ($_SERVER['REQUEST_METHOD']) {
 }
 
 // ================= HELPER =================
+
+function userSiapkanKolom(mysqli $k): array
+{
+   $ada = [];
+   try {
+      foreach ($k->query("SHOW COLUMNS FROM ms_users")->fetch_all(MYSQLI_ASSOC) as $c) $ada[$c['Field']] = true;
+      $kurang = array_diff_key(USER_KOLOM_EKSTRA, $ada);
+      if ($kurang) {
+         $k->query("ALTER TABLE ms_users " . implode(', ', array_map(fn($kol, $def) => "ADD COLUMN `$kol` $def", array_keys($kurang), $kurang)));
+         foreach ($kurang as $kol => $_) $ada[$kol] = true;
+      }
+   } catch (Throwable $e) {
+      error_log('[userController] kolom tambahan: ' . $e->getMessage());
+   }
+   return array_values(array_filter(array_keys(USER_KOLOM_EKSTRA), fn($kol) => isset($ada[$kol])));
+}
+
+/** Kolom SELECT tambahan (", no_hp, email, ...") sesuai kolom yang tersedia. */
+function userKolomSelect(): string
+{
+   return $GLOBALS['USER_EKSTRA'] ? ', ' . implode(', ', $GLOBALS['USER_EKSTRA']) : '';
+}
+
+/**
+ * Validasi data tambahan dari form. Hanya field yang dikirim yang diproses.
+ * Mengembalikan [kolom => nilai|null]; nilai kosong disimpan NULL. Gagal -> jawab 422.
+ */
+function userDataTambahan(array $in): array
+{
+   $out = [];
+   foreach ($GLOBALS['USER_EKSTRA'] as $kol) {
+      if (!array_key_exists($kol, $in)) continue;
+      $v = trim(preg_replace('/\s+/u', ' ', (string) $in[$kol]));
+      if ($v === '') { $out[$kol] = null; continue; }
+      $salah = null;
+      switch ($kol) {
+         case 'no_hp':
+            $v = preg_replace('/[\s().-]/', '', $v);
+            if (str_starts_with($v, '+62')) $v = '0' . substr($v, 3);
+            elseif (str_starts_with($v, '62')) $v = '0' . substr($v, 2);
+            if (!preg_match('/^0[0-9]{8,14}$/', $v)) $salah = 'No. HP tidak valid (contoh 081234567890).';
+            break;
+         case 'email':
+            $v = mb_strtolower($v);
+            if (mb_strlen($v) > 100 || !filter_var($v, FILTER_VALIDATE_EMAIL)) $salah = 'Format email tidak valid.';
+            break;
+         case 'nik':
+            if (!preg_match('/^[0-9]{16}$/', $v)) $salah = 'NIK harus 16 digit angka.';
+            break;
+         case 'nip':
+            $v = str_replace(' ', '', $v);
+            if (!preg_match('/^[0-9A-Za-z.\/-]{1,30}$/', $v)) $salah = 'NIP maksimal 30 karakter (angka/huruf).';
+            break;
+         case 'jenis_kelamin':
+            $v = strtoupper(substr($v, 0, 1));
+            if (!in_array($v, ['L', 'P'], true)) $salah = 'Jenis kelamin tidak valid.';
+            break;
+         case 'tgl_lahir':
+            $d = DateTime::createFromFormat('!Y-m-d', $v);
+            if (!$d || $d->format('Y-m-d') !== $v || $v < '1900-01-01' || $v > date('Y-m-d')) $salah = 'Tanggal lahir tidak valid.';
+            break;
+         case 'alamat':
+            if (mb_strlen($v) > 255) $salah = 'Alamat maksimal 255 karakter.';
+            break;
+         case 'jabatan':
+            if (mb_strlen($v) > 100) $salah = 'Jabatan maksimal 100 karakter.';
+            break;
+         case 'no_str':
+         case 'no_sip':
+            if (mb_strlen($v) > 50) $salah = ($kol === 'no_str' ? 'No. STR' : 'No. SIP') . ' maksimal 50 karakter.';
+            break;
+      }
+      if ($salah) jawab(['status' => 'error', 'message' => $salah, 'field' => $kol], 422);
+      $out[$kol] = $v;
+   }
+   return $out;
+}
 function kunciNamaDokter(?string $nama): string
 {
    $s = strtoupper(trim((string) $nama));
@@ -87,7 +182,7 @@ function usernameDipakai(mysqli $k, string $u, int $kecualiId = 0): bool
 
 function ambilUser(mysqli $k, int $id, int $idc): ?array
 {
-   $st = $k->prepare("SELECT id_user, uid_user, fullname, username, roles, status, kdDokter FROM ms_users WHERE id_user=? AND id_customer=?");
+   $st = $k->prepare("SELECT id_user, uid_user, fullname, username, roles, status, kdDokter" . userKolomSelect() . " FROM ms_users WHERE id_user=? AND id_customer=?");
    $st->bind_param("ii", $id, $idc);
    $st->execute();
    $r = $st->get_result()->fetch_assoc();
@@ -193,20 +288,23 @@ function createData($id_customer)
    if ($err = passwordPolicyError($password)) {
       jawab(['status' => 'error', 'message' => $err], 422);
    }
+   $ekstra = userDataTambahan($_POST);
 
    $uid = generateUserUID($koneksi);
    $hash = hashPassword($password);
    $path = 'admin';
    $by = (string) ($_SESSION['username'] ?? '');
+   $kolEkstra = array_keys($ekstra);
    $st = $koneksi->prepare(
-      "INSERT INTO ms_users (uid_user, id_customer, fullname, username, password, roles, path, kdDokter, created_by)
-       VALUES (?,?,?,?,?,?,?,?,?)"
+      "INSERT INTO ms_users (uid_user, id_customer, fullname, username, password, roles, path, kdDokter, created_by"
+      . ($kolEkstra ? ', ' . implode(', ', $kolEkstra) : '') . ")
+       VALUES (?,?,?,?,?,?,?,?,?" . str_repeat(',?', count($kolEkstra)) . ")"
    );
-   $st->bind_param("sisssssss", $uid, $id_customer, $fullname, $username, $hash, $roles, $path, $kdDokter, $by);
+   $st->bind_param("sisssssss" . str_repeat('s', count($kolEkstra)), $uid, $id_customer, $fullname, $username, $hash, $roles, $path, $kdDokter, $by, ...array_values($ekstra));
 
    if ($st->execute()) {
       logAktivitas($koneksi, 'user', 'tambah', ['tipe' => 'user', 'id' => $uid, 'label' => $username], 'User baru dengan peran ' . $roles,
-         null, ['fullname' => $fullname, 'username' => $username, 'roles' => $roles, 'kdDokter' => $kdDokter]);
+         null, array_merge(['fullname' => $fullname, 'username' => $username, 'roles' => $roles, 'kdDokter' => $kdDokter], array_filter($ekstra, fn($v) => $v !== null)));
       jawab(['status' => 'success', 'message' => 'User berhasil ditambahkan']);
    }
    jawab(['status' => 'error', 'message' => 'Gagal menyimpan user.'], 500);
@@ -236,7 +334,7 @@ function getData($id_customer)
 
    // password & uid sengaja TIDAK dikirim ke browser
    $st = $koneksi->prepare(
-      "SELECT id_user, uid_user, fullname, username, roles, status, created_at, signature_user, signature_timestamp, kdDokter
+      "SELECT id_user, uid_user, fullname, username, roles, status, created_at, signature_user, signature_timestamp, kdDokter" . userKolomSelect() . "
        FROM ms_users
        WHERE id_customer=?
        ORDER BY fullname ASC"
@@ -429,6 +527,13 @@ function updateData($id_customer)
       }
       $set[] = 'password=?';
       $vals[] = hashPassword($pw);
+   }
+
+   // data tambahan (opsional): hanya kolom yang nilainya berubah
+   foreach (userDataTambahan($_PUT) as $kol => $v) {
+      if ((string) ($lama[$kol] ?? '') === (string) ($v ?? '')) continue;
+      $set[] = "$kol=?";
+      $vals[] = $v;
    }
 
    // role & path sengaja tidak bisa diubah dari halaman ini

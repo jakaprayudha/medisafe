@@ -222,6 +222,17 @@ require '../../controller/view.php';
       width: 14px;
     }
 
+    .us-kontak {
+      font-size: .74rem;
+      color: #5a6a85;
+      white-space: nowrap;
+    }
+
+    .us-kontak i {
+      width: 12px;
+      color: #a0aec0;
+    }
+
     .us-sec {
       font-size: .72rem;
       font-weight: 700;
@@ -350,7 +361,7 @@ require '../../controller/view.php';
 
   <!-- MODAL USER -->
   <div class="modal fade" id="userModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <form id="userForm" class="modal-content" novalidate autocomplete="off">
         <div class="modal-header">
           <h5 class="modal-title">Tambah User</h5>
@@ -385,6 +396,60 @@ require '../../controller/view.php';
             <input type="text" id="f_fullname" name="fullname" class="form-control" maxlength="100" placeholder="Nama sesuai identitas">
           </div>
 
+          <!-- data tambahan (opsional) -->
+          <div class="mt-4">
+            <div class="us-sec">Data Tambahan <span class="text-muted fw-normal text-lowercase">(opsional)</span></div>
+            <div id="grpEkstra">
+              <div class="row g-2">
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_no_hp">No. HP / WhatsApp</label>
+                  <input type="tel" id="f_no_hp" name="no_hp" class="form-control" maxlength="20" inputmode="tel" placeholder="081234567890">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_email">Email</label>
+                  <input type="email" id="f_email" name="email" class="form-control" maxlength="100" placeholder="nama@contoh.com">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_nik">NIK</label>
+                  <input type="text" id="f_nik" name="nik" class="form-control" maxlength="16" inputmode="numeric" placeholder="16 digit">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_nip">NIP / No. Pegawai</label>
+                  <input type="text" id="f_nip" name="nip" class="form-control" maxlength="30">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_jenis_kelamin">Jenis Kelamin</label>
+                  <select id="f_jenis_kelamin" name="jenis_kelamin" class="form-select">
+                    <option value="">-</option>
+                    <option value="L">Laki-laki</option>
+                    <option value="P">Perempuan</option>
+                  </select>
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_tgl_lahir">Tanggal Lahir</label>
+                  <input type="date" id="f_tgl_lahir" name="tgl_lahir" class="form-control">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_jabatan">Jabatan</label>
+                  <input type="text" id="f_jabatan" name="jabatan" class="form-control" maxlength="100" placeholder="mis. Kepala Ruangan">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_no_str">No. STR</label>
+                  <input type="text" id="f_no_str" name="no_str" class="form-control" maxlength="50">
+                </div>
+                <div class="col-md-4 col-sm-6">
+                  <label class="form-label small mb-1" for="f_no_sip">No. SIP / SIK</label>
+                  <input type="text" id="f_no_sip" name="no_sip" class="form-control" maxlength="50">
+                </div>
+                <div class="col-12">
+                  <label class="form-label small mb-1" for="f_alamat">Alamat</label>
+                  <textarea id="f_alamat" name="alamat" class="form-control" rows="2" maxlength="255"></textarea>
+                </div>
+              </div>
+              <div class="form-text">Boleh dikosongkan. STR/SIP untuk tenaga kesehatan.</div>
+            </div>
+          </div>
+
           <div class="us-sec mt-4">Akun Login</div>
           <div class="mb-3">
             <label class="form-label required" for="f_username">Username</label>
@@ -410,6 +475,7 @@ require '../../controller/view.php';
               <span data-r="sym"><i class="fas fa-circle fa-xs"></i> Karakter khusus (*#$!&amp;)</span>
             </div>
           </div>
+
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
@@ -441,6 +507,7 @@ require '../../controller/view.php';
     let fRole = '';
     let MODE = 'staf'; // staf | dokter
     let EDIT = null;
+    const EKSTRA = ['no_hp', 'email', 'nik', 'nip', 'jenis_kelamin', 'tgl_lahir', 'jabatan', 'no_str', 'no_sip', 'alamat'];
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
       '&': '&amp;',
@@ -512,13 +579,14 @@ require '../../controller/view.php';
       columns: [{
           data: 'fullname',
           render: (v, t, r) => {
-            if (t !== 'display') return (v || '') + ' ' + (r.username || '');
+            if (t !== 'display') return [v, r.username, r.no_hp, r.email, r.nik, r.nip, r.jabatan].filter(Boolean).join(' ');
             const R = roleInfo(r.roles);
             return `<div class="d-flex align-items-center gap-2">
               <span class="us-ava" style="color:${R[1]};background:${R[2]}">${esc(inisial(v))}</span>
               <div class="min-w-0">
                 <div class="us-name" title="${esc(v)}">${esc(v) || '-'} ${r.is_self ? '<span class="badge bg-primary ms-1" style="font-size:.62rem">Anda</span>' : ''}</div>
-                <div class="us-sub">@${esc(r.username || '-')}</div>
+                <div class="us-sub">@${esc(r.username || '-')}${r.jabatan ? ' · ' + esc(r.jabatan) : ''}</div>
+                ${r.no_hp || r.email ? `<div class="us-kontak">${r.no_hp ? `<i class="fas fa-phone-alt"></i> ${esc(r.no_hp)}` : ''}${r.no_hp && r.email ? ' &nbsp; ' : ''}${r.email ? `<i class="fas fa-envelope"></i> ${esc(r.email)}` : ''}</div>` : ''}
               </div>
             </div>`;
           }
@@ -776,6 +844,7 @@ require '../../controller/view.php';
         $('#roleView').html(`<span class="us-badge" style="color:${R[1]};background:${R[2]};font-size:.8rem"><i class="fas ${R[3]}"></i>${esc(R[0])}</span>`);
         $('#f_fullname').val(d.fullname || '');
         $('#f_username').val(d.username || '');
+        EKSTRA.forEach(k => $('#f_' + k).val(d[k] || ''));
         $('#pwLabel').removeClass('required').text('Password baru');
         $('#pwEditHint').removeClass('d-none');
         $('#userModal .modal-title').text(d.is_self ? 'Edit Akun Saya' : 'Edit User');
@@ -837,8 +906,15 @@ require '../../controller/view.php';
         return salah('#f_password');
       }
 
+      const nik = $('#f_nik').val().trim(), hp = $('#f_no_hp').val().trim(), email = $('#f_email').val().trim();
+      const bukaEkstra = el => salah(el);
+      if (hp && !/^(\+?62|0)[0-9\s().-]{8,18}$/.test(hp)) { Swal.fire('No. HP tidak valid', 'Contoh: 081234567890', 'warning'); return bukaEkstra('#f_no_hp'); }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { Swal.fire('Email tidak valid', 'Contoh: nama@contoh.com', 'warning'); return bukaEkstra('#f_email'); }
+      if (nik && !/^[0-9]{16}$/.test(nik)) { Swal.fire('NIK tidak valid', 'NIK harus 16 digit angka.', 'warning'); return bukaEkstra('#f_nik'); }
+
       const body = new URLSearchParams();
       if (EDIT) body.set('id_user', EDIT.id_user);
+      EKSTRA.forEach(k => body.set(k, ($('#f_' + k).val() || '').trim()));
       body.set('username', user);
       if (pw) body.set('password', pw);
       if (MODE === 'dokter') {
@@ -859,7 +935,10 @@ require '../../controller/view.php';
         })
         .then(r => r.json())
         .then(res => {
-          if (res.status !== 'success') throw new Error(res.message);
+          if (res.status !== 'success') {
+            if (res.field && EKSTRA.includes(res.field)) $('#f_' + res.field).addClass('is-invalid').trigger('focus');
+            throw new Error(res.message);
+          }
           bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).hide();
           Swal.fire({
             icon: 'success',
