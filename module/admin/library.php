@@ -24,3 +24,21 @@
 <!-- Socket -->
 <script src="controller/socket/socket.js"></script>
 <?php require __DIR__ . '/../../assets/template/copyright.php'; ?>
+<script>
+   // posisi gulir sidebar dipertahankan antar halaman (dulu selalu kembali ke atas lalu meloncat ke menu aktif)
+   (function() {
+      var el = document.querySelector('.left-sidebar [data-simplebar]');
+      if (!el || !window.SimpleBar) return;
+      var sb = SimpleBar.instances.get(el) || new SimpleBar(el);
+      var gulir = sb.getScrollElement(), kunci = 'ms.sidebarScroll';
+      try {
+         var v = +sessionStorage.getItem(kunci);
+         if (v > 0) gulir.scrollTop = v;
+      } catch (e) {}
+      addEventListener('pagehide', function() { try { sessionStorage.setItem(kunci, String(gulir.scrollTop)); } catch (e) {} });
+   })();
+</script>
+<script type="speculationrules">
+   {"prefetch": [{"where": {"and": [{"selector_matches": "#sidebarnav a[href]"}, {"not": {"href_matches": "*logout*"}}]}, "eagerness": "moderate"}]}
+</script>
+<div id="ms-akhir" hidden></div>
