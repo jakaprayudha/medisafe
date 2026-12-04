@@ -5,6 +5,12 @@ require_once '../../admin/getdataclinic.php';
 require_once __DIR__ . '/../../../utility/logoPemda.php';
 // logo Pemda per faskes (Setting > Faskes); null = disembunyikan / belum diunggah
 $logoPemdaKop = logoPemdaSrc($datafaskes ?? null, '../../../');
+// cetakan model 2 (Setting > Faskes > Model Cetakan): kop modern
+if (defined('CETAK_M2_AKTIF')) {
+  require_once __DIR__ . '/../../cetak2/inc/kop.php';
+  echo m2KopSurat();
+  return;
+}
 ?>
 
 <!-- 

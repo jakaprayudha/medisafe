@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/../../../utility/cetakModel2.php'; // cetakan model 2 (TTE) bila dipilih faskes ?>
 <div class="ibu-form-catatan">
 
    <style>
