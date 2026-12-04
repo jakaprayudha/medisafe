@@ -60,6 +60,32 @@ function kdTeks($v): string
    return in_array(strtolower($v), ['-', 'null', '0', '[]'], true) ? '' : $v;
 }
 
+/**
+ * Status pulang / tindak lanjut. Dokter menyimpan kode status pulang PCare (kdStatusPulang) ke
+ * pasien_visit.kondisi_keluar & visit_out; form RME rawat inap/persalinan menyimpan teks (mis. "Rujuk").
+ * Arti kode sama dengan controller/visit/historyLabels.php & form dokter (controller/doctor/kunjunganrj.js).
+ */
+const KD_STATUS_PULANG = [
+   '0' => 'Berobat Jalan',
+   '1' => 'Meninggal',
+   '3' => 'Berobat Jalan',
+   '4' => 'Rujuk Vertikal (rujuk lanjut ke FKRTL)',
+   '5' => 'Rujuk Internal',
+   '6' => 'Rujuk Horizontal',
+   'A' => 'Rujuk Atas Permintaan Sendiri (APS)',
+];
+
+function kdStatusPulang(array $r): string
+{
+   foreach (['kondisi_keluar', 'visit_out', 'tindak_lanjut'] as $kol) {
+      $v = trim((string) ($r[$kol] ?? ''));
+      if ($v === '' || $v === '-') continue;
+      if (isset(KD_STATUS_PULANG[strtoupper($v)])) return KD_STATUS_PULANG[strtoupper($v)];
+      return ctype_digit($v) ? 'Kode ' . $v : $v; // kode lain tampil apa adanya, teks (form RME) tetap teks
+   }
+   return '';
+}
+
 function kdUsia(?string $lahir, string $acuan): string
 {
    if (!$lahir || str_starts_with($lahir, '0000') || !strtotime($lahir)) return '';
@@ -213,7 +239,7 @@ function kdData(mysqli $k, string $idc, array $p): array
          'diagnosa_sekunder' => $fmtIcd($r['_sek']),
          'obat' => implode("\n", $obat[$id] ?? []),
          'terapi' => implode("\n", $terapi[$id] ?? []),
-         'tindak_lanjut' => kdTeks($r['kondisi_keluar'] ?? '') ?: kdTeks($r['tindak_lanjut'] ?? ''),
+         'tindak_lanjut' => kdStatusPulang($r),
       ];
    }
    return $out;

@@ -42,7 +42,7 @@ $kolom = [
    ['JK', 4], ['Usia', 7], ['Alamat', 28], ['Poli', 14], ['Dokter', 22], ['Penjamin', 14], ['Status', 11],
    ['Keluhan / anamnesa', 34], ['Riwayat penyakit sekarang', 26], ['Riwayat penyakit dahulu', 22], ['Alergi', 16], ['Pemeriksaan fisik', 30],
    ['TD (mmHg)', 10], ['Nadi (x/mnt)', 8], ['RR (x/mnt)', 8], ['Suhu (°C)', 8], ['SpO2 (%)', 8], ['BB (kg)', 7], ['TB (cm)', 7], ['LP (cm)', 7], ['IMT', 14],
-   ['Diagnosa utama (ICD-10)', 32], ['Diagnosa sekunder', 28], ['Terapi obat', 44], ['Terapi / tindakan', 30], ['Tindak lanjut', 18],
+   ['Diagnosa utama (ICD-10)', 32], ['Diagnosa sekunder', 28], ['Terapi obat', 44], ['Terapi / tindakan', 30], ['Status pulang / tindak lanjut', 22],
 ];
 $x->sheet('Detail Kunjungan', array_column($kolom, 1));
 $x->row(array_column($kolom, 0), 1);
@@ -61,7 +61,7 @@ foreach ($rows as $i => $d) {
 $jumlah = count($rows);
 unset($rows);
 
-$x->sheet('Info', [28, 60]);
+$x->sheet('Info', [34, 110]);
 $x->row([['v' => 'LAPORAN DETAIL KUNJUNGAN — ' . mb_strtoupper(kdKlinik($koneksi, $idc)), 's' => 3]]);
 $x->kosong();
 foreach ([
@@ -70,6 +70,30 @@ foreach ([
    ['Jumlah kunjungan', $jumlah],
    ['Dibuat', date('d-m-Y H:i')],
 ] as [$l, $v]) $x->row([['v' => $l, 's' => 7], ['v' => $v, 's' => 5]]);
+
+// keterangan sumber data tiap kolom (query) & arti kode
+$x->kosong();
+$x->row([['v' => 'SUMBER DATA (QUERY)', 's' => 3]]);
+$x->row(['Kolom', 'Sumber / keterangan'], 1);
+foreach ([
+   ['Periode', 'pasien_visit.visit_date BETWEEN tanggal dari–sampai, id_customer faskes login. Kunjungan batal (visit_status 99) tidak ikut kecuali filter status = Batal.'],
+   ['Status', 'pasien_visit.visit_status: 4 Selesai · 1 Menunggu · 2 Dipanggil · 3 Dilayani · 10 Belum check-in · 99 Batal · lainnya Belum dilayani.'],
+   ['Nama, No. RM, NIK, JK, tgl lahir, alamat', 'ms_patient (JOIN pasien_visit.id_patient).'],
+   ['No. BPJS', 'pasien_visit.noKartu (kartu yang dipakai saat kunjungan); bila kosong ms_patient.patient_bpjs.'],
+   ['Poli, Dokter, Penjamin', 'pasien_visit.id_poli, pasien_visit.id_doctor, ms_provider.provider_name (pasien_visit.id_provider).'],
+   ['Keluhan / anamnesa', 'pasien_visit.anamnesa.'],
+   ['Riwayat penyakit sekarang / dahulu, alergi', 'pasien_visit.riwayat_penyakit_sekarang, riwayat_penyakit_pribadi, alergi_obat (bila kosong riwayat_alergi).'],
+   ['Pemeriksaan fisik', 'pasien_visit.pemeriksaan_fisik.'],
+   ['Tanda vital', 'pasien_visit.tekanan_darah (bila kosong sistole/diastole), nadi, respirasi, suhu, saturasi, berat_badan, tinggi_badan, lingkar_perut, bmi + bmi_keterangan.'],
+   ['Diagnosa utama / sekunder', 'Kode ICD-10 dari pasien_visit.diagnosa / diagnosa_sekunder, nama dari tabel icd_10.'],
+   ['Terapi obat', 'permintaan_pharmacy (id_visit = no. kunjungan) + permintaan_pharmacy_details + ms_pharmacy: nama obat · qty satuan · signa; racikan dikelompokkan.'],
+   ['Terapi / tindakan', 'visit_terapi + ms_therapi (terapi non-obat dari form pemeriksaan).'],
+   ['Status pulang / tindak lanjut', 'Kode status pulang PCare yang dipilih dokter (pasien_visit.kondisi_keluar, bila kosong visit_out). Arti kode di bawah.'],
+] as [$l, $v]) $x->row([['v' => $l, 's' => 8], ['v' => $v, 's' => 8]]);
+
+$x->kosong();
+$x->row(['Kode status pulang', 'Arti'], 1);
+foreach (KD_STATUS_PULANG as $kode => $arti) $x->row([['v' => (string) $kode, 't' => 'str', 's' => 5], ['v' => $arti, 's' => 5]]);
 
 setcookie('kd_unduh', preg_replace('/[^a-z0-9]/', '', (string) ($_GET['token'] ?? '')), ['path' => '/', 'samesite' => 'Lax']);
 $x->kirim('detail_kunjungan_' . $p['from'] . ($p['from'] !== $p['to'] ? '_' . $p['to'] : '') . '.xlsx');
