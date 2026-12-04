@@ -200,6 +200,37 @@ date_default_timezone_set('Asia/Jakarta');
       letter-spacing: .03em;
     }
 
+    .kt-mjkn-photo {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 4px solid #fff;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, .16);
+      background: #ecf2ff;
+      color: #5d87ff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.9rem;
+      font-weight: 800;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .kt-mjkn-photo.p {
+      background: #fdeef5;
+      color: #e05297;
+    }
+
+    .kt-mjkn-photo img,
+    .pd-ava img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+
     .kt-mjkn-info {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -658,31 +689,23 @@ date_default_timezone_set('Asia/Jakarta');
   <!-- KONTEN UTAMA -->
   <main class="kt-main" id="ktMain">
 
-    <!-- STEP 1: PILIH BPJS / UMUM / CHECK-IN MOBILE JKN -->
+    <!-- STEP 1: PILIH BPJS / CHECK-IN MOBILE JKN -->
     <section class="kt-stage" id="ktStepHome">
       <div class="text-center mb-4">
         <h2 class="kt-hero-title mb-2">Selamat Datang</h2>
-        <p class="kt-hero-sub mb-0">Silakan sentuh jenis layanan untuk mengambil nomor antrean atau check-in</p>
+        <p class="kt-hero-sub mb-0">Silakan sentuh jenis layanan untuk mendaftar atau check-in antrean</p>
       </div>
 
-      <div class="row g-4">
-        <div class="col-md-4">
+      <div class="row g-4 justify-content-center">
+        <div class="col-md-6">
           <button type="button" class="kt-choice-btn kt-choice-bpjs" id="btnPilihBpjs">
             <span class="kt-choice-icon"><i class="fas fa-id-card"></i></span>
             <span class="kt-pill bg-success-subtle text-success">Peserta JKN-KIS</span>
             <h3 class="kt-choice-title">BPJS</h3>
-            <p class="kt-choice-desc">Pendaftaran mandiri pasien lama BPJS atau antrean pasien baru BPJS</p>
+            <p class="kt-choice-desc">Pendaftaran mandiri peserta BPJS langsung ke poli &amp; dokter tujuan</p>
           </button>
         </div>
-        <div class="col-md-4">
-          <button type="button" class="kt-choice-btn kt-choice-umum" id="btnPilihUmum">
-            <span class="kt-choice-icon"><i class="fas fa-user-check"></i></span>
-            <span class="kt-pill bg-primary-subtle text-primary">Non-BPJS / Tunai</span>
-            <h3 class="kt-choice-title">UMUM</h3>
-            <p class="kt-choice-desc">Langsung cetak nomor antrean loket pendaftaran pasien umum</p>
-          </button>
-        </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
           <button type="button" class="kt-choice-btn kt-choice-checkin" id="btnPilihCheckin">
             <span class="kt-choice-icon"><i class="fas fa-mobile-screen-button"></i></span>
             <span class="kt-pill bg-info-subtle text-info">Booking Online</span>
@@ -726,10 +749,13 @@ date_default_timezone_set('Asia/Jakarta');
       <!-- DETAIL BOOKING VALID -->
       <div class="card kt-mjkn-card mb-3 d-none" id="ktMjknDetail">
         <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <span class="kt-pill bg-success-subtle text-success mb-2" id="ktMjknStatusBadge"><i class="fas fa-circle-check"></i> Booking Mobile JKN Ditemukan</span>
-            <div class="small text-muted mt-1">Nomor Antrean</div>
-            <div class="kt-mjkn-queue" id="ktMjknAntrian">-</div>
+          <div class="d-flex flex-column flex-md-row align-items-center justify-content-center gap-4 mb-4 text-center text-md-start">
+            <div class="kt-mjkn-photo" id="ktMjknPhoto">-</div>
+            <div>
+              <span class="kt-pill bg-success-subtle text-success mb-2" id="ktMjknStatusBadge"><i class="fas fa-circle-check"></i> Booking Mobile JKN Ditemukan</span>
+              <div class="small text-muted mt-1">Nomor Antrean</div>
+              <div class="kt-mjkn-queue" id="ktMjknAntrian">-</div>
+            </div>
           </div>
 
           <div class="kt-mjkn-info mb-4">
@@ -776,41 +802,7 @@ date_default_timezone_set('Asia/Jakarta');
       </div>
     </section>
 
-    <!-- STEP 2: PILIHAN BPJS (PASIEN BARU / PASIEN LAMA) -->
-    <section class="kt-stage d-none" id="ktStepBpjsChoice">
-      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
-        <button type="button" class="btn btn-outline-dark kt-back-btn" id="btnBackFromBpjs">
-          <i class="fas fa-arrow-left me-2"></i>Kembali
-        </button>
-        <span class="kt-pill bg-success-subtle text-success"><i class="fas fa-id-card"></i> Layanan BPJS</span>
-      </div>
-
-      <div class="text-center mb-4">
-        <h2 class="kt-hero-title mb-2">Pilih Status Pasien BPJS</h2>
-        <p class="kt-hero-sub mb-0">Apakah Anda sudah pernah terdaftar di klinik ini sebelumnya?</p>
-      </div>
-
-      <div class="row g-4">
-        <div class="col-md-6">
-          <button type="button" class="kt-choice-btn kt-choice-baru" id="btnBpjsBaru">
-            <span class="kt-choice-icon"><i class="fas fa-user-plus"></i></span>
-            <span class="kt-pill bg-success-subtle text-success">Antrean Loket Admisi</span>
-            <h3 class="kt-choice-title">Pasien Baru</h3>
-            <p class="kt-choice-desc">Belum pernah berobat di sini — ambil nomor antrean pendaftaran BPJS</p>
-          </button>
-        </div>
-        <div class="col-md-6">
-          <button type="button" class="kt-choice-btn kt-choice-lama" id="btnBpjsLama">
-            <span class="kt-choice-icon"><i class="fas fa-notes-medical"></i></span>
-            <span class="kt-pill bg-primary-subtle text-primary">Daftar Langsung ke Poli</span>
-            <h3 class="kt-choice-title">Pasien Lama</h3>
-            <p class="kt-choice-desc">Sudah terdaftar — cari data Anda lalu pilih poli &amp; dokter tujuan</p>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- STEP 3: PENDAFTARAN MANDIRI PASIEN LAMA BPJS (KIOSK TOUCH UI) -->
+    <!-- STEP 2: PENDAFTARAN MANDIRI PASIEN LAMA BPJS (KIOSK TOUCH UI) -->
     <section class="kt-stage-kiosk d-none" id="ktStepBpjsLama">
       <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
         <button type="button" class="btn btn-outline-dark kt-back-btn" id="btnBackFromLama">
@@ -887,18 +879,18 @@ date_default_timezone_set('Asia/Jakarta');
           </div>
         </div>
 
-        <!-- PANEL BLOKIR JIKA BPJS TIDAK AKTIF / GAGAL VERIFIKASI -->
+        <!-- PANEL BLOKIR JIKA BPJS TIDAK AKTIF / GAGAL VERIFIKASI / BEDA FASKES -->
         <div class="card border-0 shadow-sm mb-3 d-none" id="ktBpjsBlocked" style="border-radius:20px;">
           <div class="card-body p-4 text-center">
-            <div class="mb-2 text-danger" style="font-size:2.4rem;"><i class="fas fa-circle-exclamation"></i></div>
-            <h5 class="fw-bold text-dark mb-1">Pendaftaran Mandiri BPJS Belum Dapat Dilanjutkan</h5>
-            <p class="text-muted mb-4">Kepesertaan BPJS Anda belum aktif atau sedang tidak dapat diverifikasi. Silakan ambil nomor antrean loket agar petugas kami membantu Anda.</p>
+            <div class="mb-2 text-danger" style="font-size:2.4rem;" id="ktBlockedIcon"><i class="fas fa-circle-exclamation"></i></div>
+            <h5 class="fw-bold text-dark mb-1" id="ktBlockedTitle">Pendaftaran Mandiri BPJS Belum Dapat Dilanjutkan</h5>
+            <p class="text-muted mb-4" id="ktBlockedDesc" style="max-width:620px;margin:0 auto;">Kepesertaan BPJS Anda belum aktif atau sedang tidak dapat diverifikasi. Silakan menuju loket pendaftaran agar petugas kami membantu Anda.</p>
             <div class="d-flex flex-wrap justify-content-center gap-3">
-              <button type="button" class="btn btn-success btn-lg px-4 fw-bold" id="btnBlockedBpjs" style="border-radius:14px;">
-                <i class="fas fa-ticket-alt me-2"></i>Ambil Antrean Loket BPJS (B-)
+              <button type="button" class="btn btn-outline-dark btn-lg px-4 fw-bold" id="btnBlockedGanti" style="border-radius:14px;">
+                <i class="fas fa-search me-2"></i>Cari Pasien Lain
               </button>
-              <button type="button" class="btn btn-outline-primary btn-lg px-4 fw-bold" id="btnBlockedUmum" style="border-radius:14px;">
-                <i class="fas fa-user-check me-2"></i>Ambil Antrean Umum (U-)
+              <button type="button" class="btn btn-primary btn-lg px-4 fw-bold" id="btnBlockedHome" style="border-radius:14px;">
+                <i class="fas fa-home me-2"></i>Kembali ke Awal
               </button>
             </div>
           </div>
@@ -1100,7 +1092,7 @@ date_default_timezone_set('Asia/Jakarta');
       'use strict';
 
       const $id = id => document.getElementById(id);
-      const steps = ['ktStepHome', 'ktStepCheckin', 'ktStepBpjsChoice', 'ktStepBpjsLama', 'ktStepResult'];
+      const steps = ['ktStepHome', 'ktStepCheckin', 'ktStepBpjsLama', 'ktStepResult'];
       let countdownTimer = null;
       let mjknTimer = null;
       let mjknSelected = null;
@@ -1407,19 +1399,35 @@ date_default_timezone_set('Asia/Jakarta');
           return;
         }
         if (state === 'bpjs') {
-          const aktif = !!(payload && payload.B && payload.B.aktif);
+          const B = (payload && payload.B) || {};
+          const aktif = !!B.aktif;
+          const bedaFktp = !!B.fktpLain;
           $id('ktBpjsLoading').classList.add('d-none');
           $id('ktAreaContent').classList.remove('d-none');
           cekTampilHp();
           syncKeluhanChips();
-          if (aktif) {
+          if (aktif && !bedaFktp) {
             $id('ktBpjsBadge').className = 'kt-pill bg-success-subtle text-success';
             $id('ktBpjsBadge').innerHTML = '<i class="fas fa-circle-check"></i> BPJS Aktif';
             $id('ktBpjsBlocked').classList.add('d-none');
             $id('pdForm').classList.remove('d-none');
+          } else if (bedaFktp) {
+            const fktpPeserta = B.nmProvider || B.kdProvider || 'FKTP lain';
+            $id('ktBpjsBadge').className = 'kt-pill bg-warning-subtle text-dark';
+            $id('ktBpjsBadge').innerHTML = '<i class="fas fa-hospital"></i> Terdaftar di Faskes Lain';
+            $id('ktBlockedIcon').className = 'mb-2 text-warning';
+            $id('ktBlockedIcon').innerHTML = '<i class="fas fa-hospital-user"></i>';
+            $id('ktBlockedTitle').textContent = 'Tidak Dapat Mendaftar Mandiri — Berbeda Faskes (FKTP)';
+            $id('ktBlockedDesc').innerHTML = 'Peserta BPJS terdaftar di <b>' + escHtml(fktpPeserta) + '</b> (bukan faskes ini). Pasien berbeda faskes tidak diperbolehkan mendaftar mandiri di kiosk. <b>Silakan langsung menuju Loket Pendaftaran</b> agar dibantu petugas.';
+            $id('ktBpjsBlocked').classList.remove('d-none');
+            $id('pdForm').classList.add('d-none');
           } else {
             $id('ktBpjsBadge').className = 'kt-pill bg-danger-subtle text-danger';
             $id('ktBpjsBadge').innerHTML = '<i class="fas fa-circle-xmark"></i> BPJS Belum Terverifikasi';
+            $id('ktBlockedIcon').className = 'mb-2 text-danger';
+            $id('ktBlockedIcon').innerHTML = '<i class="fas fa-circle-exclamation"></i>';
+            $id('ktBlockedTitle').textContent = 'Pendaftaran Mandiri BPJS Belum Dapat Dilanjutkan';
+            $id('ktBlockedDesc').textContent = 'Kepesertaan BPJS Anda belum aktif atau sedang tidak dapat diverifikasi. Silakan menuju loket pendaftaran agar petugas kami membantu Anda.';
             $id('ktBpjsBlocked').classList.remove('d-none');
             $id('pdForm').classList.add('d-none');
           }
@@ -1740,8 +1748,12 @@ date_default_timezone_set('Asia/Jakarta');
               : '<span class="badge bg-primary-subtle text-primary ms-1">Sudah Check-In</span>';
           const jam = r.visit_time ? String(r.visit_time).slice(0, 5) : '';
           const lahir = fmtTglIndo(r.tgl_lahir);
+          const inis = escHtml(inisialNama(r.patient_name));
+          const fotoHtml = r.face_image
+            ? `<img src="${escHtml(r.face_image)}" alt="Foto" data-inisial="${inis}" onerror="const p=this.parentNode;p.textContent=this.dataset.inisial">`
+            : inis;
           return `<div class="pd-item" data-mjkn-drop="${i}">
-            <span class="pd-ava ${r.patient_gender === 'Perempuan' ? 'p' : ''}">${escHtml(inisialNama(r.patient_name))}</span>
+            <span class="pd-ava ${r.patient_gender === 'Perempuan' ? 'p' : ''}">${fotoHtml}</span>
             <div class="min-w-0 flex-grow-1 text-start">
               <div class="fw-bold text-truncate">${sorotTeks(r.patient_name || '-', q)} ${statusBadge}</div>
               <div class="small text-muted text-truncate">
@@ -1810,6 +1822,14 @@ date_default_timezone_set('Asia/Jakarta');
 
         const jam = item.visit_time ? String(item.visit_time).slice(0, 5) + ' WIB' : '-';
         const tgl = item.visit_date || tglJktHariIni();
+        const fotoBox = $id('ktMjknPhoto');
+        const inisDetail = inisialNama(item.patient_name);
+        fotoBox.classList.toggle('p', item.patient_gender === 'Perempuan');
+        if (item.face_image) {
+          fotoBox.innerHTML = `<img src="${escHtml(item.face_image)}" alt="Foto ${escHtml(item.patient_name || '')}" data-inisial="${escHtml(inisDetail)}" onerror="const p=this.parentNode;p.textContent=this.dataset.inisial">`;
+        } else {
+          fotoBox.textContent = inisDetail;
+        }
 
         $id('ktMjknAntrian').textContent = item.visit_antrian || '-';
         $id('ktMjknNama').textContent = item.patient_name || '-';
@@ -1963,21 +1983,7 @@ date_default_timezone_set('Asia/Jakarta');
         });
       });
 
-      $id('btnPilihUmum').addEventListener('click', function () {
-        ambilTiketAdmisi('UMUM', this);
-      });
-
       $id('btnPilihBpjs').addEventListener('click', function () {
-        showStep('ktStepBpjsChoice');
-      });
-
-      $id('btnBackFromBpjs').addEventListener('click', kembaliKeAwal);
-
-      $id('btnBpjsBaru').addEventListener('click', function () {
-        ambilTiketAdmisi('BPJS', this);
-      });
-
-      $id('btnBpjsLama').addEventListener('click', function () {
         if (typeof window.PD_RESET === 'function') {
           window.PD_RESET();
         }
@@ -1985,22 +1991,13 @@ date_default_timezone_set('Asia/Jakarta');
         setTimeout(() => $id('pdCari').focus(), 150);
       });
 
-      $id('btnBackFromLama').addEventListener('click', function () {
-        if (typeof window.PD_RESET === 'function') {
-          window.PD_RESET();
-        }
-        showStep('ktStepBpjsChoice');
+      $id('btnBackFromLama').addEventListener('click', kembaliKeAwal);
+
+      $id('btnBlockedGanti').addEventListener('click', function () {
+        if (typeof window.PD_RESET === 'function') window.PD_RESET();
       });
 
-      $id('btnBlockedBpjs').addEventListener('click', function () {
-        if (typeof window.PD_RESET === 'function') window.PD_RESET();
-        ambilTiketAdmisi('BPJS', this);
-      });
-
-      $id('btnBlockedUmum').addEventListener('click', function () {
-        if (typeof window.PD_RESET === 'function') window.PD_RESET();
-        ambilTiketAdmisi('UMUM', this);
-      });
+      $id('btnBlockedHome').addEventListener('click', kembaliKeAwal);
 
       $id('btnReprint').addEventListener('click', function () {
         if (lastPrintUrl) {

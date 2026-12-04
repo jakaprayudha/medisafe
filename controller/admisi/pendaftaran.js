@@ -30,8 +30,7 @@
         const box = $id('pdHasil');
         if (!hasil.length) {
             if (window.KIOSK_MODE) {
-                box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
-                  <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Pasien Baru BPJS</button></div></div>`;
+                box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="small text-muted mt-1">Jika Anda pasien baru atau belum terdaftar, silakan langsung menuju <b>Loket Pendaftaran</b> untuk konfirmasi.</div></div>`;
             } else {
                 box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
                   <button type="button" class="btn btn-sm btn-primary" data-baru="bpjs"><i class="fas fa-id-card me-1"></i>Pasien baru (cek BPJS)</button>
@@ -146,8 +145,7 @@
         if (!P.bpjs && !P.nik) {
             if (window.KIOSK_MODE) {
                 bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-info me-1"></i>Data NIK / No. BPJS belum terdaftar</div>
-                  <div class="small text-muted mt-1">Silakan ambil antrean loket agar petugas dapat membantu verifikasi BPJS Anda.</div>
-                  <div class="mt-2"><button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button></div>`);
+                  <div class="small text-muted mt-1">Silakan langsung menuju <b>Loket Pendaftaran</b> agar petugas dapat membantu konfirmasi BPJS Anda.</div>`);
             } else {
                 bpjsBox('info', '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Pasien tidak memiliki NIK / no. BPJS valid — didaftarkan sebagai <b>pasien umum</b>.</div>');
             }
@@ -164,10 +162,9 @@
                 B = { aktif: false };
                 if (window.KIOSK_MODE) {
                     bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-xmark me-1"></i>Kepesertaan BPJS belum dapat diverifikasi</div>
-                      <div class="small text-muted mt-1">Silakan coba cek ulang atau ambil antrean loket pendaftaran.</div>
-                      <div class="mt-2 d-flex flex-wrap gap-2">
+                      <div class="small text-muted mt-1">Silakan coba cek ulang atau langsung menuju <b>Loket Pendaftaran</b> untuk konfirmasi.</div>
+                      <div class="mt-2">
                         <button type="button" class="btn btn-sm btn-outline-danger" id="pdCekUlang"><i class="fas fa-rotate me-1"></i>Cek Ulang</button>
-                        <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button>
                       </div>`);
                 } else {
                     bpjsBox('no', `<div class="fw-semibold text-danger small"><i class="fas fa-circle-xmark me-1"></i>BPJS tidak dapat diverifikasi</div><div class="small">${esc((res && res.message) || 'Layanan BPJS tidak merespons.')}</div>
@@ -209,9 +206,9 @@
             B = { aktif: false };
             if (window.KIOSK_MODE) {
                 bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-exclamation me-1"></i>Gagal mengecek kepesertaan BPJS</div>
-                  <div class="mt-2 d-flex flex-wrap gap-2">
+                  <div class="small text-muted mt-1">Silakan coba cek ulang atau langsung menuju <b>Loket Pendaftaran</b> untuk konfirmasi.</div>
+                  <div class="mt-2">
                     <button type="button" class="btn btn-sm btn-outline-danger" id="pdCekUlang"><i class="fas fa-rotate me-1"></i>Cek Ulang</button>
-                    <button type="button" class="btn btn-sm btn-primary" data-kiosk-baru="1"><i class="fas fa-ticket-alt me-1"></i>Ambil Antrean Loket BPJS</button>
                   </div>`);
             } else {
                 bpjsBox('no', '<div class="small text-danger"><i class="fas fa-circle-exclamation me-1"></i>Gagal mengecek BPJS. <a href="javascript:;" id="pdCekUlang">Cek ulang</a></div>');
@@ -224,6 +221,14 @@
     const fkNama = (nm, kd) => `<b>${esc(nm || '-')}</b>${kd ? `<span class="pd-fk-kode">Kode ${esc(kd)}</span>` : ''}`;
     function infoFktp() {
         const f = B.faskes || {};
+        if (window.KIOSK_MODE) {
+            $id('pdFktp').innerHTML = `<div class="fw-semibold mb-1"><i class="fas fa-hospital me-1"></i>Pasien terdaftar di FKTP lain</div>
+              FKTP peserta: <b>${esc(B.nmProvider || B.kdProvider || '-')}</b>${B.kdProvider ? ' (' + esc(B.kdProvider) + ')' : ''}<br>
+              Faskes ini: <b>${esc(f.nama || '-')}</b>${f.kode ? ' (' + esc(f.kode) + ')' : ''}
+              <div class="mt-1 fw-semibold text-danger">Pendaftaran mandiri di kiosk tidak dapat dilakukan untuk peserta FKTP lain. Silakan menuju loket pendaftaran.</div>`;
+            $id('pdFktp').classList.remove('d-none');
+            return tanyaFktp();
+        }
         $id('pdFktp').innerHTML = `<div class="fw-semibold mb-1"><i class="fas fa-hospital me-1"></i>Pasien terdaftar di FKTP lain</div>
           FKTP peserta: <b>${esc(B.nmProvider || B.kdProvider || '-')}</b>${B.kdProvider ? ' (' + esc(B.kdProvider) + ')' : ''}<br>
           Faskes ini: <b>${esc(f.nama || '-')}</b>${f.kode ? ' (' + esc(f.kode) + ')' : ''}
@@ -233,6 +238,20 @@
     }
     function tanyaFktp() {
         const id = P && P.id_patient, f = B.faskes || {};
+        if (window.KIOSK_MODE) {
+            return Swal.fire({
+                icon: 'warning',
+                title: 'Pasien Terdaftar di FKTP Lain',
+                html: `<div class="pd-fk">
+                    <div class="pd-fk-box lain"><small>FKTP terdaftar peserta</small>${fkNama(B.nmProvider || B.kdProvider, B.kdProvider)}</div>
+                    <div class="pd-fk-box"><small>Faskes ini</small>${fkNama(f.nama, f.kode)}</div>
+                    <p class="small mb-0 mt-2 fw-semibold text-danger">Peserta yang terdaftar di faskes lain tidak dapat melakukan pendaftaran mandiri di kiosk. Silakan langsung menuju <b>Loket Pendaftaran</b> agar dibantu petugas.</p>
+                  </div>`,
+                confirmButtonText: 'Mengerti, Kembali',
+                confirmButtonColor: '#0f9b8e',
+                allowOutsideClick: false
+            }).then(() => false);
+        }
         return Swal.fire({
             icon: 'warning',
             title: 'Pasien terdaftar di FKTP lain',
