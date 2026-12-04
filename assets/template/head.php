@@ -3,6 +3,58 @@
 <title>Medisafe | <?= $title ?>
 </title>
 <link rel="shortcut icon" type="image/png" href="assets/images/logos/icon_medisafe.png" />
+<!-- Pindah halaman mulus: sidebar, navbar & footer tetap, hanya isi konten yang berganti (View Transitions lintas halaman).
+     Halaman baru baru digambar setelah #ms-akhir (akhir module/admin/library.php) terbaca, jadi sidebar sudah dalam keadaan
+     akhir (menu aktif terbuka, posisi gulir dipulihkan). Browser tanpa dukungan tetap berpindah halaman biasa. -->
+<meta name="view-transition" content="same-origin">
+<link rel="expect" href="#ms-akhir" blocking="render">
+<style>
+   @view-transition { navigation: auto; }
+   .left-sidebar { view-transition-name: ms-sidebar; }
+   .app-header { view-transition-name: ms-navbar; }
+   .ms-copyright { view-transition-name: ms-footer; }
+   /* bagian tetap: langsung tampil keadaan baru, tanpa animasi */
+   ::view-transition-group(ms-sidebar), ::view-transition-group(ms-navbar), ::view-transition-group(ms-footer) { animation: none; }
+   ::view-transition-old(ms-sidebar), ::view-transition-old(ms-navbar), ::view-transition-old(ms-footer) { display: none; }
+   ::view-transition-new(ms-sidebar), ::view-transition-new(ms-navbar), ::view-transition-new(ms-footer) { animation: none; }
+   /* isi konten: pudar singkat */
+   ::view-transition-old(root) { animation: 110ms ease-out both ms-vt-keluar; }
+   ::view-transition-new(root) { animation: 170ms ease-out both ms-vt-masuk; }
+   @keyframes ms-vt-keluar { to { opacity: 0; } }
+   @keyframes ms-vt-masuk { from { opacity: 0; transform: translateY(6px); } }
+   @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+   }
+   /* garis progres di atas saat menunggu halaman berikutnya */
+   #ms-progres { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 99999; pointer-events: none;
+      background: linear-gradient(90deg, #5d87ff, #13deb9); box-shadow: 0 0 8px rgba(93, 135, 255, .6);
+      transition: width 2.5s cubic-bezier(.1, .7, .2, 1), opacity .2s; }
+   #ms-progres.jalan { width: 85%; }
+   @media print { #ms-progres { display: none; } }
+</style>
+<script>
+   (function() {
+      // tampilkan garis progres saat link ke halaman lain diklik (halaman lama tetap terlihat sampai halaman baru siap)
+      function mulai() {
+         var b = document.getElementById('ms-progres');
+         if (!b) { b = document.createElement('div'); b.id = 'ms-progres'; document.documentElement.appendChild(b); }
+         b.classList.remove('jalan'); b.style.opacity = 1; void b.offsetWidth; b.classList.add('jalan');
+      }
+      function henti() { var b = document.getElementById('ms-progres'); if (b) b.remove(); }
+      document.addEventListener('click', function(e) {
+         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+         var a = e.target.closest && e.target.closest('a[href]');
+         if (!a || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+         var h = a.getAttribute('href');
+         if (!h || h.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(h)) return;
+         var u; try { u = new URL(a.href, document.baseURI); } catch (x) { return; }
+         if (u.origin !== location.origin || (u.pathname === location.pathname && u.search === location.search)) return;
+         // tunggu handler lain: bila mereka membatalkan klik (preventDefault), progres tidak ditampilkan
+         setTimeout(function() { if (!e.defaultPrevented) mulai(); }, 0);
+      });
+      addEventListener('pageshow', henti); // kembali lewat tombol back (bfcache)
+   })();
+</script>
 <link rel="stylesheet" href="assets/css/styles.min.css" />
 <!-- DataTables CSS -->
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.1/css/dataTables.bootstrap5.min.css">

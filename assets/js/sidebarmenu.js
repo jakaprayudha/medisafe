@@ -85,9 +85,11 @@
     }, 150);
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", tandai);
-  } else {
+  // langsung saat skrip dimuat (sidebar sudah ada di atas skrip ini) agar halaman pertama kali digambar
+  // dengan menu aktif sudah terbuka — tidak ada menu yang "membuka sendiri" setelah pindah halaman
+  if (document.getElementById("sidebarnav") || document.readyState !== "loading") {
     tandai();
+  } else {
+    document.addEventListener("DOMContentLoaded", tandai);
   }
 })();
