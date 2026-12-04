@@ -5,7 +5,7 @@
  *
  * Gaya sel (indeks s):
  *   0 normal · 1 header (tebal, putih, latar biru) · 2 persen 0.0% · 3 judul (tebal 14) · 4 abu-abu kecil
- *   5 normal + border · 6 angka ribuan #,##0 · 7 teks tebal
+ *   5 normal + border · 6 angka ribuan #,##0 · 7 teks tebal · 8 border + rata atas + wrap text (isi banyak baris)
  */
 class XlsxRingan
 {
@@ -176,7 +176,7 @@ class XlsxRingan
          . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
          . '<border><left style="thin"><color rgb="FFD9DEE5"/></left><right style="thin"><color rgb="FFD9DEE5"/></right><top style="thin"><color rgb="FFD9DEE5"/></top><bottom style="thin"><color rgb="FFD9DEE5"/></bottom><diagonal/></border></borders>'
          . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-         . '<cellXfs count="8">'
+         . '<cellXfs count="9">'
          . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
          . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
          . '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
@@ -185,6 +185,7 @@ class XlsxRingan
          . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
          . '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
          . '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+         . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
          . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
    }
 }
