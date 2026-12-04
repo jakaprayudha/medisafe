@@ -224,7 +224,7 @@ session_write_close();
           + '<h6>Anamnesa &amp; pemeriksaan</h6><table>' + [['Keluhan / anamnesa', r.keluhan], ['Riwayat penyakit sekarang', r.rps], ['Riwayat penyakit dahulu', r.rpd], ['Alergi', r.alergi], ['Pemeriksaan fisik', r.pemeriksaan_fisik]].map(x => barisDet(...x)).join('') + '</table>'
           + '<h6>Tanda vital</h6><table>' + [['Tekanan darah', r.td ? r.td + ' mmHg' : ''], ['Nadi', r.nadi ? r.nadi + ' x/menit' : ''], ['Respirasi', r.rr ? r.rr + ' x/menit' : ''], ['Suhu', r.suhu ? r.suhu + ' °C' : ''],
             ['SpO₂', r.spo2 ? r.spo2 + ' %' : ''], ['Berat / tinggi badan', [r.bb ? r.bb + ' kg' : '', r.tb ? r.tb + ' cm' : ''].filter(Boolean).join(' / ')], ['Lingkar perut', r.lp ? r.lp + ' cm' : ''], ['IMT', r.imt]].map(x => barisDet(...x)).join('') + '</table>'
-          + '<h6>Diagnosa &amp; terapi</h6><table>' + [['Diagnosa utama', r.diagnosa], ['Diagnosa sekunder', r.diagnosa_sekunder], ['Terapi obat', r.obat], ['Terapi / tindakan', r.terapi], ['Tindak lanjut', r.tindak_lanjut]].map(x => barisDet(...x)).join('') + '</table>';
+          + '<h6>Diagnosa &amp; terapi</h6><table>' + [['Diagnosa utama', r.diagnosa], ['Diagnosa sekunder', r.diagnosa_sekunder], ['Terapi obat', r.obat], ['Terapi / tindakan', r.terapi], ['Status pulang / tindak lanjut', r.tindak_lanjut]].map(x => barisDet(...x)).join('') + '</table>';
         modal.show();
       });
 
