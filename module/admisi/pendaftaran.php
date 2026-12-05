@@ -142,6 +142,7 @@ date_default_timezone_set('Asia/Jakarta');
                       <input type="tel" inputmode="tel" id="pdHp" class="form-control form-control-sm" placeholder="08xxxxxxxxxx" maxlength="15">
                     </div>
                   </div>
+                  <div id="pdSidikJari" class="mb-3"></div>
                   <div class="pd-bpjs info mb-3" id="pdBpjsBox"></div>
                   <div class="alert alert-warning small d-none mb-3" id="pdFktp" role="alert"></div>
                   <div class="alert alert-warning small d-none" id="pdHariIni"></div>
@@ -356,6 +357,7 @@ date_default_timezone_set('Asia/Jakarta');
   <?php require '../admin/library.php'; ?>
   <script src="controller/admisi/helper.js"></script>
   <script>window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>; window.LAYANAN_BPJS = <?= $layananBpjs ? 'true' : 'false' ?>;</script>
+  <script src="assets/js/sidikJari.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/sidikJari.js') ?>"></script>
   <script src="controller/admisi/pendaftaran.js?v=<?= @filemtime(__DIR__ . '/../../controller/admisi/pendaftaran.js') ?>"></script>
 </body>
 
