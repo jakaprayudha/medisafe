@@ -37,6 +37,17 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Kesehatan Klien') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/kesehatan-klien"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:heart-pulse"></iconify-icon>
+            <span class="hide-menu">Kesehatan Klien</span>
+            <span class="badge rounded-pill bg-danger ms-auto d-none" id="kkLencana" title="Klinik dengan masalah kritis"></span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Verifikasi eKYC') {
                                     echo 'active';
                                  } ?>"
@@ -183,6 +194,23 @@
          menu.style.maxHeight = menu.scrollHeight + "px";
       }
    }
+
+   /* lencana Kesehatan Klien: jumlah klinik kritis (cache 5 menit di sessionStorage) */
+   (function() {
+      const el = document.getElementById('kkLencana');
+      if (!el) return;
+      const tampil = n => { el.textContent = n; el.classList.toggle('d-none', !n); };
+      try {
+         const c = JSON.parse(sessionStorage.getItem('kk_lencana') || 'null');
+         if (c && Date.now() - c.t < 300000) return tampil(c.n);
+      } catch (e) {}
+      fetch('controller/master/kesehatanKlienController.php?aksi=ringkas', { cache: 'no-store', credentials: 'same-origin' })
+         .then(r => r.json()).then(j => {
+            if (!j.success) return;
+            sessionStorage.setItem('kk_lencana', JSON.stringify({ t: Date.now(), n: j.ringkas.kritis || 0 }));
+            tampil(j.ringkas.kritis || 0);
+         }).catch(() => {});
+   })();
 
    /* AUTO OPEN SAAT LOAD */
    document.addEventListener("DOMContentLoaded", function() {
