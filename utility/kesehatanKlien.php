@@ -10,6 +10,7 @@
  */
 
 const KK_CACHE_DETIK = 300;
+const KK_TREN_MINGGU = 12;
 const KK_SETTING_BAWAAN = [
    'aktif' => '0',
    'hari' => '30,7',
@@ -27,9 +28,21 @@ const KK_SETTING_BAWAAN = [
    'email_nama' => 'MediSafe',
    'email_cc' => '',
    'cron_kunci' => '',
-   'tpl_wa' => "Yth. {pic},\n\nKontrak layanan MediSafe untuk *{klinik}* akan berakhir dalam *{sisa_hari} hari* (tanggal {tanggal_berakhir}).\n\nAgar layanan tidak terputus, mohon hubungi tim MediSafe untuk perpanjangan kontrak.\n\nTerima kasih.\n— Tim MediSafe",
+   'tpl_wa' => "Yth. {pic},\n\nKontrak layanan MediSafe untuk *{klinik}* akan berakhir dalam *{sisa_hari} hari* (tanggal {tanggal_berakhir}).\n{info_tagihan}\nAgar layanan tidak terputus, mohon hubungi tim MediSafe untuk perpanjangan kontrak.\n\nTerima kasih.\n— Tim MediSafe",
    'tpl_subjek' => 'Pengingat: kontrak MediSafe {klinik} berakhir {sisa_hari} hari lagi',
-   'tpl_email' => "Yth. {pic},\n\nKontrak layanan MediSafe untuk {klinik} akan berakhir dalam {sisa_hari} hari, yaitu pada tanggal {tanggal_berakhir}.\n\nAgar layanan rekam medis, Satu Sehat dan BPJS tidak terputus, mohon hubungi tim MediSafe untuk perpanjangan kontrak.\n\nTerima kasih.\n\nSalam,\nTim MediSafe",
+   'tpl_email' => "Yth. {pic},\n\nKontrak layanan MediSafe untuk {klinik} akan berakhir dalam {sisa_hari} hari, yaitu pada tanggal {tanggal_berakhir}.\n{info_tagihan}\nAgar layanan rekam medis, Satu Sehat dan BPJS tidak terputus, mohon hubungi tim MediSafe untuk perpanjangan kontrak.\n\nTerima kasih.\n\nSalam,\nTim MediSafe",
+   // tagihan langganan (utility/tagihanLangganan.php)
+   'tagihan_otomatis' => 'draft',      // draft | terbit | 0 (nonaktif)
+   'tagihan_ppn' => '0',
+   'tagihan_jatuh_tempo' => '14',
+   'tagihan_penerbit' => 'MediSafe',
+   'tagihan_alamat' => '',
+   'tagihan_npwp' => '',
+   'tagihan_rekening' => '',
+   'tagihan_catatan' => 'Mohon cantumkan nomor invoice pada berita transfer.',
+   'tpl_wa_tagihan' => "Yth. {pic},\n\nBerikut tagihan langganan MediSafe untuk *{klinik}*:\n\nNo. invoice: *{invoice}*\nPeriode: {periode}\nTotal: *{total_tagihan}*\nJatuh tempo: {jatuh_tempo}\n\nPembayaran ke:\n{rekening}\n\nTerima kasih.\n— Tim MediSafe",
+   'tpl_subjek_tagihan' => 'Invoice {invoice} — Langganan MediSafe {klinik}',
+   'tpl_email_tagihan' => "Yth. {pic},\n\nTerlampir invoice langganan MediSafe untuk {klinik}.\n\nNo. invoice : {invoice}\nPeriode     : {periode}\nTotal       : {total_tagihan}\nJatuh tempo : {jatuh_tempo}\n\nPembayaran ke:\n{rekening}\n\nTerima kasih.\n\nSalam,\nTim MediSafe",
 ];
 const KK_RAHASIA = ['wa_token', 'smtp_pass'];
 
@@ -179,6 +192,15 @@ function kkData(mysqli $k, bool $segar = false): array
       $kunj[(string) $x['id_customer']] = $x;
    }
 
+   // tren 12 minggu: minggu ke-0 = 7 hari terakhir (sama dengan kunjungan_7), ke-11 = 78-84 hari lalu
+   $tren = [];
+   foreach (kkBaris($k, "SELECT id_customer, FLOOR(DATEDIFF(CURDATE(), visit_date) / 7) mg, COUNT(*) n
+         FROM pasien_visit WHERE visit_date >= CURDATE() - INTERVAL " . (KK_TREN_MINGGU * 7 - 1) . " DAY AND visit_date <= CURDATE()
+           AND COALESCE(visit_status, 0) <> 99 GROUP BY id_customer, mg") as $x) {
+      $mg = (int) $x['mg'];
+      if ($mg >= 0 && $mg < KK_TREN_MINGGU) $tren[(string) $x['id_customer']][$mg] = (int) $x['n'];
+   }
+
    // BPJS: kunjungan BPJS 7 hari yang tidak punya pendaftaran PCare (lewati 2 jam terakhir: mungkin masih diproses)
    $bpjs = [];
    if (kkAdaTabel($k, 'pcare_pendaftaran')) {
@@ -211,6 +233,15 @@ function kkData(mysqli $k, bool $segar = false): array
       }
    }
 
+   // tagihan terbit yang lewat jatuh tempo
+   $telat = [];
+   if (kkAdaTabel($k, 'tagihan_langganan')) {
+      foreach (kkBaris($k, "SELECT id_customer, COUNT(*) n, SUM(total) total, MIN(jatuh_tempo) jt FROM tagihan_langganan
+            WHERE status = 'terbit' AND jatuh_tempo < CURDATE() GROUP BY id_customer") as $x) {
+         $telat[(string) $x['id_customer']] = $x;
+      }
+   }
+
    $hariIni = date('Y-m-d');
    $data = [];
    $sudah = [];
@@ -233,11 +264,23 @@ function kkData(mysqli $k, bool $segar = false): array
       $bpGagal = (int) $bp['gagal'];
       $layananBpjs = (int) $x['layanan_bpjs'] === 1;
 
+      // seri mingguan urut lama -> baru
+      $seri = [];
+      for ($i = KK_TREN_MINGGU - 1; $i >= 0; $i--) $seri[] = $tren[$idc][$i] ?? 0;
+      $rata4 = array_sum(array_slice($seri, -4)) / 4;
+      $rata8 = array_sum(array_slice($seri, 0, KK_TREN_MINGGU - 4)) / (KK_TREN_MINGGU - 4);
+      $perubahan = $rata8 >= 1 ? (int) round(($rata4 - $rata8) / $rata8 * 100) : null; // basis < 1/minggu: persentase tidak bermakna
+
       $m = [];
       if ($aktif) {
          // kunjungan
          if ($n30 === 0) $m[] = ['sepi_30', 'kritis', 'Tidak ada kunjungan 30 hari', $kv['akhir'] ? 'Kunjungan terakhir ' . $kv['akhir'] : 'Belum pernah ada kunjungan'];
          elseif ($n7 === 0) $m[] = ['sepi_7', 'peringatan', 'Tidak ada kunjungan 7 hari', 'Kunjungan terakhir ' . $kv['akhir']];
+         // tren menurun: rata-rata 4 minggu terakhir turun >= 40% dibanding 8 minggu sebelumnya (minimal 5 kunjungan/minggu sebelumnya)
+         if ($n30 > 0 && $n7 > 0 && $rata8 >= 5 && $perubahan !== null && $perubahan <= -40) {
+            $m[] = ['tren_turun', $perubahan <= -70 ? 'kritis' : 'peringatan', 'Kunjungan turun ' . abs($perubahan) . '%',
+               'Rata-rata ' . round($rata4, 1) . '/minggu (4 minggu terakhir) vs ' . round($rata8, 1) . '/minggu sebelumnya'];
+         }
          // kontrak
          if ($sisa === null) $m[] = ['kontrak_kosong', 'info', 'Tanggal akhir kontrak belum diisi', 'Isi di Data Faskes agar pengingat bisa dikirim'];
          elseif ($sisa < 0) $m[] = ['kontrak_habis', 'kritis', 'Kontrak sudah berakhir', 'Berakhir ' . $akhir . ' (' . abs($sisa) . ' hari lalu)'];
@@ -250,6 +293,13 @@ function kkData(mysqli $k, bool $segar = false): array
                number_format($ssErr, 0, ',', '.') . ' gagal dari ' . number_format($ssTot, 0, ',', '.') . ' kiriman (7 hari)'];
          } elseif (isset($ssTerhubung[$idc]) && $n7 > 0 && $ssOk === 0) {
             $m[] = ['ss_diam', 'peringatan', 'Satu Sehat tidak mengirim data', $n7 . ' kunjungan dalam 7 hari, tidak ada kiriman yang sukses'];
+         }
+         // tagihan
+         if (isset($telat[$idc])) {
+            $tl = $telat[$idc];
+            $hariTelat = (int) round((strtotime($hariIni) - strtotime($tl['jt'])) / 86400);
+            $m[] = ['tagihan_telat', $hariTelat > 30 ? 'kritis' : 'peringatan', 'Tagihan lewat jatuh tempo',
+               $tl['n'] . ' tagihan, ' . 'Rp ' . number_format((float) $tl['total'], 0, ',', '.') . ' (telat ' . $hariTelat . ' hari)'];
          }
          // BPJS
          if ($layananBpjs && $bpGagal >= 3 && $bpGagal / max(1, $bpN) >= 0.3) {
@@ -278,6 +328,8 @@ function kkData(mysqli $k, bool $segar = false): array
          'kunjungan_7' => $n7,
          'kunjungan_30' => $n30,
          'kunjungan_akhir' => $kv['akhir'],
+         'tren' => $seri,
+         'tren_persen' => $perubahan,
          'ss_terhubung' => isset($ssTerhubung[$idc]),
          'ss_ok' => $ssOk,
          'ss_gagal' => $ssErr,
@@ -352,7 +404,7 @@ function kkKirimWa(array $s, string $nomor, string $pesan): array
 }
 
 /** Klien SMTP minimal (AUTH LOGIN, STARTTLS/SSL). Mengembalikan [berhasil, pesan]. */
-function kkKirimEmail(array $s, string $ke, string $subjek, string $isi): array
+function kkKirimEmail(array $s, string $ke, string $subjek, string $isi, ?array $lampiran = null): array
 {
    $ke = trim($ke);
    if (!filter_var($ke, FILTER_VALIDATE_EMAIL)) return [false, 'Email PIC tidak valid'];
@@ -406,9 +458,20 @@ function kkKirimEmail(array $s, string $ke, string $subjek, string $isi): array
       $h[] = 'Subject: ' . $enc($subjek);
       $h[] = 'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . (explode('@', $s['email_dari'])[1] ?? 'medisafe') . '>';
       $h[] = 'MIME-Version: 1.0';
-      $h[] = 'Content-Type: text/plain; charset=UTF-8';
-      $h[] = 'Content-Transfer-Encoding: base64';
-      $body = chunk_split(base64_encode(str_replace(["\r\n", "\r"], "\n", $isi)), 76, "\r\n");
+      $teks = chunk_split(base64_encode(str_replace(["\r\n", "\r"], "\n", $isi)), 76, "\r\n");
+      if ($lampiran) {
+         // $lampiran = [nama berkas, isi biner, mime]
+         $batas = 'ms_' . bin2hex(random_bytes(10));
+         $nama = preg_replace('/[^A-Za-z0-9._-]/', '_', $lampiran[0]);
+         $h[] = 'Content-Type: multipart/mixed; boundary="' . $batas . '"';
+         $body = "--$batas\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $teks
+            . "--$batas\r\nContent-Type: " . ($lampiran[2] ?? 'application/octet-stream') . "; name=\"$nama\"\r\nContent-Transfer-Encoding: base64\r\n"
+            . "Content-Disposition: attachment; filename=\"$nama\"\r\n\r\n" . chunk_split(base64_encode($lampiran[1]), 76, "\r\n") . "--$batas--\r\n";
+      } else {
+         $h[] = 'Content-Type: text/plain; charset=UTF-8';
+         $h[] = 'Content-Transfer-Encoding: base64';
+         $body = $teks;
+      }
       fwrite($fp, implode("\r\n", $h) . "\r\n\r\n" . $body . "\r\n.\r\n");
       $cmd('', [250]);
       @fwrite($fp, "QUIT\r\n");
@@ -420,9 +483,10 @@ function kkKirimEmail(array $s, string $ke, string $subjek, string $isi): array
    }
 }
 
-function kkIsiTemplate(string $tpl, array $d): string
+function kkIsiTemplate(string $tpl, array $d, array $tambahan = []): string
 {
    $tgl = $d['kontrak_akhir'] !== '' ? date('d-m-Y', strtotime($d['kontrak_akhir'])) : '-';
+   $tpl = strtr($tpl, $tambahan + ['{info_tagihan}' => '']);
    return strtr($tpl, [
       '{klinik}' => $d['nama'],
       '{pic}' => $d['pic'] !== '' ? $d['pic'] : 'Bapak/Ibu',
@@ -479,6 +543,7 @@ function kkJalankanPengingat(mysqli $k, array $opsi = []): array
    $aktif = $s['aktif'] === '1';
    if (!$manual && !$aktif && empty($opsi['abaikan_aktif'])) return ['aktif' => false, 'hasil' => []];
 
+   require_once __DIR__ . '/tagihanLangganan.php';
    $data = kkData($k, true)['data'];
    foreach ($data as $d) {
       if ($hanya && $d['id'] !== $hanya) continue;
@@ -488,6 +553,21 @@ function kkJalankanPengingat(mysqli $k, array $opsi = []): array
       }
       $tahap = $manual ? 'manual' : kkTahap((int) $d['sisa_hari'], $hari);
       if ($tahap === null) continue;
+      // tagihan: buat otomatis periode berikutnya (bila diaktifkan) lalu sertakan tagihan terbit yang belum dibayar
+      $tagihan = null;
+      $tambahan = [];
+      $lampiran = null;
+      try {
+         if (!$uji) tgOtomatisPeriodeBerikut($k, $d['id'], $oleh);
+         $tagihan = tgTerbuka($k, $d['id']);
+         if ($tagihan) {
+            $tambahan = tgVariabel($tagihan, $s);
+            $tambahan['{info_tagihan}'] = "\nTagihan perpanjangan: {$tagihan['nomor']} sebesar " . tgRupiah($tagihan['total']) . ', jatuh tempo ' . tgTanggal($tagihan['jatuh_tempo']) . '.'
+               . ($s['tagihan_rekening'] !== '' ? "\nPembayaran ke:\n" . trim($s['tagihan_rekening']) : '') . "\n";
+         }
+      } catch (Throwable $e) {
+         error_log('[pengingat] tagihan ' . $d['id'] . ': ' . $e->getMessage());
+      }
       $kanal = [];
       if (($kanalPilih === 'semua' || $kanalPilih === 'wa') && ($manual || $s['kanal_wa'] === '1')) $kanal['wa'] = $d['telp'];
       if (($kanalPilih === 'semua' || $kanalPilih === 'email') && ($manual || $s['kanal_email'] === '1')) $kanal['email'] = $d['email'];
@@ -495,10 +575,15 @@ function kkJalankanPengingat(mysqli $k, array $opsi = []): array
          $baris = ['id' => $d['id'], 'nama' => $d['nama'], 'tahap' => $tahap, 'sisa_hari' => $d['sisa_hari'], 'kanal' => $kn, 'tujuan' => $tujuan];
          if (trim($tujuan) === '') { $hasil[] = $baris + ['status' => 'lewati', 'pesan' => $kn === 'wa' ? 'Nomor HP PIC kosong' : 'Email PIC kosong']; continue; }
          if (!$manual && kkSudahTerkirim($k, $d['id'], $d['kontrak_akhir'], $tahap, $kn)) { $hasil[] = $baris + ['status' => 'sudah', 'pesan' => 'Sudah terkirim sebelumnya']; continue; }
-         if ($uji) { $hasil[] = $baris + ['status' => 'akan', 'pesan' => 'Akan dikirim']; continue; }
+         if ($uji) { $hasil[] = $baris + ['status' => 'akan', 'pesan' => 'Akan dikirim' . ($tagihan ? ' + tagihan ' . $tagihan['nomor'] : '')]; continue; }
+         if ($kn === 'email' && $tagihan && $lampiran === null) {
+            $pdf = tgPdf($tagihan, tgKlinik($k, $d['id']) ?? [], $s);
+            $lampiran = $pdf ? [tgNamaBerkas($tagihan), $pdf, 'application/pdf'] : false;
+         }
          [$ok, $pesan] = $kn === 'wa'
-            ? kkKirimWa($s, $tujuan, kkIsiTemplate($s['tpl_wa'], $d))
-            : kkKirimEmail($s, $tujuan, kkIsiTemplate($s['tpl_subjek'], $d), kkIsiTemplate($s['tpl_email'], $d));
+            ? kkKirimWa($s, $tujuan, kkIsiTemplate($s['tpl_wa'], $d, $tambahan))
+            : kkKirimEmail($s, $tujuan, kkIsiTemplate($s['tpl_subjek'], $d, $tambahan), kkIsiTemplate($s['tpl_email'], $d, $tambahan), $lampiran ?: null);
+         if ($ok && $tagihan) $pesan .= ' (+ ' . $tagihan['nomor'] . ')';
          kkCatat($k, $d['id'], $d['kontrak_akhir'], $tahap, $kn, $tujuan, $ok, $pesan, $oleh);
          $hasil[] = $baris + ['status' => $ok ? 'terkirim' : 'gagal', 'pesan' => $pesan];
       }

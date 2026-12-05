@@ -44,6 +44,16 @@ if (!in_array($roleSesi, ['superadmin', 'administrator'], true)) {
    mysqli_stmt_close($st);
    if (!$milik) tolak(403, 'Anda tidak memiliki akses ke dokumen kontrak ini.');
 }
+if (in_array($roleSesi, ['superadmin', 'administrator'], true)) {
+   // audit: dokumen kontrak klinik (nilai kontrak, kontak PIC) dibuka superadmin
+   require_once __DIR__ . '/../../utility/auditAkses.php';
+   $st = mysqli_prepare($koneksi, 'SELECT id_customer FROM setting_clinic WHERE id = ? LIMIT 1');
+   mysqli_stmt_bind_param($st, 'i', $no);
+   mysqli_stmt_execute($st);
+   $auditIdc = (int) (mysqli_fetch_row(mysqli_stmt_get_result($st))[0] ?? 0);
+   mysqli_stmt_close($st);
+   auditCatat($koneksi, 'lihat_kontrak', 'module/administrator/kontrak.php', $auditIdc ?: null, 'Dokumen perjanjian kerjasama', 'no=' . $no, AUDIT_JEDA_LIHAT);
+}
 header('Cache-Control: private, no-store');
 
 
