@@ -34,9 +34,9 @@ set_exception_handler(function (Throwable $e) {
 
 $method = $_SERVER['REQUEST_METHOD'];
 
-// Dulu tanpa cek role: user faskes mana pun bisa membuat/mengubah/menonaktifkan faskes lain. Halaman pemakai
-// (module/administrator/master-faskes*) hanya untuk superadmin/administrator.
-if ($method !== 'GET') requireRole(['superadmin', 'administrator']);
+// Semua method hanya superadmin/administrator (pemakai: module/administrator/master-faskes*). Dulu GET terbuka untuk
+// semua user login sehingga daftar seluruh faskes (beserta hash password admin klinik) bisa diambil faskes lain.
+requireRole(['superadmin', 'administrator']);
 
 /*
 |--------------------------------------------------------------------------
@@ -1260,8 +1260,7 @@ function getData()
             setting_pcare.KodePPK AS kode_ppk,
 
             ms_users.fullname,
-            ms_users.username,
-            ms_users.password
+            ms_users.username
 
         FROM setting_clinic
 
