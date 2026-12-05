@@ -27,6 +27,16 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Peta Klien') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/peta-klien"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:map-marker-radius-outline"></iconify-icon>
+            <span class="hide-menu">Peta Klien</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Verifikasi eKYC') {
                                     echo 'active';
                                  } ?>"
