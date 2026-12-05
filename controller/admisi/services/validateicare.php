@@ -2,6 +2,11 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/../../../database/connect.php';
 header('Content-Type: application/json');
+require_once __DIR__ . '/../../../utility/layananBpjs.php';
+if (!bpjsAktif($koneksi, (int) ($_SESSION['id_customer'] ?? 0))) {
+    echo json_encode(['success' => false, 'message' => ['message' => BPJS_PESAN_NONAKTIF]]);
+    exit;
+}
 $id_visit = (int) ($_POST['id'] ?? 0);
 $id_customer = (string) ($_SESSION['id_customer'] ?? '');
 $stIc = $koneksi->prepare("SELECT pv.id_visit, pv.code_doctor, pv.noKartu, d.icare_password, d.icare_username FROM pasien_visit AS pv INNER JOIN master_doctor_bpjs AS d ON pv.code_doctor = d.kdDokter WHERE pv.id_visit = ? AND pv.id_customer = ? AND d.id_customer = ?");

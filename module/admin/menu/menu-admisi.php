@@ -38,6 +38,7 @@
            </a>
         </li>
 
+        <?php if ($layananBpjs ?? true): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Pasien MobileJKN' or $title == 'Pasien MobileJKN' and $_GET['type'] == 'Poliklinik') {
                                        echo 'active';
@@ -48,6 +49,7 @@
               <span class="hide-menu">MobileJKN</span>
            </a>
         </li>
+        <?php endif; ?>
 
         <!-- <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Registrasi UGD' or $title == 'List Pasien' and $_GET['type'] == 'UGD') {

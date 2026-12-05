@@ -106,6 +106,7 @@ require '../../controller/view.php';
                           <th class="text-dark fw-normal">Mulai</th>
                           <th class="text-dark fw-normal">Berakhir</th>
                           <th class="text-dark fw-normal">Biaya</th>
+                          <th scope="col" class="text-dark fw-normal text-center" title="Klinik rekanan BPJS (aktif) atau klinik umum saja (nonaktif)">Layanan BPJS</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Status</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Actions</th>
                         </tr>
@@ -142,6 +143,17 @@ require '../../controller/view.php';
             <div class="mb-3">
               <label class="form-label required">Nama Klinik (Faskes)</label>
               <input type="text" id="clinic_name" name="clinic_name" class="form-control" required>
+            </div>
+            <div class="mb-1">
+              <label class="form-label required d-block">Jenis Klinik</label>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="layanan_bpjs" id="lbBaru1" value="1" required>
+                <label class="form-check-label" for="lbBaru1"><b>Klinik rekanan BPJS</b> <small class="text-muted d-block">Melayani pasien BPJS &amp; umum (PCare, Antrean Online, i-Care).</small></label>
+              </div>
+              <div class="form-check mt-1">
+                <input class="form-check-input" type="radio" name="layanan_bpjs" id="lbBaru0" value="0" required>
+                <label class="form-check-label" for="lbBaru0"><b>Klinik umum saja</b> <small class="text-muted d-block">Tanpa koneksi BPJS. Bisa diubah nanti lewat kolom Layanan BPJS.</small></label>
+              </div>
             </div>
           </div>
         </div>
@@ -189,6 +201,7 @@ require '../../controller/view.php';
 
 <script>
   const apiUrl = 'controller/master/faskesController';
+  let LB = {}, LB_SIAP = false; // id_customer -> layanan_bpjs (1 rekanan BPJS, 0 klinik umum)
 
   // 🔹 Tanggal kontrak kosong tersimpan sebagai 1970-01-01/0000-00-00 oleh proses lama → tampilkan '-'
   function cleanContractDate(value) {
@@ -272,6 +285,7 @@ require '../../controller/view.php';
               "start": cleanContractDate(row.contract_start),
               "end": cleanContractDate(row.contract_end),
               "amount": row.contract_amount,
+              "bpjs": row.id_customer,
               "status": `
                 <label class="switch">
                   <input type="checkbox" class="toggle-status" 
@@ -308,6 +322,19 @@ require '../../controller/view.php';
         {
           data: "amount",
           render: $.fn.dataTable.render.number('.', ',', 0, 'Rp ')
+        }, {
+          data: "bpjs",
+          className: "text-center",
+          orderable: false,
+          render: function(idc) {
+            if (!LB_SIAP) return '<span class="spinner-border spinner-border-sm text-muted"></span>';
+            if (!(String(idc) in LB)) return '<span class="text-muted small" title="Profil faskes (setting klinik) belum dibuat">-</span>';
+            const on = LB[String(idc)] === 1;
+            return `<label class="switch" title="${on ? 'Klinik rekanan BPJS' : 'Klinik umum saja'}">
+                  <input type="checkbox" class="toggle-bpjs" data-idc="${idc}" ${on ? 'checked' : ''}>
+                  <span class="slider round"></span>
+                </label><div class="small ${on ? 'text-success' : 'text-muted'}">${on ? 'BPJS' : 'Umum'}</div>`;
+          }
         }, {
           data: "status"
         },
@@ -371,6 +398,7 @@ require '../../controller/view.php';
             Swal.fire('Berhasil!', data.message, 'success');
             $('#programModal').modal('hide');
             table.ajax.reload(null, false);
+            muatLB(); // perbarui kolom Layanan BPJS untuk faskes baru
           } else {
             Swal.fire('Gagal!', data.message || 'Data gagal disimpan.', 'error');
           }
@@ -423,6 +451,25 @@ require '../../controller/view.php';
             });
         }
       });
+    });
+
+    // ===== Saklar layanan BPJS per faskes (controller/master/layananBpjsController) =====
+    const LB_API = 'controller/master/layananBpjsController';
+    function muatLB() {
+      return $.getJSON(LB_API, { semua: 1 }).done(j => { LB = (j && j.data) || {}; LB_SIAP = true; table.rows().invalidate().draw(false); });
+    }
+    muatLB();
+    $(document).on('change', '.toggle-bpjs', async function() {
+      const el = this, idc = $(el).data('idc'), aktif = el.checked ? 1 : 0;
+      if (!aktif) {
+        const r = await Swal.fire({ icon: 'warning', title: 'Jadikan klinik umum?', html: 'Semua koneksi BPJS (PCare, Antrean Online, i-Care, cek peserta) dimatikan untuk faskes ini.<br><small class="text-muted">Data & kredensial BPJS tidak dihapus.</small>', showCancelButton: true, confirmButtonText: 'Ya, klinik umum', cancelButtonText: 'Batal' });
+        if (!r.isConfirmed) { el.checked = true; return; }
+      }
+      el.disabled = true;
+      $.post(LB_API, { id_customer: idc, aktif: aktif }, null, 'json')
+        .done(j => { LB[String(idc)] = +j.aktif; Swal.fire({ icon: 'success', title: 'Tersimpan', text: j.aktif ? 'Klinik rekanan BPJS' : 'Klinik umum saja', timer: 1500, showConfirmButton: false }); })
+        .fail(x => { el.checked = !el.checked; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan layanan BPJS', 'error'); })
+        .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
     });
 
     $(document).on('change', '.toggle-status', function() {

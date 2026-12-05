@@ -1,9 +1,11 @@
 <?php
 
 require_once __DIR__ . '/view.php';
+require_once __DIR__ . '/../../../utility/layananBpjs.php';
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 function bpjsGet($endpoint){
+    if (!bpjsAktif()) return bpjsError(BPJS_PESAN_NONAKTIF);
     global $base_url, $service, $const_id, $secretKey, $tStamp, $encodedSignature, $userkey, $encodedAuthorization;
     $headers = array(
         "X-cons-id: " . $const_id,
@@ -41,6 +43,7 @@ function bpjsGet($endpoint){
     return bpjsDecryptResponse($response, $const_id, $secretKey, $tStamp);
 }
 function bpjsPost($endpoint, array $payload, $method = "POST"){
+    if (!bpjsAktif()) return bpjsError(BPJS_PESAN_NONAKTIF);
     global $base_url, $service, $const_id, $secretKey, $tStamp, $encodedSignature, $userkey, $encodedAuthorization;
     $headers = array(
         "X-cons-id: " . $const_id,
@@ -77,6 +80,7 @@ function bpjsPost($endpoint, array $payload, $method = "POST"){
 }
 function bpjsDelete($endpoint)
 {
+    if (!bpjsAktif()) return bpjsError(BPJS_PESAN_NONAKTIF);
     global $base_url, $service, $const_id, $secretKey, $tStamp, $encodedSignature, $userkey, $encodedAuthorization;
     $headers = array(
         "X-cons-id: " . $const_id,

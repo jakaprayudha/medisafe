@@ -42,7 +42,7 @@
          </a>
 
          <ul class="collapse-menu">
-            <li><a href="module/admin/setting_bpjs">Integrasi BPJS</a></li>
+            <?php if ($layananBpjs ?? true): ?><li><a href="module/admin/setting_bpjs">Integrasi BPJS</a></li><?php endif; ?>
             <li><a href="module/admin/setting_satusehat">Integrasi Satu Sehat</a></li>
             <li><a href="module/admin/setting_faskes">Faskes</a></li>
             <li><a href="module/admin/setting_margin">Margin Farmasi</a></li>
@@ -82,6 +82,7 @@
             <span class="hide-menu">Monitoring Satu Sehat</span>
          </a>
       </li>
+      <?php if ($layananBpjs ?? true): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Antrean Online') {
                                     echo 'active';
@@ -92,6 +93,7 @@
             <span class="hide-menu">Monitoring Antrean Online</span>
          </a>
       </li>
+      <?php endif; ?>
 
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Dinkes') {
@@ -172,6 +174,7 @@
             <span class="hide-menu">Poliklinik</span>
          </a>
       </li>
+      <?php if ($layananBpjs ?? true): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Pasien MobileJKN' or $title == 'Pasien MobileJKN' and $_GET['type'] == 'Poliklinik') {
                                     echo 'active';
@@ -182,6 +185,7 @@
             <span class="hide-menu">MobileJKN</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Registrasi Rawat Inap' or $title == 'Permintaan Pasien Rawat Inap') {
                                     echo 'active';

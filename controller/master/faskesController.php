@@ -3,6 +3,7 @@
 include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/layananBpjs.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -364,6 +365,18 @@ function createData()
          'Tidak ada data yang dikirim.'
       );
    }
+
+   // jenis klinik wajib dipilih saat faskes baru dibuat: 1 = rekanan BPJS, 0 = klinik umum (tanpa BPJS)
+   $layananBpjs = (string) ($_POST['layanan_bpjs'] ?? '');
+   if ($layananBpjs !== '0' && $layananBpjs !== '1') {
+      responseJson(
+         'error',
+         'Pilih jenis klinik: rekanan BPJS atau klinik umum.'
+      );
+   }
+   bpjsSiapkanKolom($koneksi);
+   $fields[] = 'layanan_bpjs';
+   $values[] = $layananBpjs;
 
 
    /*

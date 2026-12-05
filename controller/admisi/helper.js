@@ -201,7 +201,7 @@ APP.initDiagnosaSearch = function (selector, showTacc = true) {
                 return {
                     results: items.map(item => ({
                         id: item.kdDiag,
-                        text: `${item.kdDiag} - ${item.nmDiag}${showTacc ? (item.nonSpesialis ? " : TACC" : " : NON TACC") : ""}`,
+                        text: `${item.kdDiag} - ${item.nmDiag}${showTacc && !item.lokal ? (item.nonSpesialis ? " : TACC" : " : NON TACC") : ""}`,
                         nmDiag: item.nmDiag,
                         idspesialis: item.nonSpesialis
                     })),

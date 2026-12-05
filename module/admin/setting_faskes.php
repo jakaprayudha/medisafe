@@ -168,6 +168,28 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
                 </div>
               </div>
 
+              <!-- LAYANAN BPJS (klinik rekanan BPJS / klinik umum) -->
+              <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body p-4">
+                  <h5 class="fw-bold mb-1 text-center">🏥 Layanan BPJS</h5>
+                  <small class="d-block mb-3 text-muted text-center">Jenis klinik: menentukan apakah bridging BPJS dipakai</small>
+
+                  <label class="mc-opsi lb-opsi mb-2" data-lb="1">
+                    <input type="radio" name="lb_pilih" value="1">
+                    <div class="mc-judul">Klinik rekanan BPJS</div>
+                    <div class="mc-ket">Melayani pasien BPJS &amp; umum. PCare, Antrean Online, i-Care &amp; cek peserta aktif.</div>
+                  </label>
+
+                  <label class="mc-opsi lb-opsi" data-lb="0">
+                    <input type="radio" name="lb_pilih" value="0">
+                    <div class="mc-judul">Klinik umum saja</div>
+                    <div class="mc-ket">Tanpa koneksi BPJS: semua pasien umum, dokter &amp; diagnosa ICD-10 dari master lokal, menu BPJS disembunyikan.</div>
+                  </label>
+
+                  <small class="d-block mt-3 text-muted" id="lbStatus"></small>
+                </div>
+              </div>
+
               <!-- MODEL CETAKAN -->
               <div class="card shadow-sm border-0 mb-3">
                 <div class="card-body p-4">
@@ -426,6 +448,55 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
   });
 </script>
 <script>
+  // ================= LAYANAN BPJS =================
+  (function() {
+    const API = 'controller/master/layananBpjsController';
+    const NAMA = { 1: 'Klinik rekanan BPJS', 0: 'Klinik umum saja' };
+    let nilai = 1, sibuk = false;
+    const esc = t => $('<i>').text(t).html();
+    function tandai(v) {
+      nilai = v;
+      $('input[name="lb_pilih"]').prop('checked', false).filter(`[value="${v}"]`).prop('checked', true);
+      $('.lb-opsi').removeClass('aktif').filter(`[data-lb="${v}"]`).addClass('aktif');
+    }
+    function status(html) { $('#lbStatus').html(html); }
+    function minta(opsi) {
+      return fetch(API, Object.assign({ cache: 'no-store' }, opsi || {})).then(r => r.text().then(t => {
+        let j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (!j) throw new Error(`Respons server tidak valid (HTTP ${r.status})`);
+        if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal');
+        return j;
+      }));
+    }
+    function info(j) {
+      let s = `<i class="ti ti-info-circle me-1"></i>Tersimpan otomatis saat dipilih. Aktif sekarang: <b>${NAMA[nilai]}</b>`;
+      if (j && nilai === 1 && !j.ada_pcare) s += '<br><span class="text-warning-emphasis"><i class="ti ti-alert-triangle me-1"></i>Kredensial PCare belum diisi — lengkapi di menu Integrasi BPJS.</span>';
+      status(s);
+    }
+    minta().then(j => { tandai(+j.aktif); info(j); }).catch(e => status(`<span class="text-danger">Gagal memuat layanan BPJS: ${esc(e.message)}</span>`));
+
+    $(document).on('change', 'input[name="lb_pilih"]', async function() {
+      const baru = +this.value, lama = nilai;
+      if (sibuk || baru === lama) return;
+      if (baru === 0 && window.Swal) {
+        const r = await Swal.fire({ icon: 'warning', title: 'Jadikan klinik umum?', html: 'Semua koneksi BPJS (PCare, Antrean Online, i-Care, cek peserta) dimatikan untuk klinik ini dan pasien baru didaftarkan sebagai pasien umum.<br><small class="text-muted">Data & kredensial BPJS tidak dihapus; bisa diaktifkan lagi kapan saja.</small>', showCancelButton: true, confirmButtonText: 'Ya, klinik umum', cancelButtonText: 'Batal' });
+        if (!r.isConfirmed) { tandai(lama); return; }
+      }
+      sibuk = true;
+      tandai(baru);
+      $('input[name="lb_pilih"]').prop('disabled', true);
+      status('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan…');
+      const fd = new FormData();
+      fd.append('aktif', baru);
+      minta({ method: 'POST', body: fd })
+        .then(() => minta()).then(j => { tandai(+j.aktif); info(j); if (window.Swal) Swal.fire({ icon: 'success', title: 'Tersimpan', text: NAMA[nilai] + '. Muat ulang halaman untuk memperbarui menu.', timer: 2200, showConfirmButton: false }); })
+        .catch(e => { tandai(lama); status(`<span class="text-danger">Gagal menyimpan: ${esc(e.message)}</span>`); })
+        .finally(() => { sibuk = false; $('input[name="lb_pilih"]').prop('disabled', false); });
+    });
+  })();
+</script>
+<script>
   // ================= MODEL CETAKAN =================
   (function() {
     const API = 'controller/master/modelCetakanController';
@@ -435,7 +506,7 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
     function tandai(m) {
       model = m;
       $('input[name="mc_model"]').prop('checked', false).filter(`[value="${m}"]`).prop('checked', true);
-      $('.mc-opsi').removeClass('aktif').filter(`[data-model="${m}"]`).addClass('aktif');
+      $('.mc-opsi[data-model]').removeClass('aktif').filter(`[data-model="${m}"]`).addClass('aktif');
     }
     function status(html) { $('#mcStatus').html(html); }
     function jam() { return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
