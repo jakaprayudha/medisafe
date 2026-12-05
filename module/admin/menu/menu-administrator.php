@@ -48,6 +48,16 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Tagihan Langganan') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/tagihan"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:file-document-multiple-outline"></iconify-icon>
+            <span class="hide-menu">Tagihan Langganan</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Verifikasi eKYC') {
                                     echo 'active';
                                  } ?>"
@@ -165,6 +175,16 @@
             aria-expanded="false">
             <iconify-icon icon="mdi:folder-outline"></iconify-icon>
             <span class="hide-menu">Data Log System</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Audit Akses') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/audit-akses"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:shield-account-outline"></iconify-icon>
+            <span class="hide-menu">Audit Akses</span>
          </a>
       </li>
    </ul>

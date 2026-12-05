@@ -93,4 +93,7 @@ function requireRole(array $roles): void
       echo json_encode(['status' => 'error', 'success' => false, 'message' => 'Akses ditolak']);
       exit;
    }
+   // audit: superadmin/administrator (atau yang sedang "masuk sebagai") yang mengakses endpoint ini
+   require_once __DIR__ . '/auditAkses.php';
+   auditOtomatis();
 }

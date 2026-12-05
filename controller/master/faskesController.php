@@ -77,6 +77,13 @@ if ($fkIdClinic > 0 && ($fkLama = fkSnapshot($koneksi, $fkIdClinic))) {
          ['tipe' => 'faskes', 'id' => $fkIdClinic, 'label' => 'Faskes · ' . ($baru['clinic.clinic_name'] ?? '')],
          $nonaktif ? 'Faskes dinonaktifkan (status 99)' : ($faskesBaru ? 'Data faskes (profil/kontrak) dibuat' : 'Data faskes (profil/kontrak) diubah'),
          $l, $b, isset($baru['clinic.id_customer']) ? (int) $baru['clinic.id_customer'] : null);
+      // kontrak diperpanjang -> tagihan periode baru (utility/tagihanLangganan.php; sesuai pengaturan tagihan_otomatis)
+      if (array_key_exists('faskes.contract_end', $b)) {
+         require_once __DIR__ . '/../../utility/tagihanLangganan.php';
+         $idTagihan = tgDariPerpanjangan($koneksi, $fkLama, $baru, (string) ($_SESSION['username'] ?? 'superadmin'));
+         if ($idTagihan) logAktivitas($koneksi, 'pengaturan', 'tambah', ['tipe' => 'tagihan', 'id' => $idTagihan, 'label' => 'Tagihan langganan'],
+            'Tagihan dibuat otomatis dari perpanjangan kontrak', null, null, isset($baru['clinic.id_customer']) ? (int) $baru['clinic.id_customer'] : null);
+      }
    });
 }
 

@@ -18,6 +18,7 @@
 session_start();
 require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/auditAkses.php';
 header('Content-Type: application/json; charset=utf-8');
 
 const SU_TUJUAN_TERLARANG = ['superadmin', 'administrator'];
@@ -111,6 +112,7 @@ if (($_POST['aksi'] ?? '') === 'kembali' || $uidTujuan === '__kembali__' || ($se
    suPasang($koneksi, $pelaku);
    logAktivitas($koneksi, 'auth', 'switch_kembali', ['tipe' => 'user', 'id' => $pelaku['uid_user'], 'label' => $pelaku['username']],
       'Kembali dari akun ' . ($dari['username'] ?? '-'), $dari, ['username' => $pelaku['username'], 'roles' => $pelaku['roles'], 'id_customer' => $pelaku['id_customer']]);
+   auditCatat($koneksi, 'kembali_akun', 'controller/session/switchUser.php', (int) ($dari['id_customer'] ?? 0) ?: null, 'Kembali dari akun ' . ($dari['username'] ?? '-'));
    suJawab(['status' => 'success', 'message' => 'Kembali ke akun ' . $pelaku['fullname'], 'redirect' => 'module/admin']);
 }
 
@@ -144,4 +146,5 @@ if ((int) $tujuan['id_customer'] !== $idcPelaku) {
    logAktivitas($koneksi, 'auth', 'switch_user', ['tipe' => 'user', 'id' => $tujuan['uid_user'], 'label' => $tujuan['username']],
       $pelaku['username'] . ' masuk sebagai ' . $tujuan['username'] . ' di faskes ' . $tujuan['id_customer'], $sebelum, null, $idcPelaku);
 }
+auditCatat($koneksi, 'masuk_sebagai', 'controller/session/switchUser.php', (int) $tujuan['id_customer'], 'Masuk sebagai ' . $tujuan['username'] . ' (' . $tujuan['roles'] . ')');
 suJawab(['status' => 'success', 'message' => 'Berhasil switch ke ' . $tujuan['fullname'], 'redirect' => 'module/admin']);

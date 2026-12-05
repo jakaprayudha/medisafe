@@ -80,7 +80,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
             <div class="col-6 col-md-4 col-xl"><div class="card kk-kpi shadow-sm mb-0" data-f="kontrak"><div class="card-body d-flex gap-3 align-items-center p-3">
               <div class="ico" style="background:#ede9fe;color:#7c3aed"><i class="fas fa-file-signature"></i></div><div><div class="angka" id="kKontrak">-</div><div class="ket">Kontrak ≤ 30 hari / habis</div></div></div></div></div>
             <div class="col-6 col-md-4 col-xl"><div class="card kk-kpi shadow-sm mb-0" data-f="sepi"><div class="card-body d-flex gap-3 align-items-center p-3">
-              <div class="ico" style="background:#fef9c3;color:#ca8a04"><i class="fas fa-user-clock"></i></div><div><div class="angka" id="kSepi">-</div><div class="ket">Tanpa kunjungan 7/30 hari</div></div></div></div></div>
+              <div class="ico" style="background:#fef9c3;color:#ca8a04"><i class="fas fa-user-clock"></i></div><div><div class="angka" id="kSepi">-</div><div class="ket">Sepi / kunjungan menurun</div></div></div></div></div>
             <div class="col-6 col-md-4 col-xl"><div class="card kk-kpi shadow-sm mb-0" data-f="koneksi"><div class="card-body d-flex gap-3 align-items-center p-3">
               <div class="ico" style="background:#e0f2fe;color:#0284c7"><i class="fas fa-plug"></i></div><div><div class="angka" id="kKoneksi">-</div><div class="ket">Satu Sehat / BPJS gagal</div></div></div></div></div>
           </div>
@@ -166,7 +166,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
                   </div>
                 </div>
               </div>
-              <div class="small text-muted mb-2 kk-var">Variabel (klik untuk menyisipkan): <code>{klinik}</code> <code>{pic}</code> <code>{sisa_hari}</code> <code>{tanggal_berakhir}</code> <code>{kode}</code></div>
+              <div class="small text-muted mb-2 kk-var">Variabel (klik untuk menyisipkan): <code>{klinik}</code> <code>{pic}</code> <code>{sisa_hari}</code> <code>{tanggal_berakhir}</code> <code>{kode}</code> <code>{info_tagihan}</code> <span class="text-muted">(tagihan terbit yang belum dibayar, kosong bila tidak ada)</span></div>
               <div class="mb-3">
                 <label class="form-label">Pesan WhatsApp</label>
                 <textarea class="form-control kk-tpl" name="tpl_wa" rows="6"></textarea>
@@ -289,6 +289,22 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
     </div>
   </div>
 
+  <!-- Tren kunjungan -->
+  <div class="modal fade" id="kkTrenModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-chart-column me-2 text-primary"></i>Tren Kunjungan 12 Minggu <span class="text-muted fs-6" id="kkTrenJudul"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-2 small" id="kkTrenInfo"></div>
+          <div id="kkTrenGrafik" style="min-height:300px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Riwayat pengingat -->
   <div class="modal fade" id="kkLogModal" tabindex="-1">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -320,20 +336,25 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
       const jam = s => { if (!s) return '-'; const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
       const KUNCI_BACA = 'kk_dibaca';
       const TINGKAT = { kritis: ['Kritis', 't-kritis', 'fa-circle-exclamation'], peringatan: ['Perhatian', 't-peringatan', 'fa-triangle-exclamation'], info: ['Info', 't-info', 'fa-circle-info'], sehat: ['Sehat', 't-sehat', 'fa-circle-check'], nonaktif: ['Nonaktif', 't-nonaktif', 'fa-power-off'] };
-      const IKON = { sepi_30: 'fa-user-clock', sepi_7: 'fa-user-clock', kontrak_habis: 'fa-calendar-xmark', kontrak_7: 'fa-file-signature', kontrak_30: 'fa-file-signature', kontrak_kosong: 'fa-file-contract', ss_gagal: 'fa-link-slash', ss_diam: 'fa-link-slash', bpjs_gagal: 'fa-id-card' };
+      const IKON = { sepi_30: 'fa-user-clock', sepi_7: 'fa-user-clock', kontrak_habis: 'fa-calendar-xmark', kontrak_7: 'fa-file-signature', kontrak_30: 'fa-file-signature', kontrak_kosong: 'fa-file-contract', ss_gagal: 'fa-link-slash', ss_diam: 'fa-link-slash', bpjs_gagal: 'fa-id-card', tren_turun: 'fa-arrow-trend-down', tagihan_telat: 'fa-file-invoice-dollar' };
       const TAB = [
         ['masalah', 'Bermasalah', d => d.tingkat === 'kritis' || d.tingkat === 'peringatan'],
         ['sepi', 'Kunjungan', d => d.masalah.some(m => m.kode.startsWith('sepi'))],
+        ['tren', 'Tren turun', d => d.masalah.some(m => m.kode === 'tren_turun')],
         ['kontrak', 'Kontrak', d => d.masalah.some(m => /^kontrak_(habis|7|30)$/.test(m.kode))],
         ['ss', 'Satu Sehat', d => d.masalah.some(m => m.kode.startsWith('ss_'))],
         ['bpjs', 'BPJS', d => d.masalah.some(m => m.kode === 'bpjs_gagal')],
+        ['tagihan', 'Tagihan', d => d.masalah.some(m => m.kode === 'tagihan_telat')],
         ['semua', 'Semua klinik', () => true],
       ];
+      const tabF = k => TAB.find(t => t[0] === k)[2];
       const KPI_F = { kritis: d => d.tingkat === 'kritis', peringatan: d => d.tingkat === 'peringatan', sehat: d => d.tingkat === 'sehat',
-        kontrak: TAB[2][2], sepi: TAB[1][2], koneksi: d => TAB[3][2](d) || TAB[4][2](d) };
+        kontrak: tabF('kontrak'), sepi: d => tabF('sepi')(d) || tabF('tren')(d), koneksi: d => tabF('ss')(d) || tabF('bpjs')(d) };
       let data = [], tab = 'masalah', kpi = '', setting = null;
       const setModal = new bootstrap.Modal(document.getElementById('kkSetModal'));
       const logModal = new bootstrap.Modal(document.getElementById('kkLogModal'));
+      const trenModal = new bootstrap.Modal(document.getElementById('kkTrenModal'));
+      let grafik = null;
 
       function api(d, post) {
         const o = { cache: 'no-store', credentials: 'same-origin' };
@@ -377,6 +398,18 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
           return `<li class="nav-item"><a href="#" class="nav-link ${tab === k && !kpi ? 'active' : ''}" data-tab="${k}">${l} <span class="badge ${k === 'semua' ? 'bg-secondary' : 'bg-danger'} rounded-pill">${n}</span></a></li>`;
         }).join(''));
       }
+
+      /* sparkline 12 minggu (SVG) */
+      function spark(t) {
+        if (!t || !t.length) return '';
+        const w = 84, h = 22, mx = Math.max(1, ...t), st = w / (t.length - 1);
+        const pts = t.map((v, i) => [+(i * st).toFixed(1), +(h - 2 - v / mx * (h - 4)).toFixed(1)]);
+        const a4 = t.slice(-4).reduce((a, b) => a + b, 0), a8 = t.slice(0, -4).reduce((a, b) => a + b, 0) / 2;
+        const warna = a8 > 0 && a4 < a8 * .6 ? '#dc2626' : a4 > a8 * 1.2 ? '#16a34a' : '#5d87ff';
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle"><polyline fill="none" stroke="${warna}" stroke-width="1.8" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>
+          <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="2.4" fill="${warna}"/></svg>`;
+      }
+      const trenLbl = d => d.tren_persen == null ? '' : `<span class="mini ms-1 ${d.tren_persen <= -40 ? 'text-danger' : d.tren_persen >= 20 ? 'text-success' : ''}">${d.tren_persen > 0 ? '+' : ''}${d.tren_persen}%</span>`;
 
       function kontrakSel(d) {
         if (!d.kontrak_akhir) return '<span class="text-muted">Belum diisi</span>';
@@ -431,7 +464,8 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
             <td><div class="d-flex gap-2 align-items-center"><span class="kk-chip ${t[1]}" title="${t[0]}"><i class="fas ${t[2]}"></i></span>
               <div><div class="fw-semibold">${esc(d.nama)}</div><div class="mini">${esc([d.kota, d.pic && 'PIC ' + d.pic].filter(Boolean).join(' · ') || '-')}</div></div></div></td>
             <td class="text-center"><span class="fw-semibold ${d.kunjungan_7 ? '' : 'text-warning'}">${angka(d.kunjungan_7)}</span> / <span class="${d.kunjungan_30 ? '' : 'text-danger fw-semibold'}">${angka(d.kunjungan_30)}</span>
-              <div class="mini">${d.kunjungan_akhir ? 'terakhir ' + esc(tgl(d.kunjungan_akhir)) : 'belum ada'}</div></td>
+              <div class="mini">${d.kunjungan_akhir ? 'terakhir ' + esc(tgl(d.kunjungan_akhir)) : 'belum ada'}</div>
+              <a href="#" class="kk-spark d-inline-block mt-1" data-tren="${d.id}" title="Tren 12 minggu — klik untuk detail">${spark(d.tren)}${trenLbl(d)}</a></td>
             <td>${kontrakSel(d)}</td>
             <td class="text-center">${ssSel(d)}</td>
             <td class="text-center">${bpjsSel(d)}</td>
@@ -457,6 +491,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
               <div class="text-dark">${esc(d.nama)}</div>
               <div class="text-muted">${esc(m.detail)}</div>
               ${m.kode.startsWith('kontrak_') && m.kode !== 'kontrak_kosong' ? `<a href="#" class="small" data-kirim="${d.id}"><i class="fas fa-paper-plane me-1"></i>Kirim pengingat ke PIC</a>` : ''}
+              ${m.kode === 'tagihan_telat' ? `<a href="module/administrator/tagihan?status=telat&id_customer=${d.id}" class="small"><i class="fas fa-file-invoice-dollar me-1"></i>Lihat tagihan</a>` : ''}
             </div></div>`).join(''));
         // notifikasi browser untuk masalah kritis baru
         if (awal && 'Notification' in window && Notification.permission === 'granted') {
@@ -628,6 +663,37 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         Swal.fire({ title: 'Mengirim…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
         const h = await api({ aksi: 'kirim', id_customer: d.id, kanal: r.value }, true);
         Swal.fire({ icon: h.success ? 'success' : 'error', title: h.message || (h.success ? 'Terkirim' : 'Gagal'), html: (h.hasil || []).map(x => `<div class="small">${x.kanal === 'wa' ? 'WhatsApp' : 'Email'}: ${esc(x.pesan)}</div>`).join('') });
+      });
+      $(document).on('click', '[data-tren]', function(e) {
+        e.preventDefault();
+        const d = data.find(x => x.id === +$(this).data('tren'));
+        if (!d) return;
+        const t = d.tren || [];
+        // label: tanggal awal tiap minggu (minggu terakhir = 7 hari s.d. hari ini)
+        const lbl = t.map((_, i) => { const x = new Date(); x.setDate(x.getDate() - (t.length - i) * 7 + 1); return x.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }); });
+        const a4 = t.slice(-4).reduce((a, b) => a + b, 0) / 4, a8 = t.slice(0, -4).reduce((a, b) => a + b, 0) / Math.max(1, t.length - 4);
+        $('#kkTrenJudul').text('— ' + d.nama);
+        $('#kkTrenInfo').html([
+          ['Total 12 minggu', angka(t.reduce((a, b) => a + b, 0))], ['Rata-rata 4 minggu terakhir', a4.toFixed(1) + '/minggu'],
+          ['Rata-rata 8 minggu sebelumnya', a8.toFixed(1) + '/minggu'], ['Perubahan', d.tren_persen == null ? '-' : (d.tren_persen > 0 ? '+' : '') + d.tren_persen + '%']
+        ].map(([k, v]) => `<div class="col-6 col-md-3"><div class="border rounded-3 p-2"><div class="text-muted">${k}</div><div class="fw-semibold fs-6">${v}</div></div></div>`).join(''));
+        trenModal.show();
+        if (grafik) { grafik.destroy(); grafik = null; }
+        if (typeof ApexCharts === 'undefined') { $('#kkTrenGrafik').html('<div class="text-muted small">Pustaka grafik tidak termuat.</div>'); return; }
+        setTimeout(() => {
+          grafik = new ApexCharts(document.getElementById('kkTrenGrafik'), {
+            chart: { type: 'bar', height: 300, toolbar: { show: false }, fontFamily: 'inherit' },
+            series: [{ name: 'Kunjungan', data: t }],
+            xaxis: { categories: lbl, labels: { rotate: -45, style: { fontSize: '11px' } } },
+            yaxis: { labels: { formatter: v => Math.round(v) }, min: 0 },
+            colors: [({ dataPointIndex }) => dataPointIndex >= t.length - 4 ? (d.tren_persen != null && d.tren_persen <= -40 ? '#ef4444' : '#5d87ff') : '#c7d2fe'],
+            plotOptions: { bar: { borderRadius: 4, columnWidth: '60%', dataLabels: { position: 'top' } } },
+            dataLabels: { enabled: true, style: { fontSize: '10px', colors: ['#334155'] }, offsetY: -18 },
+            annotations: { yaxis: a8 > 0 ? [{ y: a8, borderColor: '#94a3b8', strokeDashArray: 4, label: { text: 'rata-rata 8 minggu sebelumnya', style: { fontSize: '10px', background: '#f1f5f9' } } }] : [] },
+            grid: { borderColor: '#f1f5f9' }, tooltip: { y: { formatter: v => angka(v) + ' kunjungan' } }
+          });
+          grafik.render();
+        }, 200);
       });
       $(document).on('click', '[data-log]', function() { bukaLog(+$(this).data('log')); });
       $('#kkRiwayatBtn').on('click', () => bukaLog(0));

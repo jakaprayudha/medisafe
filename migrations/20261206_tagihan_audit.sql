@@ -1,0 +1,53 @@
+-- Tagihan langganan (utility/tagihanLangganan.php) & audit akses superadmin (utility/auditAkses.php).
+-- Keduanya juga dibuat otomatis oleh aplikasi bila belum ada.
+CREATE TABLE IF NOT EXISTS tagihan_langganan (
+   id INT AUTO_INCREMENT PRIMARY KEY,
+   nomor VARCHAR(40) NOT NULL,
+   id_customer INT NOT NULL,
+   id_clinic INT NULL,
+   periode_mulai DATE NOT NULL,
+   periode_akhir DATE NOT NULL,
+   uraian VARCHAR(255) NOT NULL,
+   jumlah DECIMAL(15,2) NOT NULL DEFAULT 0,
+   diskon DECIMAL(15,2) NOT NULL DEFAULT 0,
+   ppn_persen DECIMAL(5,2) NOT NULL DEFAULT 0,
+   ppn DECIMAL(15,2) NOT NULL DEFAULT 0,
+   total DECIMAL(15,2) NOT NULL DEFAULT 0,
+   tanggal DATE NOT NULL,
+   jatuh_tempo DATE NOT NULL,
+   status VARCHAR(10) NOT NULL DEFAULT 'draft',
+   sumber VARCHAR(20) NOT NULL DEFAULT 'manual',
+   tanggal_lunas DATE NULL,
+   metode_bayar VARCHAR(50) NULL,
+   id_payment INT NULL,
+   catatan VARCHAR(500) NULL,
+   alasan_batal VARCHAR(255) NULL,
+   terkirim_at DATETIME NULL,
+   dibuat_oleh VARCHAR(100) NULL,
+   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+   UNIQUE KEY uq_tagihan_nomor (nomor),
+   KEY idx_tagihan_klinik (id_customer, periode_mulai),
+   KEY idx_tagihan_status (status, jatuh_tempo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS audit_akses (
+   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+   created_at DATETIME NOT NULL,
+   uid_user VARCHAR(100) NULL,
+   username VARCHAR(100) NULL,
+   fullname VARCHAR(150) NULL,
+   roles VARCHAR(50) NULL,
+   lewat_akun VARCHAR(150) NULL,
+   id_customer INT NULL,
+   aksi VARCHAR(30) NOT NULL,
+   objek VARCHAR(190) NOT NULL,
+   ref VARCHAR(500) NULL,
+   keterangan VARCHAR(500) NULL,
+   ip VARCHAR(45) NULL,
+   user_agent VARCHAR(255) NULL,
+   KEY idx_audit_waktu (created_at),
+   KEY idx_audit_klinik (id_customer, created_at),
+   KEY idx_audit_user (username, created_at),
+   KEY idx_audit_dedupe (username, objek, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
