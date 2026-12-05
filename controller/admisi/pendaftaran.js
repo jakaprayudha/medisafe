@@ -124,6 +124,8 @@
         $id('pdLahir').textContent = tglIndo(P.lahir);
         $id('pdJk').textContent = P.jk || '-';
         $id('pdHp').value = P.hp || '';
+        // sidik jari (Fingerspot) — hanya di halaman yang memuat assets/js/sidikJari.js dan punya #pdSidikJari
+        if (window.SidikJari && $id('pdSidikJari')) window.SidikJari.panel($id('pdSidikJari'), P.id_patient, P.nama);
         // field yang dikirim
         $id('noNIK').value = P.nik || P.nik_mentah || '';
         $id('namapatient').value = P.nama || '';
@@ -486,6 +488,7 @@
         $.ajax({ type: 'POST', url: 'controller/admisi/services/prosesPendaftaranTunggal.php', dataType: 'json', data: formData })
             .done(res => {
                 if (res && res.success) {
+                    if (window.SidikJari && res.visitID) window.SidikJari.tautkan(res.visitID);
                     if (typeof window.ON_PENDAFTARAN_SUCCESS === 'function') {
                         window.ON_PENDAFTARAN_SUCCESS(res, {
                             nama: P ? P.nama : '',
@@ -531,6 +534,7 @@
     }
     function batal() {
         P = null; B = null;
+        if (window.SidikJari && $id('pdSidikJari')) window.SidikJari.kosongkan($id('pdSidikJari'));
         if (bpjsXhr) bpjsXhr.abort();
         $id('pdArea').classList.add('d-none');
         $id('pdCari').value = '';
