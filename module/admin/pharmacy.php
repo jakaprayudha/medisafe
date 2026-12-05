@@ -1,6 +1,8 @@
 <?php
 $title = 'Master Obat & BMHP';
 require '../../controller/view.php';
+require_once __DIR__ . '/../../utility/layananBpjs.php';
+$layananBpjs = bpjsAktif($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
 ?>
 <!doctype html>
 <html lang="id">
@@ -360,7 +362,8 @@ require '../../controller/view.php';
           <div class="row g-3">
             <div class="col-12">
               <label class="form-label required">Nama Generik</label>
-              <div class="src-switch mb-2" id="srcSwitch">
+              <?php // klinik umum (layanan BPJS nonaktif): tanpa pencarian daftar obat PCare ?>
+              <div class="src-switch mb-2<?= $layananBpjs ? '' : ' d-none' ?>" id="srcSwitch">
                 <button type="button" class="active" data-src="manual"><i class="fas fa-keyboard me-1"></i>Isi manual</button>
                 <button type="button" data-src="bpjs"><i class="fas fa-id-card me-1"></i>Ambil dari daftar obat BPJS</button>
               </div>

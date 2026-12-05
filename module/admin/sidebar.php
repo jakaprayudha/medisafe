@@ -4,6 +4,9 @@ $id_customer = $_SESSION['id_customer'];
 $checkstatus = mysqli_query($koneksi, "SELECT status_farmasi_kasir FROM setting_clinic LEFT JOIN ms_faskes ON ms_faskes.id_clinic = setting_clinic.id WHERE setting_clinic.id_customer = '$id_customer' LIMIT 1");
 $datafaskes = ($checkstatus instanceof mysqli_result) ? mysqli_fetch_array($checkstatus) : null;
 $statusfarmasikasir = $datafaskes['status_farmasi_kasir'] ?? null;
+// klinik umum (layanan BPJS nonaktif): menu khusus BPJS (Integrasi BPJS, Antrean Online, MobileJKN) disembunyikan
+require_once __DIR__ . '/../../utility/layananBpjs.php';
+$layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
 ?>
 <!-- Sidebar Start -->
 <aside class="left-sidebar">

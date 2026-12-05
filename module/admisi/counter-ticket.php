@@ -11,6 +11,10 @@ if ($st = $koneksi->prepare("SELECT 1 FROM setting_antrol WHERE id_customer = ? 
   $useLocalDokter = (bool) $st->get_result()->fetch_row();
   $st->close();
 }
+// klinik umum (layanan BPJS nonaktif): dokter selalu dari master lokal, tanpa kunjungan sehat / cek peserta BPJS
+require_once __DIR__ . '/../../utility/layananBpjs.php';
+$layananBpjs = bpjsAktif($koneksi, $idcustomer);
+if (!$layananBpjs) $useLocalDokter = true;
 
 $clinicName = 'Klinik Medisafe';
 $clinicLogo = '';
@@ -700,12 +704,19 @@ date_default_timezone_set('Asia/Jakarta');
         <div class="col-md-6">
           <button type="button" class="kt-choice-btn kt-choice-bpjs" id="btnPilihBpjs">
             <span class="kt-choice-icon"><i class="fas fa-id-card"></i></span>
+            <?php if ($layananBpjs): ?>
             <span class="kt-pill bg-success-subtle text-success">Peserta JKN-KIS</span>
             <h3 class="kt-choice-title">BPJS</h3>
             <p class="kt-choice-desc">Pendaftaran mandiri peserta BPJS langsung ke poli &amp; dokter tujuan</p>
+            <?php else: ?>
+            <span class="kt-pill bg-primary-subtle text-primary">Pasien Lama</span>
+            <h3 class="kt-choice-title">Daftar Berobat</h3>
+            <p class="kt-choice-desc">Pendaftaran mandiri pasien langsung ke poli &amp; dokter tujuan</p>
+            <?php endif; ?>
           </button>
         </div>
-        <div class="col-md-6">
+        <?php // Check-In Mobile JKN hanya untuk klinik rekanan BPJS ?>
+        <div class="col-md-6<?= $layananBpjs ? '' : ' d-none' ?>">
           <button type="button" class="kt-choice-btn kt-choice-checkin" id="btnPilihCheckin">
             <span class="kt-choice-icon"><i class="fas fa-mobile-screen-button"></i></span>
             <span class="kt-pill bg-info-subtle text-info">Booking Online</span>
@@ -808,7 +819,7 @@ date_default_timezone_set('Asia/Jakarta');
         <button type="button" class="btn btn-outline-dark kt-back-btn" id="btnBackFromLama">
           <i class="fas fa-arrow-left me-2"></i>Kembali
         </button>
-        <span class="kt-pill bg-success-subtle text-success"><i class="fas fa-id-card"></i> Pendaftaran Mandiri BPJS</span>
+        <span class="kt-pill bg-success-subtle text-success"><i class="fas fa-id-card"></i> Pendaftaran Mandiri<?= $layananBpjs ? ' BPJS' : '' ?></span>
       </div>
 
       <!-- FASE A: CARI DATA PASIEN (FOKUS PENUH) -->
@@ -947,8 +958,8 @@ date_default_timezone_set('Asia/Jakarta');
               </div>
             </div>
 
-            <!-- LANGKAH 1: JENIS KUNJUNGAN (SAKIT / SEHAT) -->
-            <div class="mb-4">
+            <!-- LANGKAH 1: JENIS KUNJUNGAN (SAKIT / SEHAT) — klinik umum hanya kunjungan sakit -->
+            <div class="mb-4<?= $layananBpjs ? '' : ' d-none' ?>">
               <div class="kt-step-label"><span class="kt-step-num">1</span> Pilih Jenis Kunjungan</div>
               <div class="pd-seg" id="pdJenis">
                 <input type="radio" name="_jenis" id="jSakit" value="true" checked>
@@ -966,7 +977,7 @@ date_default_timezone_set('Asia/Jakarta');
 
             <!-- LANGKAH 2: POLI TUJUAN (TOMBOL KOTAK BESAR) -->
             <div class="mb-4">
-              <div class="kt-step-label"><span class="kt-step-num">2</span> Sentuh Poli Tujuan</div>
+              <div class="kt-step-label"><span class="kt-step-num"><?= $layananBpjs ? 2 : 1 ?></span> Sentuh Poli Tujuan</div>
               <div class="kt-poli-grid" id="ktPoliGrid">
                 <div class="text-muted small">Memuat daftar poli…</div>
               </div>
@@ -975,7 +986,7 @@ date_default_timezone_set('Asia/Jakarta');
             <!-- LANGKAH 3: DOKTER (KARTU BESAR) -->
             <div class="mb-4" id="statusKsehat">
               <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                <div class="kt-step-label mb-0"><span class="kt-step-num">3</span> Sentuh Dokter</div>
+                <div class="kt-step-label mb-0"><span class="kt-step-num"><?= $layananBpjs ? 3 : 2 ?></span> Sentuh Dokter</div>
                 <span class="small text-muted fw-semibold" id="pdDokterInfo"></span>
               </div>
               <div class="pd-dokter" id="pdDokter">
@@ -1084,6 +1095,7 @@ date_default_timezone_set('Asia/Jakarta');
   <script src="controller/admisi/helper.js"></script>
   <script>
     window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>;
+    window.LAYANAN_BPJS = <?= $layananBpjs ? 'true' : 'false' ?>;
     window.KIOSK_MODE = true;
   </script>
   <script src="controller/admisi/pendaftaran.js?v=<?= @filemtime(__DIR__ . '/../../controller/admisi/pendaftaran.js') ?>"></script>
@@ -1392,6 +1404,9 @@ date_default_timezone_set('Asia/Jakarta');
           if (state === 'checking_bpjs' && payload && payload.P && payload.P.nama) {
             $id('ktLoadingTitle').textContent = 'Memverifikasi Kepesertaan BPJS…';
             $id('ktLoadingDesc').textContent = 'Sedang mengecek status kepesertaan BPJS atas nama ' + payload.P.nama + '. Mohon tunggu sebentar.';
+          } else if (window.LAYANAN_BPJS === false) {
+            $id('ktLoadingTitle').textContent = 'Memuat Data Pasien…';
+            $id('ktLoadingDesc').textContent = 'Mohon tunggu sebentar, sistem sedang memuat data Anda.';
           } else {
             $id('ktLoadingTitle').textContent = 'Memeriksa Data & Kepesertaan BPJS…';
             $id('ktLoadingDesc').textContent = 'Mohon tunggu sebentar, sistem sedang memuat data pasien dan memverifikasi BPJS Anda.';
@@ -1406,7 +1421,13 @@ date_default_timezone_set('Asia/Jakarta');
           $id('ktAreaContent').classList.remove('d-none');
           cekTampilHp();
           syncKeluhanChips();
-          if (aktif && !bedaFktp) {
+          if (window.LAYANAN_BPJS === false) {
+            // klinik umum: tidak ada verifikasi BPJS, pasien langsung lanjut sebagai pasien umum
+            $id('ktBpjsBadge').className = 'kt-pill bg-primary-subtle text-primary';
+            $id('ktBpjsBadge').innerHTML = '<i class="fas fa-user"></i> Pasien Umum';
+            $id('ktBpjsBlocked').classList.add('d-none');
+            $id('pdForm').classList.remove('d-none');
+          } else if (aktif && !bedaFktp) {
             $id('ktBpjsBadge').className = 'kt-pill bg-success-subtle text-success';
             $id('ktBpjsBadge').innerHTML = '<i class="fas fa-circle-check"></i> BPJS Aktif';
             $id('ktBpjsBlocked').classList.add('d-none');

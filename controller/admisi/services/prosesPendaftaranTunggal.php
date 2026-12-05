@@ -16,6 +16,17 @@ $kunjSakit      = (isset($_POST['kunjSakit']) && $_POST['kunjSakit'] === 'true')
 if ($kunjSakit === false) {
     $typePatient = 'BPJS';
 }
+// klinik umum (layanan BPJS nonaktif): selalu kunjungan sakit pasien umum, tanpa PCare / Antrean BPJS
+require_once __DIR__ . '/../../../utility/layananBpjs.php';
+$layananBpjs = bpjsAktif($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
+if (!$layananBpjs) {
+    $kunjSakit = true;
+    $typePatient = 'UMUM';
+    if ((string) ($_POST['kdProv'] ?? '') === '1') {
+        echo json_encode(['success' => false, 'message' => 'Penjamin BPJS tidak tersedia: ' . BPJS_PESAN_NONAKTIF]);
+        exit;
+    }
+}
 
 $nomorkartu      = $_POST['noKartu'] ?? '';
 $nik             = $_POST['noNik'] ?? '';
@@ -62,6 +73,20 @@ if (empty($nohp) && $typePatient == 'BPJS') {
 if (empty($kodedokter) && $kunjSakit) {
     echo json_encode(['success' => false, 'message' => 'Dokter harus diisi']);
     exit;
+}
+// dokter tanpa pemetaan master dokter BPJS hanya boleh untuk pasien umum (Antrean & PCare butuh kode dokter BPJS)
+if ($typePatient == 'BPJS' && $kunjSakit && !empty($kodedokter)) {
+    $stDk = $koneksi->prepare("SELECT 1 FROM master_doctor_bpjs WHERE kdDokter = ? AND id_customer = ? LIMIT 1");
+    $kdDkStr = (string) $kodedokter;
+    $idcDk = (int) ($_SESSION['id_customer'] ?? 0);
+    $stDk->bind_param('si', $kdDkStr, $idcDk);
+    $stDk->execute();
+    $adaDk = (bool) $stDk->get_result()->fetch_row();
+    $stDk->close();
+    if (!$adaDk) {
+        echo json_encode(['success' => false, 'message' => 'Dokter ini belum terhubung ke master dokter BPJS (menu Integrasi BPJS). Pilih dokter lain atau penjamin non-BPJS.']);
+        exit;
+    }
 }
 if (empty($idcustomer)) {
     echo json_encode(['success' => false, 'message' => 'ID Customer wajib diisi / ditemukan.']);

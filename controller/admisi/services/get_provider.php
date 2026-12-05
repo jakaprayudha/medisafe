@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/view.php';
 header('Content-Type: application/json');
-$type = $_GET['type'];
+require_once __DIR__ . '/../../../utility/layananBpjs.php';
+$type = $_GET['type'] ?? '';
 $status = '1';
-if ($type === 'BPJS') {
+// klinik umum (layanan BPJS nonaktif): penjamin BPJS tidak pernah ditawarkan
+if ($type === 'BPJS' && bpjsAktif($koneksi, (int) $idcustomer)) {
     $sql = "
         SELECT id_provider AS id, provider_name AS text
         FROM ms_provider

@@ -1,26 +1,28 @@
 <?php
 require_once __DIR__ . '/../../database/connect.php';
 require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../../utility/layananBpjs.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$idcustomer = $_SESSION['id_customer'];
+$idcustomer = $_SESSION['id_customer'] ?? '';
 // $idcustomer = '15';
 
 $sql_antrol = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT * FROM `setting_antrol` WHERE id_customer = '$idcustomer'"));
-if ($sql_antrol) {
+// klinik umum (layanan BPJS nonaktif): Antrean Online BPJS dianggap tidak dipakai
+if ($sql_antrol && bpjsAktif($koneksi, (int) $idcustomer)) {
     $status_antrol = true;
 } else {
     $status_antrol = false;
 }
 
 // UBAH VARIABEL GLOBAL MENGGUNAKAN PREFIX $antrol_
-$antrol_base_url = $sql_antrol['base_url'];
-$antrol_service = $sql_antrol['service'];
+$antrol_base_url = $sql_antrol['base_url'] ?? '';
+$antrol_service = $sql_antrol['service'] ?? '';
 // date_default_timezone_set('Asia/Jakarta');
-$antrol_kodeppk = $sql_antrol['kodePPK'];
+$antrol_kodeppk = $sql_antrol['kodePPK'] ?? '';
 $antrol_tanggal = date('Y-m-d');
 
 // Pengecekan agar tidak bentrok dengan view.php
@@ -37,9 +39,9 @@ if (!function_exists('getNamaBulan')) {
 
 $antrol_tglbulan = date('d') . ' ' . getNamaBulan(date('n')) . ' ' . date('Y');
 $antrol_waktusekarang = date('Y-m-d H:i:s');
-$antrol_secretKey = $sql_antrol['secretkey'];
-$antrol_userkey = $sql_antrol['userkey'];
-$antrol_const_id = $sql_antrol['constid'];
+$antrol_secretKey = $sql_antrol['secretkey'] ?? '';
+$antrol_userkey = $sql_antrol['userkey'] ?? '';
+$antrol_const_id = $sql_antrol['constid'] ?? '';
 
 
 // UBAH NAMA FUNGSI MENGGUNAKAN PREFIX antrol_
@@ -101,6 +103,7 @@ function antrolGetService($endpoint){
 }
 
 function antrolGet($endpoint, $config){
+    if (!bpjsAktif()) return antrolError(BPJS_PESAN_NONAKTIF);
     $url = rtrim($config['base_url'], '/') . '/' . trim($config['service'], '/') . '/' . ltrim($endpoint, '/');
     $auth = antrolGenerateSignature($config['const_id'], $config['secretKey']);
     $headers = antrolGetHeaders(
@@ -140,6 +143,7 @@ function antrolGet($endpoint, $config){
 }
 
 function antrolPost($endpoint, array $payload, $method = "POST"){
+    if (!bpjsAktif()) return antrolError(BPJS_PESAN_NONAKTIF);
     global $antrol_base_url, $antrol_service, $antrol_const_id, $antrol_secretKey, $antrol_userkey;
     $url = rtrim($antrol_base_url, '/') . '/' . trim($antrol_service, '/') . '/' . ltrim($endpoint, '/');
     $auth = antrolGenerateSignature($antrol_const_id, $antrol_secretKey);

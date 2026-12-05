@@ -8,6 +8,10 @@ $st->bind_param('i', $idcustomer);
 $st->execute();
 $useLocalDokter = (bool) $st->get_result()->fetch_row();
 $st->close();
+// klinik umum (layanan BPJS nonaktif): dokter selalu dari master lokal, tanpa kunjungan sehat / cek peserta BPJS
+require_once __DIR__ . '/../../utility/layananBpjs.php';
+$layananBpjs = bpjsAktif($koneksi, $idcustomer);
+if (!$layananBpjs) $useLocalDokter = true;
 session_write_close();
 date_default_timezone_set('Asia/Jakarta');
 ?>
@@ -169,8 +173,8 @@ date_default_timezone_set('Asia/Jakarta');
                   <input type="hidden" name="paksa" id="paksa" value="0">
                   <input type="hidden" name="lewati_antrol" id="lewati_antrol" value="0">
                   <div class="card-body">
-                    <div class="pd-sec">Jenis kunjungan</div>
-                    <div class="pd-seg mb-3" id="pdJenis">
+                    <div class="pd-sec<?= $layananBpjs ? '' : ' d-none' ?>">Jenis kunjungan</div>
+                    <div class="pd-seg mb-3<?= $layananBpjs ? '' : ' d-none' ?>" id="pdJenis">
                       <input type="radio" name="_jenis" id="jSakit" value="true" checked><label for="jSakit"><b><i class="fas fa-notes-medical me-1"></i>Kunjungan sakit</b><small>Berobat ke poli</small></label>
                       <input type="radio" name="_jenis" id="jSehat" value="false"><label for="jSehat"><b><i class="fas fa-heart me-1"></i>Kunjungan sehat</b><small>Promotif / preventif BPJS</small></label>
                     </div>
@@ -351,7 +355,7 @@ date_default_timezone_set('Asia/Jakarta');
 
   <?php require '../admin/library.php'; ?>
   <script src="controller/admisi/helper.js"></script>
-  <script>window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>;</script>
+  <script>window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>; window.LAYANAN_BPJS = <?= $layananBpjs ? 'true' : 'false' ?>;</script>
   <script src="controller/admisi/pendaftaran.js?v=<?= @filemtime(__DIR__ . '/../../controller/admisi/pendaftaran.js') ?>"></script>
 </body>
 

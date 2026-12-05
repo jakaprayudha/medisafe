@@ -142,6 +142,14 @@
     }
     function bpjsBox(cls, html) { $id('pdBpjsBox').className = 'pd-bpjs ' + cls + ' mb-3'; $id('pdBpjsBox').innerHTML = html; }
     function cekBpjs() {
+        // klinik umum (layanan BPJS nonaktif): tidak cek kepesertaan, semua pasien didaftarkan sebagai pasien umum
+        if (window.LAYANAN_BPJS === false) {
+            B = { aktif: false };
+            bpjsBox('info', '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Klinik umum — pasien didaftarkan sebagai <b>pasien umum</b>.</div>');
+            terapkanPenjamin();
+            if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('bpjs', { P, B });
+            return;
+        }
         if (!P.bpjs && !P.nik) {
             if (window.KIOSK_MODE) {
                 bpjsBox('no', `<div class="fw-semibold text-danger"><i class="fas fa-circle-info me-1"></i>Data NIK / No. BPJS belum terdaftar</div>
@@ -344,8 +352,8 @@
         const req = lokal ? $.ajax({ url: 'controller/admisi/services/getDokterlocal.php', data: { kdpoli: poli, tanggal: tgl }, dataType: 'json' })
             : $.ajax({ url: 'controller/admisi/services/getApi.php', type: 'POST', data: { url: 'dokter/0/100' }, dataType: 'json' });
         dokterXhr = req.done(res => {
-            dokterList = lokal ? ((res && res.data) || []).map(d => ({ kode: String(d.kodedokter), nama: d.namadokter, jam: d.jampraktek, pcare: d.nmDokterBpjs || d.namadokter, tutup: !!d.exp }))
-                : ((res && res.list) || []).map(d => ({ kode: String(d.kdDokter), nama: d.nmDokter, jam: '', pcare: d.nmDokter, tutup: false }));
+            dokterList = lokal ? ((res && res.data) || []).map(d => ({ kode: String(d.kodedokter), nama: d.namadokter, jam: d.jampraktek, pcare: d.nmDokterBpjs || d.namadokter, tutup: !!d.exp, bpjs: d.bpjs !== false }))
+                : ((res && res.list) || []).map(d => ({ kode: String(d.kdDokter), nama: d.nmDokter, jam: '', pcare: d.nmDokter, tutup: false, bpjs: true }));
             $id('pdDokterInfo').textContent = lokal && res && res.hari ? 'Jadwal hari ' + res.hari : '';
             renderDokter();
         }).fail((x, s) => { if (s !== 'abort') $id('pdDokter').innerHTML = '<div class="small text-danger">Gagal memuat dokter. <a href="javascript:;" id="pdDokterUlang">Coba lagi</a></div>'; });
@@ -357,7 +365,8 @@
             <span class="pd-ava">${esc(inisial(d.nama))}</span>
             <span class="min-w-0"><span class="d-block fw-semibold small text-truncate">${esc(d.nama)}</span>
               <span class="d-block small ${d.tutup ? 'text-warning-emphasis' : 'text-muted'}">${d.jam ? esc(d.jam) : 'Jadwal PCare'}${d.tutup ? ' · jam lewat' : ''}</span>
-              ${namaBeda(d) ? `<span class="d-block small text-warning-emphasis" title="Kode dokter di master jadwal mengarah ke tenaga lain di BPJS"><i class="fas fa-triangle-exclamation me-1"></i>Di BPJS: ${esc(d.pcare)}</span>` : ''}</span></button>`).join('');
+              ${!d.bpjs && window.LAYANAN_BPJS !== false ? '<span class="d-block small text-muted" title="Kode dokter belum ada di master dokter BPJS (Integrasi BPJS)"><i class="fas fa-circle-info me-1"></i>Belum terhubung BPJS — khusus pasien umum</span>' : ''}
+              ${d.bpjs && namaBeda(d) ? `<span class="d-block small text-warning-emphasis" title="Kode dokter di master jadwal mengarah ke tenaga lain di BPJS"><i class="fas fa-triangle-exclamation me-1"></i>Di BPJS: ${esc(d.pcare)}</span>` : ''}</span></button>`).join('');
         if (dokterList.length === 1 && !$id('kodedokter').value) pilihDokter(dokterList[0]);
     }
     // nama dokter lokal vs nama di master BPJS (kode dokter salah petik -> pendaftaran PCare atas nama orang lain)
@@ -399,7 +408,7 @@
     }
     function setTipe() {
         const nama = ($id('kodeprov').selectedOptions[0] || {}).text || '';
-        const tipe = sakit() ? (/bpjs kesehatan/i.test(nama) ? 'BPJS' : 'UMUM') : 'BPJS';
+        const tipe = window.LAYANAN_BPJS === false ? 'UMUM' : sakit() ? (/bpjs kesehatan/i.test(nama) ? 'BPJS' : 'UMUM') : 'BPJS';
         $id('typePasien').value = tipe;
         $id('pdTipeInfo').innerHTML = tipe === 'BPJS' ? '<i class="fas fa-circle-check text-success me-1"></i>Didaftarkan ke PCare &amp; antrean BPJS' : 'Pasien umum / non-BPJS';
         ringkas();
@@ -432,6 +441,8 @@
         if (!P) err.push('pilih pasien');
         if (!$id('kodepoli').value) tandai($id('kodepoli'), 'poli tujuan');
         if (sakit() && !$id('kodedokter').value) { err.push('dokter'); $id('pdDokter').classList.add('border', 'border-danger', 'rounded'); }
+        const dkPilih = dokterList.find(d => d.kode === $id('kodedokter').value);
+        if (sakit() && dkPilih && !dkPilih.bpjs && $id('typePasien').value === 'BPJS') { err.push('dokter belum terhubung ke master dokter BPJS — pilih dokter lain atau penjamin non-BPJS'); $id('pdDokter').classList.add('border', 'border-danger', 'rounded'); }
         if (!$id('keluhan').value.trim()) tandai($id('keluhan'), 'keluhan');
         const t = $id('tanggalKunjung').value;
         if (!t || t > tglJkt(0)) tandai($id('tanggalKunjung'), 'tanggal kunjungan (maksimal hari ini)');

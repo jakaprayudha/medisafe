@@ -4,13 +4,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$idcustomer = $_SESSION['id_customer'];
+$idcustomer = $_SESSION['id_customer'] ?? '';
 // $idcustomer = '19';
 $sql = mysqli_fetch_assoc(mysqli_query($koneksi, "SELECT * FROM `setting_pcare` WHERE id_customer = '$idcustomer'"));
-$base_url = $sql['base_url'];
-$service = $sql['service_name'];
+if (!is_array($sql)) $sql = []; // klinik tanpa kredensial PCare (mis. klinik umum)
+$base_url = $sql['base_url'] ?? '';
+$service = $sql['service_name'] ?? '';
 
-$kodeppk = $sql['KodePPK'];
+$kodeppk = $sql['KodePPK'] ?? '';
 $tanggal = date('Y-m-d');
 
 if (!function_exists('getNamaBulan')) {
@@ -26,12 +27,12 @@ if (!function_exists('getNamaBulan')) {
 
 $tglbulan = date('d') . ' ' . getNamaBulan(date('n')) . ' ' . date('Y');
 $waktusekarang = date('Y-m-d H:i:s');
-$secretKey = $sql['secret_key'];
-$userkey = $sql['user_key'];
-$username = $sql['username'];
-$password = $sql['password'];
+$secretKey = $sql['secret_key'] ?? '';
+$userkey = $sql['user_key'] ?? '';
+$username = $sql['username'] ?? '';
+$password = $sql['password'] ?? '';
 $kdAplikasi = '095';
-$const_id = $sql['cons_id'];
+$const_id = $sql['cons_id'] ?? '';
 
 date_default_timezone_set('UTC');
 $tStamp = strval(time() - strtotime('1970-01-01 00:00:00'));
