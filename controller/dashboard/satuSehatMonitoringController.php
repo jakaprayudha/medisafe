@@ -210,6 +210,34 @@ if ($action === 'dashboard' || $action === 'summary') {
          $er = $mt[$c . '_err'] ?? 0;
          $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $mt['total'], 'ok' => $ok, 'error' => $er, 'pending' => $mt['total'] - $ok - $er];
       }
+      // resource baru (fill-observation-vitals/lab/immunization/questionnaire-response/episode-of-care):
+      // [resource, label, FROM..WHERE (tanpa filter faskes), kolom id, kolom error, alias faskes]
+      $okE = fn($i, $e) => "COUNT(*) total, SUM($i IS NOT NULL AND $i <> '') ok, SUM(($i IS NULL OR $i = '') AND $e IS NOT NULL AND $e <> '') err";
+      $pvJoin = "JOIN pasien_visit pv ON pv.visit_ID = vi.id_visit AND pv.id_customer = vi.id_customer WHERE pv.visit_date >= ?";
+      $baru = [
+         ['Observation', 'Observasi tanda vital', "satusehat_observation_vital t JOIN pasien_visit pv ON pv.id_visit = t.id_visit WHERE pv.visit_date >= ?", 't.id_observation', 't.error_observation', 't.id_customer'],
+         ['ServiceRequest', 'Permintaan lab', "visit_inspection vi $pvJoin", 'vi.id_service_request', 'vi.error_service_request', 'vi.id_customer'],
+         ['Specimen', 'Spesimen lab', "visit_inspection vi $pvJoin AND vi.id_service_request IS NOT NULL", 'vi.id_specimen', 'vi.error_specimen', 'vi.id_customer'],
+         ['Observation', 'Observasi hasil lab', "visit_inspection vi $pvJoin AND vi.id_specimen IS NOT NULL", 'vi.id_observation', 'vi.error_observation', 'vi.id_customer'],
+         ['DiagnosticReport', 'Laporan hasil lab', "visit_inspection vi $pvJoin AND vi.id_observation IS NOT NULL", 'vi.id_diagnostic_report', 'vi.error_diagnostic_report', 'vi.id_customer'],
+         ['QuestionnaireResponse', 'Pengkajian resep', "permintaan_pharmacy r JOIN pasien_visit pv ON pv.visit_ID = r.id_visit WHERE pv.visit_date >= ? AND r.id_permintaan_farmasi = (SELECT MIN(x.id_permintaan_farmasi) FROM permintaan_pharmacy x WHERE x.id_visit = r.id_visit)", 'r.id_questionnaire_response', 'r.error_questionnaire_response', 'r.id_customer'],
+         ['Immunization', 'Vaksinasi', "pasien_vaksin v JOIN pasien_visit pv ON pv.visit_ID = v.id_visit WHERE pv.visit_date >= ?", "IF(v.ss_status='terkirim', v.ss_id, NULL)", "IF(v.ss_status='gagal', v.ss_error, NULL)", 'pv.id_customer'],
+      ];
+      foreach ($baru as [$r, $lbl, $from, $ci, $ce, $fk]) {
+         try {
+            $b = rows($koneksi, "SELECT " . $okE($ci, $ce) . " FROM $from" . ($idc ? " AND $fk = ?" : ''), $idc ? 'si' : 's', $idc ? [$awal, $idc] : [$awal])[0] ?? [];
+         } catch (Throwable $e) {
+            continue; // migrasi belum dijalankan
+         }
+         $t = (int) ($b['total'] ?? 0);
+         if (!$t) continue;
+         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $t, 'ok' => (int) $b['ok'], 'error' => (int) $b['err'], 'pending' => $t - (int) $b['ok'] - (int) $b['err']];
+      }
+      try {
+         $eoc = rows($koneksi, "SELECT " . $okE('id_episode_of_care', 'error_episode_of_care') . " FROM satusehat_episode_of_care" . ($idc ? ' WHERE id_customer = ?' : ''), $idc ? 'i' : '', $idc ? [$idc] : [])[0] ?? [];
+         if (!empty($eoc['total'])) $antrean[] = ['resource' => 'EpisodeOfCare', 'label' => 'Episode perawatan (semua)', 'total' => (int) $eoc['total'], 'ok' => (int) $eoc['ok'], 'error' => (int) $eoc['err'], 'pending' => (int) $eoc['total'] - (int) $eoc['ok'] - (int) $eoc['err']];
+      } catch (Throwable $e) {
+      }
       $wm = $idc ? ' WHERE id_customer = ?' : '';
       $pm = $idc ? ['i', [$idc]] : ['', []];
       $pas = rows($koneksi, "SELECT COUNT(*) total, SUM(idsh IS NOT NULL AND idsh <> '') ok FROM ms_patient$wm", ...$pm)[0] ?? [];
