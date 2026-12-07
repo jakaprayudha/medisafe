@@ -180,6 +180,36 @@ if ($action === 'dashboard' || $action === 'summary') {
          $er = (int) ($kv[$c . '_err'] ?? 0);
          $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $total, 'ok' => $ok, 'error' => $er, 'pending' => $total - $ok - $er];
       }
+      // Medication*: obat non-racikan per baris resep (permintaan_pharmacy_details) + racikan per header (permintaan_pharmacy)
+      $med = [
+         'MedicationRequest' => ['medication_request', 'Permintaan obat'],
+         'MedicationDispense' => ['medication_dispense', 'Penyerahan obat'],
+         'MedicationStatement' => ['medication_statement', 'Pernyataan obat'],
+      ];
+      $sel = '';
+      foreach ($med as [$c]) {
+         $sel .= ", SUM(x.{$c}_id IS NOT NULL AND x.{$c}_id <> '') {$c}_ok, SUM((x.{$c}_id IS NULL OR x.{$c}_id = '') AND x.error_{$c} IS NOT NULL AND x.error_{$c} <> '') {$c}_err";
+      }
+      $mt = ['total' => 0];
+      foreach (
+         [
+            ["permintaan_pharmacy_details x JOIN permintaan_pharmacy r ON r.id_permintaan_farmasi = x.id_permintaan_farmasi", " AND (r.tipe_obat IS NULL OR r.tipe_obat <> 'Racikan')"],
+            ["permintaan_pharmacy x JOIN permintaan_pharmacy r ON r.id_permintaan_farmasi = x.id_permintaan_farmasi", " AND r.tipe_obat = 'Racikan'"],
+         ] as [$from, $cond]
+      ) {
+         $m = rows($koneksi, "SELECT COUNT(*) total$sel FROM $from JOIN pasien_visit pv ON pv.visit_ID = r.id_visit
+                              WHERE pv.visit_date >= ?$cond" . ($idc ? ' AND r.id_customer = ?' : ''), $idc ? 'si' : 's', $idc ? [$awal, $idc] : [$awal])[0] ?? [];
+         foreach ($m as $k => $v) $mt[$k] = ($mt[$k] ?? 0) + (int) $v;
+      }
+      // Medication: master obat berkode KFA (semua periode) + racikan
+      $mm = rows($koneksi, "SELECT COUNT(*) total, SUM(medication_id IS NOT NULL AND medication_id <> '') ok, SUM((medication_id IS NULL OR medication_id = '') AND error_medication IS NOT NULL AND error_medication <> '') err
+                            FROM ms_pharmacy WHERE kfa_code IS NOT NULL AND kfa_code <> 'NA'" . ($idc ? ' AND id_customer = ?' : ''), $idc ? 'i' : '', $idc ? [$idc] : [])[0] ?? [];
+      $antrean[] = ['resource' => 'Medication', 'label' => 'Obat master KFA (semua)', 'total' => (int) $mm['total'], 'ok' => (int) $mm['ok'], 'error' => (int) $mm['err'], 'pending' => (int) $mm['total'] - (int) $mm['ok'] - (int) $mm['err']];
+      foreach ($med as $r => [$c, $lbl]) {
+         $ok = $mt[$c . '_ok'] ?? 0;
+         $er = $mt[$c . '_err'] ?? 0;
+         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $mt['total'], 'ok' => $ok, 'error' => $er, 'pending' => $mt['total'] - $ok - $er];
+      }
       $wm = $idc ? ' WHERE id_customer = ?' : '';
       $pm = $idc ? ['i', [$idc]] : ['', []];
       $pas = rows($koneksi, "SELECT COUNT(*) total, SUM(idsh IS NOT NULL AND idsh <> '') ok FROM ms_patient$wm", ...$pm)[0] ?? [];
