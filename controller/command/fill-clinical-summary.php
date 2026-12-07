@@ -42,7 +42,9 @@ foreach (ssClinics() as $clinic) {
             "problem" => [["reference" => "Condition/$v[id_condition]"]],
             "summary" => $v['icd_name'],
             "finding" => [["itemCodeableConcept" => ["coding" => [[
-                "system" => "http://hl7.org/fhir/sid/icd-10", "code" => $v['diagnosa'], "display" => $v['icd_name'],
+                "system" => "http://hl7.org/fhir/sid/icd-10",
+                "code" => $v['diagnosa'],
+                "display" => $v['icd_name'],
             ]]], "itemReference" => ["reference" => "Condition/$v[id_condition]"]]],
         ], $id_customer, 'pasien_visit', 'id_visit', $v['id_visit'], 'id_clinical_impression', 'error_clinical_impression');
     }
@@ -56,7 +58,9 @@ foreach (ssClinics() as $clinic) {
             "status" => "active",
             "intent" => "plan",
             "category" => [["coding" => [[
-                "system" => "http://snomed.info/sct", "code" => "736353004", "display" => "Inpatient care plan",
+                "system" => "http://snomed.info/sct",
+                "code" => "736353004",
+                "display" => "Inpatient care plan",
             ]]]],
             "title" => "Rencana Tindak Lanjut",
             "description" => trim(($v['rencana_tindak_lanjut'] ?? '') . ' ' . ($v['edukasi'] ?? '')),
@@ -69,17 +73,21 @@ foreach (ssClinics() as $clinic) {
     }
 
     // Composition (visit summary: diagnosis + ringkasan)
-    foreach (visitRows($id_customer, "ps.id_composition IS NULL AND ps.error_composition IS NULL") as $v) {
+    foreach (visitRows($id_customer, "ps.id_composition IS NULL AND ps.error_                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    IS NULL") as $v) {
         $when = ssIso("$v[visit_date] $v[visit_time]");
         ssSend('Composition', [
             "resourceType" => "Composition",
             "identifier" => ["system" => "http://sys-ids.kemkes.go.id/composition/$org", "value" => "COMP-$v[id_visit]"],
             "status" => "final",
             "type" => ["coding" => [[
-                "system" => "http://loinc.org", "code" => "18842-5", "display" => "Discharge summary",
+                "system" => "http://loinc.org",
+                "code" => "18842-5",
+                "display" => "Discharge summary",
             ]]],
             "category" => [["coding" => [[
-                "system" => "http://loinc.org", "code" => "LP173421-1", "display" => "Report",
+                "system" => "http://loinc.org",
+                "code" => "LP173421-1",
+                "display" => "Report",
             ]]]],
             "subject" => ["reference" => "Patient/$v[idsh_pasien]", "display" => $v['nama_pasien']],
             "encounter" => ["reference" => "Encounter/$v[id_encounter]"],
@@ -89,7 +97,9 @@ foreach (ssClinics() as $clinic) {
             "custodian" => ["reference" => "Organization/$org"],
             "section" => [[
                 "code" => ["coding" => [[
-                    "system" => "http://loinc.org", "code" => "11535-2", "display" => "Hospital discharge Dx Narrative",
+                    "system" => "http://loinc.org",
+                    "code" => "11535-2",
+                    "display" => "Hospital discharge Dx Narrative",
                 ]]],
                 "title" => "Diagnosis",
                 "text" => ["status" => "additional", "div" => "<div xmlns=\"http://www.w3.org/1999/xhtml\">" . htmlspecialchars($v['icd_name']) . "</div>"],
@@ -106,17 +116,23 @@ foreach (ssClinics() as $clinic) {
             "resourceType" => "Procedure",
             "status" => "completed",
             "category" => ["coding" => [[
-                "system" => "http://snomed.info/sct", "code" => "103693007", "display" => "Diagnostic procedure",
+                "system" => "http://snomed.info/sct",
+                "code" => "103693007",
+                "display" => "Diagnostic procedure",
             ]]],
             "code" => ["coding" => [[
-                "system" => "http://hl7.org/fhir/sid/icd-9-cm", "code" => $v['icd9_code'], "display" => $v['icd9_name'],
+                "system" => "http://hl7.org/fhir/sid/icd-9-cm",
+                "code" => $v['icd9_code'],
+                "display" => $v['icd9_name'],
             ]]],
             "subject" => ["reference" => "Patient/$v[idsh_pasien]", "display" => $v['nama_pasien']],
             "encounter" => ["reference" => "Encounter/$v[id_encounter]"],
             "performedPeriod" => ["start" => $when, "end" => $when],
             "performer" => [["actor" => ["reference" => "Practitioner/$v[idsh_dokter]", "display" => $v['doctor_name']]]],
             "reasonCode" => [["coding" => [[
-                "system" => "http://hl7.org/fhir/sid/icd-10", "code" => $v['diagnosa'], "display" => $v['icd_name'],
+                "system" => "http://hl7.org/fhir/sid/icd-10",
+                "code" => $v['diagnosa'],
+                "display" => $v['icd_name'],
             ]]]],
         ], $id_customer, 'pasien_visit', 'id_visit', $v['id_visit'], 'id_procedure', 'error_procedure');
     }
