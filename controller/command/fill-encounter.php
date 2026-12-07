@@ -21,7 +21,9 @@ foreach ($clinics as $clinic) {
     $id_customer = $clinic['id_customer'];
     $organizationId = getSetting('organization_id', $id_customer);
 
-    $patientVisits = tampildata("SELECT ps.id_visit, ps.visit_date, ps.visit_time, ms_patient.idsh as idsh_pasien, ms_patient.patient_name as nama_pasien, ms_doctor.doctor_name, ms_doctor.idsh as idsh_dokter FROM pasien_visit ps JOIN ms_patient ON ms_patient.id_patient = ps.id_patient JOIN ms_doctor ON ps.id_doctor LIKE CONCAT('%', ms_doctor.doctor_name, '%') where ms_patient.idsh is not null AND ps.id_encounter is null AND error_encounter is null AND ps.diagnosa is not null AND ps.id_customer = '$id_customer'");
+    $patientVisits = tampildata("SELECT ps.id_visit, ps.visit_date, ps.visit_time, ms_patient.idsh as idsh_pasien, ms_patient.patient_name as nama_pasien, ms_doctor.doctor_name, ms_doctor.idsh as idsh_dokter FROM pasien_visit ps JOIN ms_patient ON ms_patient.id_patient = ps.id_patient JOIN ms_doctor ON ps.id_doctor LIKE CONCAT('%', ms_doctor.doctor_name, '%') where ms_patient.idsh is not null AND ps.id_encounter is null AND COALESCE(ps.error_encounter,'') = '' AND ms_doctor.idsh IS NOT NULL AND ms_doctor.idsh <> '' AND ps.diagnosa is not null AND ps.id_customer = '$id_customer' GROUP BY ps.id_visit");
+
+    $token = json_decode(generateToken($id_customer), true);
 
     $location = getLocation($id_customer);
     $locationId = $location['id'];
@@ -97,14 +99,12 @@ foreach ($clinics as $clinic) {
             "identifier" => [
                 [
                     "system" => "http://sys-ids.kemkes.go.id/encounter/$organizationId",
-                    "value" => "$patient[idsh_pasien]"
+                    "value" => "$id_pasien_visit"
                 ]
             ]
         ]);
 
         $url = $fhirUrl . "/Encounter";
-
-        $token = json_decode(generateToken($id_customer), true);
 
         $headers = [
             'Content-Type: application/json',
@@ -128,8 +128,9 @@ foreach ($clinics as $clinic) {
 
         // Check for cURL errors
         if (curl_errno($ch)) {
-            echo 'cURL error: ' . curl_error($ch);
-            die;
+            echo 'cURL error: ' . curl_error($ch) . "\n";
+            curl_close($ch);
+            continue;
         }
 
         // Close cURL session
@@ -141,7 +142,12 @@ foreach ($clinics as $clinic) {
 
         $id_encounter = $dataEncounter['id'] ?? null;
         if (!$id_encounter) {
-            $error = mysqli_escape_string($koneksi, $dataEncounter['issue'][0]['details']['text']);
+            $error = mysqli_escape_string($koneksi, $dataEncounter['issue'][0]['details']['text'] ?? 'Unknown error');
+            if (stripos($error, 'Invalid Access Token') !== false) {
+                // token expired mid-run: refresh, leave visit untouched for next run
+                $token = json_decode(generateToken($id_customer), true);
+                continue;
+            }
             // Log error to satusehat_log
             $resourceType = 'Encounter';
             $referenceId = $id_pasien_visit;
