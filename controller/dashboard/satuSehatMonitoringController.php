@@ -158,17 +158,28 @@ if ($action === 'dashboard' || $action === 'summary') {
       $awal = date('Y-m-d', strtotime('-' . ($hari - 1) . ' days'));
       $wv = $idc ? ' AND id_customer = ?' : '';
       $pv = $idc ? ['si', [$awal, $idc]] : ['s', [$awal]];
+      // resource tingkat kunjungan lain: kolom id_<x> / error_<x> di pasien_visit
+      $visitRes = ['Allergy' => ['allergy', 'AllergyIntolerance'], 'ClinicalImpression' => ['clinical_impression', 'Penilaian klinis'], 'CarePlan' => ['careplan', 'Rencana perawatan'], 'Composition' => ['composition', 'Ringkasan klinis'], 'Procedure' => ['procedure', 'Tindakan']];
+      $extraSel = '';
+      foreach ($visitRes as $r => [$c]) {
+         $extraSel .= ", SUM(id_$c IS NOT NULL AND id_$c <> '') {$c}_ok, SUM((id_$c IS NULL OR id_$c = '') AND error_$c IS NOT NULL AND error_$c <> '') {$c}_err";
+      }
       $kv = rows($koneksi, "SELECT COUNT(*) total,
                      SUM(id_encounter IS NOT NULL AND id_encounter <> '') enc_ok,
                      SUM((id_encounter IS NULL OR id_encounter = '') AND error_encounter IS NOT NULL AND error_encounter <> '') enc_err,
                      SUM(id_condition IS NOT NULL AND id_condition <> '') cond_ok,
-                     SUM((id_condition IS NULL OR id_condition = '') AND error_condition IS NOT NULL AND error_condition <> '') cond_err
+                     SUM((id_condition IS NULL OR id_condition = '') AND error_condition IS NOT NULL AND error_condition <> '') cond_err" . $extraSel . "
                    FROM pasien_visit WHERE visit_date >= ?$wv AND (visit_status IS NULL OR visit_status <> 99)", $pv[0], $pv[1])[0] ?? [];
       $total = (int) ($kv['total'] ?? 0);
       $antrean = [
          ['resource' => 'Encounter', 'label' => 'Kunjungan', 'total' => $total, 'ok' => (int) $kv['enc_ok'], 'error' => (int) $kv['enc_err'], 'pending' => $total - (int) $kv['enc_ok'] - (int) $kv['enc_err']],
          ['resource' => 'Condition', 'label' => 'Diagnosis', 'total' => $total, 'ok' => (int) $kv['cond_ok'], 'error' => (int) $kv['cond_err'], 'pending' => $total - (int) $kv['cond_ok'] - (int) $kv['cond_err']],
       ];
+      foreach ($visitRes as $r => [$c, $lbl]) {
+         $ok = (int) ($kv[$c . '_ok'] ?? 0);
+         $er = (int) ($kv[$c . '_err'] ?? 0);
+         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $total, 'ok' => $ok, 'error' => $er, 'pending' => $total - $ok - $er];
+      }
       $wm = $idc ? ' WHERE id_customer = ?' : '';
       $pm = $idc ? ['i', [$idc]] : ['', []];
       $pas = rows($koneksi, "SELECT COUNT(*) total, SUM(idsh IS NOT NULL AND idsh <> '') ok FROM ms_patient$wm", ...$pm)[0] ?? [];
