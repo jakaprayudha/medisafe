@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Monitoring Satu Sehat (module/admin/monitoring-satusehat).
  *   GET action=dashboard&hari=7[&id_customer=]   -> ringkasan, per resource, tren, penyebab error, antrean data, konfigurasi
@@ -157,17 +158,28 @@ if ($action === 'dashboard' || $action === 'summary') {
       $awal = date('Y-m-d', strtotime('-' . ($hari - 1) . ' days'));
       $wv = $idc ? ' AND id_customer = ?' : '';
       $pv = $idc ? ['si', [$awal, $idc]] : ['s', [$awal]];
+      // resource tingkat kunjungan lain: kolom id_<x> / error_<x> di pasien_visit
+      $visitRes = ['Allergy' => ['allergy', 'AllergyIntolerance'], 'ClinicalImpression' => ['clinical_impression', 'Penilaian klinis'], 'CarePlan' => ['careplan', 'Rencana perawatan'], 'Composition' => ['composition', 'Ringkasan klinis'], 'Procedure' => ['procedure', 'Tindakan']];
+      $extraSel = '';
+      foreach ($visitRes as $r => [$c]) {
+         $extraSel .= ", SUM(id_$c IS NOT NULL AND id_$c <> '') {$c}_ok, SUM((id_$c IS NULL OR id_$c = '') AND error_$c IS NOT NULL AND error_$c <> '') {$c}_err";
+      }
       $kv = rows($koneksi, "SELECT COUNT(*) total,
                      SUM(id_encounter IS NOT NULL AND id_encounter <> '') enc_ok,
                      SUM((id_encounter IS NULL OR id_encounter = '') AND error_encounter IS NOT NULL AND error_encounter <> '') enc_err,
                      SUM(id_condition IS NOT NULL AND id_condition <> '') cond_ok,
-                     SUM((id_condition IS NULL OR id_condition = '') AND error_condition IS NOT NULL AND error_condition <> '') cond_err
+                     SUM((id_condition IS NULL OR id_condition = '') AND error_condition IS NOT NULL AND error_condition <> '') cond_err" . $extraSel . "
                    FROM pasien_visit WHERE visit_date >= ?$wv AND (visit_status IS NULL OR visit_status <> 99)", $pv[0], $pv[1])[0] ?? [];
       $total = (int) ($kv['total'] ?? 0);
       $antrean = [
          ['resource' => 'Encounter', 'label' => 'Kunjungan', 'total' => $total, 'ok' => (int) $kv['enc_ok'], 'error' => (int) $kv['enc_err'], 'pending' => $total - (int) $kv['enc_ok'] - (int) $kv['enc_err']],
          ['resource' => 'Condition', 'label' => 'Diagnosis', 'total' => $total, 'ok' => (int) $kv['cond_ok'], 'error' => (int) $kv['cond_err'], 'pending' => $total - (int) $kv['cond_ok'] - (int) $kv['cond_err']],
       ];
+      foreach ($visitRes as $r => [$c, $lbl]) {
+         $ok = (int) ($kv[$c . '_ok'] ?? 0);
+         $er = (int) ($kv[$c . '_err'] ?? 0);
+         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $total, 'ok' => $ok, 'error' => $er, 'pending' => $total - $ok - $er];
+      }
       $wm = $idc ? ' WHERE id_customer = ?' : '';
       $pm = $idc ? ['i', [$idc]] : ['', []];
       $pas = rows($koneksi, "SELECT COUNT(*) total, SUM(idsh IS NOT NULL AND idsh <> '') ok FROM ms_patient$wm", ...$pm)[0] ?? [];
@@ -184,8 +196,12 @@ if ($action === 'dashboard' || $action === 'summary') {
             $kunj[$x['id_customer'] . '|' . mb_strtolower((string) $x['dok'])] = (int) $x['n'];
          }
          foreach ($dok as $d) {
-            $dokOut[] = ['nama' => $d['doctor_name'], 'faskes' => $d['clinic_name'], 'nik' => (string) $d['doctor_nik'] !== '' && (string) $d['doctor_nik'] !== '0',
-               'kunjungan' => $kunj[$d['id_customer'] . '|' . mb_strtolower(trim((string) $d['doctor_name']))] ?? 0];
+            $dokOut[] = [
+               'nama' => $d['doctor_name'],
+               'faskes' => $d['clinic_name'],
+               'nik' => (string) $d['doctor_nik'] !== '' && (string) $d['doctor_nik'] !== '0',
+               'kunjungan' => $kunj[$d['id_customer'] . '|' . mb_strtolower(trim((string) $d['doctor_name']))] ?? 0
+            ];
          }
          usort($dokOut, fn($x, $y) => $y['kunjungan'] <=> $x['kunjungan']);
       }
@@ -226,11 +242,23 @@ if ($action === 'errors') {
            WHERE l.id > ? AND l.status = 'error'";
    $t = 'i';
    $p = [$bid];
-   if ($idc) { $sql .= ' AND l.id_customer = ?'; $t .= 'i'; $p[] = $idc; }
+   if ($idc) {
+      $sql .= ' AND l.id_customer = ?';
+      $t .= 'i';
+      $p[] = $idc;
+   }
    $res = trim((string) ($_GET['resource'] ?? ''));
-   if ($res !== '') { $sql .= ' AND l.resource_type = ?'; $t .= 's'; $p[] = mb_substr($res, 0, 50); }
+   if ($res !== '') {
+      $sql .= ' AND l.resource_type = ?';
+      $t .= 's';
+      $p[] = mb_substr($res, 0, 50);
+   }
    $kat = (string) ($_GET['kategori'] ?? '');
-   if (isset(SS_KATEGORI[$kat])) { $sql = "SELECT * FROM ($sql) x WHERE x.kat = ?"; $t .= 's'; $p[] = $kat; }
+   if (isset(SS_KATEGORI[$kat])) {
+      $sql = "SELECT * FROM ($sql) x WHERE x.kat = ?";
+      $t .= 's';
+      $p[] = $kat;
+   }
    $sql .= ' ORDER BY ' . (isset(SS_KATEGORI[$kat]) ? 'x.id' : 'l.id') . ' DESC LIMIT 200';
    $data = array_map(fn($r) => [
       'created_at' => $r['created_at'],
@@ -251,20 +279,30 @@ if ($action === 'by_faskes') {
    $data = cache("faskes_{$hari}", 60, function () use ($koneksi, $hari) {
       $bid = batasId($koneksi, $hari);
       $log = [];
-      foreach (rows($koneksi, "SELECT id_customer, SUM(status = 'success') ok, SUM(status = 'error') error, MAX(created_at) akhir
-                               FROM satusehat_log WHERE id > ? GROUP BY id_customer", 'i', [$bid]) as $r) {
+      foreach (
+         rows($koneksi, "SELECT id_customer, SUM(status = 'success') ok, SUM(status = 'error') error, MAX(created_at) akhir
+                               FROM satusehat_log WHERE id > ? GROUP BY id_customer", 'i', [$bid]) as $r
+      ) {
          $log[(int) $r['id_customer']] = $r;
       }
       $out = [];
-      foreach (rows($koneksi, "SELECT c.id_customer, c.clinic_name,
+      foreach (
+         rows($koneksi, "SELECT c.id_customer, c.clinic_name,
                    (s.client_id <> '' AND s.client_id IS NOT NULL AND s.client_secret <> '' AND s.organization_id <> '' AND s.location_id <> '' AND s.location_id IS NOT NULL) lengkap,
                    s.id_customer IS NOT NULL ada
-            FROM setting_clinic c LEFT JOIN setting_satusehat s ON s.id_customer = c.id_customer ORDER BY c.clinic_name") as $c) {
+            FROM setting_clinic c LEFT JOIN setting_satusehat s ON s.id_customer = c.id_customer ORDER BY c.clinic_name") as $c
+      ) {
          $l = $log[(int) $c['id_customer']] ?? ['ok' => 0, 'error' => 0, 'akhir' => null];
          $tot = (int) $l['ok'] + (int) $l['error'];
-         $out[] = ['id_customer' => (int) $c['id_customer'], 'clinic_name' => $c['clinic_name'], 'ok' => (int) $l['ok'], 'error' => (int) $l['error'],
-            'rate' => $tot ? round((int) $l['ok'] / $tot * 100, 1) : null, 'last_activity' => $l['akhir'],
-            'config' => !(int) $c['ada'] ? 'belum' : ((int) $c['lengkap'] ? 'lengkap' : 'kurang')];
+         $out[] = [
+            'id_customer' => (int) $c['id_customer'],
+            'clinic_name' => $c['clinic_name'],
+            'ok' => (int) $l['ok'],
+            'error' => (int) $l['error'],
+            'rate' => $tot ? round((int) $l['ok'] / $tot * 100, 1) : null,
+            'last_activity' => $l['akhir'],
+            'config' => !(int) $c['ada'] ? 'belum' : ((int) $c['lengkap'] ? 'lengkap' : 'kurang')
+         ];
       }
       usort($out, fn($x, $y) => [$y['error'], $y['ok']] <=> [$x['error'], $x['ok']]);
       return ['status' => 'success', 'data' => $out];
