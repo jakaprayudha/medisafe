@@ -104,7 +104,8 @@ function cache(string $kunci, int $detik, callable $hitung)
       if (is_array($d)) return $d + ['cached' => true];
    }
    $d = $hitung();
-   @file_put_contents($f, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), LOCK_EX);
+   $tmp = $f . '.' . getmypid();
+   if (@file_put_contents($tmp, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) !== false) @rename($tmp, $f); // atomik: pembaca tak pernah lihat file separuh
    return $d;
 }
 
@@ -112,7 +113,7 @@ $action = $_GET['action'] ?? 'dashboard';
 
 /* ================= DASHBOARD ================= */
 if ($action === 'dashboard' || $action === 'summary') {
-   $data = cache("dash_{$idc}_{$hari}", 60, function () use ($koneksi, $idc, $hari) {
+   $data = cache("dash_{$idc}_{$hari}", 300, function () use ($koneksi, $idc, $hari) {
       $bid = batasId($koneksi, $hari);
       $wc = $idc ? ' AND l.id_customer = ?' : '';
       $t = 'i' . ($idc ? 'i' : '');
@@ -294,7 +295,7 @@ if ($action === 'dashboard' || $action === 'summary') {
 
 /* ================= ERROR TERBARU ================= */
 if ($action === 'errors') {
-   $bid = batasId($koneksi, $hari);
+   $bid = batasId($koneksi, $hari); // ponytail: ikut dihitung saat cache hit; murah setelah indeks id_customer,id/created_at
    $sql = "SELECT l.id, l.created_at, l.id_customer, c.clinic_name, l.resource_type, l.reference_id, LEFT(l.message, 2000) message, " . SS_KATEGORI_SQL . " kat
            FROM satusehat_log l LEFT JOIN setting_clinic c ON c.id_customer = l.id_customer
            WHERE l.id > ? AND l.status = 'error'";
@@ -318,7 +319,8 @@ if ($action === 'errors') {
       $p[] = $kat;
    }
    $sql .= ' ORDER BY ' . (isset(SS_KATEGORI[$kat]) ? 'x.id' : 'l.id') . ' DESC LIMIT 200';
-   $data = array_map(fn($r) => [
+   $data = cache('err_' . md5(json_encode([$idc, $hari, $_GET['resource'] ?? '', $_GET['kategori'] ?? ''])), 120, function () use ($koneksi, $sql, $t, $p) {
+   return ['r' => array_map(fn($r) => [
       'created_at' => $r['created_at'],
       'clinic_name' => $r['clinic_name'],
       'resource_type' => $r['resource_type'],
@@ -327,14 +329,15 @@ if ($action === 'errors') {
       'kategori_label' => SS_KATEGORI[$r['kat']][0] ?? $r['kat'],
       'ringkas' => ringkasPesan($r['message']),
       'message' => mb_substr((string) $r['message'], 0, 2000),
-   ], rows($koneksi, $sql, $t, $p));
+   ], rows($koneksi, $sql, $t, $p))];
+   })['r'];
    out(['status' => 'success', 'data' => $data]);
 }
 
 /* ================= PER FASKES (superadmin) ================= */
 if ($action === 'by_faskes') {
    if (!$isSuper) out(['status' => 'error', 'message' => 'Akses tidak diizinkan.'], 403);
-   $data = cache("faskes_{$hari}", 60, function () use ($koneksi, $hari) {
+   $data = cache("faskes_{$hari}", 300, function () use ($koneksi, $hari) {
       $bid = batasId($koneksi, $hari);
       $log = [];
       foreach (
