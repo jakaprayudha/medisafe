@@ -5,14 +5,16 @@ require_once __DIR__ . '/servicebpjs.php';
 header('Content-Type: application/json');
 date_default_timezone_set('Asia/Jakarta');
 
-$visit_id = $_POST['visit'];
+$visit_id = (string) ($_POST['visit'] ?? '');
 $idcustomer = $_SESSION['id_customer'];
-$stmt = $koneksi->prepare("SELECT pv.jampraktek,pv.anamnesa, pv.berat_badan,pv.tinggi_badan, pv.respirasi, pv.lingkar_perut, pv.nadi, pv.created_user, pv.suhu,pv.saturasi, pv.visit_antrian,pv.jampraktek, ms_patient.nomor_rm, pv.id_poli ,pv.visit_date, mp.kdPoli, pv.code_doctor, md.doctor_name, pv.noKartu, ms_patient.patient_nik, ms_patient.patient_phone FROM pasien_visit AS pv INNER JOIN master_poli AS mp ON mp.nmPoli = pv.id_poli INNER JOIN ms_doctor AS md ON md.doctor_code = pv.code_doctor INNER JOIN ms_patient ON pv.id_patient = ms_patient.id_patient WHERE pv.id_customer = ? AND md.id_customer = ? AND visit_ID = ? AND ms_patient.id_customer = ? LIMIT 1");
+$stmt = $koneksi->prepare("SELECT pv.jampraktek,pv.anamnesa, pv.berat_badan,pv.tinggi_badan, pv.respirasi, pv.lingkar_perut, pv.nadi, pv.created_user, pv.suhu,pv.saturasi, pv.visit_antrian,pv.jampraktek, ms_patient.nomor_rm, pv.id_poli ,pv.visit_date, mp.kdPoli, pv.code_doctor, md.doctor_name, pv.noKartu, ms_patient.patient_nik, ms_patient.patient_phone FROM pasien_visit AS pv LEFT JOIN master_poli AS mp ON mp.nmPoli = pv.id_poli LEFT JOIN ms_doctor AS md ON md.doctor_code = pv.code_doctor AND md.id_customer = ? INNER JOIN ms_patient ON pv.id_patient = ms_patient.id_patient WHERE pv.id_customer = ? AND visit_ID = ? AND ms_patient.id_customer = ? LIMIT 1");
 $stmt->bind_param('ssss', $idcustomer, $idcustomer, $visit_id, $idcustomer);
 $stmt->execute();
 $data = $stmt->get_result()->fetch_assoc();
 
-if ($data['created_user'] == "MobileJKN") {
+// klinik umum (layanan BPJS nonaktif) / join poli-dokter tidak ketemu: $data bisa null -> perlakukan sebagai check-in biasa
+$viaJkn = (($data['created_user'] ?? '') === 'MobileJKN') && bpjsAktif();
+if ($viaJkn) {
     $kdProviderPeserta = $kodeppk;
     $jamSekarang = date('H:i:s');
     $tglDaftarDB = $data['visit_date'];
@@ -129,7 +131,7 @@ if ($data['created_user'] == "MobileJKN") {
     $response = [
         'success'  => true,
         'message'  => "Berhasil",
-        'user' => $data['created_user'],
+        'user' => $data['created_user'] ?? '',
         'data' => $data
     ];
 }
@@ -139,7 +141,7 @@ require_once __DIR__ . '/../../../utility/visitLog.php';
 $ckOk = !empty($response['success']);
 $ckPesan = $response['message'] ?? '';
 $ckPesan = is_scalar($ckPesan) ? (string) $ckPesan : json_encode($ckPesan, JSON_UNESCAPED_UNICODE);
-if (($data['created_user'] ?? '') === 'MobileJKN') {
+if ($viaJkn) {
     logKunjungan($koneksi, 'checkin', (string) $visit_id,
         $ckOk ? 'Hadir: check-in + pendaftaran PCare berhasil · ' . ($nmDokter ?? '') : 'Hadir: check-in GAGAL · ' . mb_substr($ckPesan, 0, 300),
         ['visit_status' => 10], $ckOk ? ['visit_status' => 0, 'id_doctor' => $nmDokter ?? null, 'visit_time' => $jamSekarang ?? null] : null, 'MobileJKN');
