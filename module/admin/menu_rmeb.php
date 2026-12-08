@@ -33,6 +33,9 @@
         <a href="module/admin/form_usg?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
            <button class="nav-link <?= ($current == 'form_usg.php') ? 'active' : '' ?>">USG</button>
         </a>
+        <a href="module/admin/edukasi_pasien?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
+           <button class="nav-link <?= ($current == 'edukasi_pasien.php') ? 'active' : '' ?>">Edukasi</button>
+        </a>
         <?php require_once __DIR__ . '/../../utility/jenisKlinik.php'; if (klinikUtama()): // RME Anestesi & Operasi hanya Klinik Utama ?>
         <a href="module/admin/anestesi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
            <button class="nav-link <?= ($current == 'anestesi.php') ? 'active' : '' ?>">Anestesi</button>

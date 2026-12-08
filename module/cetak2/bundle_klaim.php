@@ -172,6 +172,22 @@ try {
 } catch (Throwable $e) {
    error_log('[bundle_klaim v2] USG: ' . $e->getMessage());
 }
+// catatan RME (asesmen keperawatan, edukasi, rekonsiliasi obat, perencanaan pulang, serah terima)
+try {
+   if ($koneksi->query("SHOW TABLES LIKE 'rme_catatan'")->fetch_row()) {
+      $st = $koneksi->prepare("SELECT DISTINCT jenis FROM rme_catatan WHERE visit_ID = ? AND id_customer = ?");
+      $st->bind_param('si', $visit, $idc);
+      $st->execute();
+      $rcAda = array_column($st->get_result()->fetch_all(MYSQLI_NUM), 0);
+      $st->close();
+      foreach (['asesmen_kep' => 'formulir_asesmen_keperawatan.php', 'edukasi' => 'formulir_edukasi_pasien.php', 'rekonsiliasi' => 'formulir_rekonsiliasi_obat.php',
+         'pulang' => 'formulir_perencanaan_pulang.php', 'serah_terima' => 'formulir_serah_terima.php'] as $rcJ => $rcF) {
+         if (in_array($rcJ, $rcAda, true)) $phpForms[] = $rcF;
+      }
+   }
+} catch (Throwable $e) {
+   error_log('[bundle_klaim v2] Catatan RME: ' . $e->getMessage());
+}
 
 $labelForm = [
    'formulir_dokumen.php'         => 'Dokumentasi perawatan',
@@ -187,6 +203,11 @@ $labelForm = [
    'formulir_anestesi.php'        => 'Rekam anestesi & sedasi',
    'formulir_operasi.php'         => 'Rekam operasi',
    'formulir_usg.php'             => 'Hasil USG',
+   'formulir_asesmen_keperawatan.php' => 'Asesmen keperawatan',
+   'formulir_edukasi_pasien.php'  => 'Edukasi pasien & keluarga',
+   'formulir_rekonsiliasi_obat.php' => 'Rekonsiliasi obat',
+   'formulir_perencanaan_pulang.php' => 'Perencanaan pulang',
+   'formulir_serah_terima.php'    => 'Serah terima / transfer pasien',
 ];
 
 $dokLain = [];
