@@ -145,6 +145,24 @@ try {
    error_log('[bundle_klaim v2] Operation marker: ' . $e->getMessage());
    bkGagal(500, 'Gagal membaca dokumen penanda operasi. Jalankan migrasi database sebelum membuat Bundle Klaim.');
 }
+// rekam anestesi yang sudah final (Selesai / Ditunda)
+try {
+   if ($koneksi->query("SHOW TABLES LIKE 'pasien_anestesi'")->fetch_row()
+      && bkSatu($koneksi, "SELECT id_anestesi FROM pasien_anestesi WHERE visit_ID = ? AND id_customer = ? AND status <> 'Draft' LIMIT 1", 'si', [$visit, $idc])) {
+      $phpForms[] = 'formulir_anestesi.php';
+   }
+} catch (Throwable $e) {
+   error_log('[bundle_klaim v2] Anestesi: ' . $e->getMessage());
+}
+// rekam operasi yang sudah final (Selesai / Batal)
+try {
+   if ($koneksi->query("SHOW TABLES LIKE 'pasien_operasi'")->fetch_row()
+      && bkSatu($koneksi, "SELECT id_operasi FROM pasien_operasi WHERE visit_ID = ? AND id_customer = ? AND status <> 'Draft' LIMIT 1", 'si', [$visit, $idc])) {
+      $phpForms[] = 'formulir_operasi.php';
+   }
+} catch (Throwable $e) {
+   error_log('[bundle_klaim v2] Operasi: ' . $e->getMessage());
+}
 
 $labelForm = [
    'formulir_dokumen.php'         => 'Dokumentasi perawatan',
@@ -157,6 +175,8 @@ $labelForm = [
    'formulir_resume_v2.php'       => 'Resume medis',
    'formulir_ekg.php'             => 'Hasil EKG',
    'formulir_penanda_operasi.php' => 'Penanda lokasi operasi',
+   'formulir_anestesi.php'        => 'Rekam anestesi & sedasi',
+   'formulir_operasi.php'         => 'Rekam operasi',
 ];
 
 $dokLain = [];

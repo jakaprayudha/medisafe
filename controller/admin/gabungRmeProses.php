@@ -54,7 +54,7 @@ function gSiapkanCadangan(mysqli $db): void
 
 /** Tabel yang menyimpan id_patient. */
 const G_TABEL_ID = ['pasien_visit', 'visit_cppt', 'permintaan_ranap', 'surat_sakit', 'surat_berobat', 'surat_kematian',
-   'surat_pemeriksaan_mata', 'surat_rawat_inap', 'surat_sehat', 'pasien_surat_ranap', 'pasien_ttd_pernyataan', 'pasien_gizi'];
+   'surat_pemeriksaan_mata', 'surat_rawat_inap', 'surat_sehat', 'pasien_surat_ranap', 'pasien_ttd_pernyataan', 'pasien_gizi', 'pasien_anestesi', 'pasien_operasi'];
 
 /** Tabel yang menyimpan nomor_rm + kolom kunjungan (berisi visit_ID). */
 const G_TABEL_RM = ['buku_kia' => 'nomor_visit', 'ekg_results' => 'visit_ID', 'ibu_hamil_header' => 'visit_ID', 'kb_card' => 'visit_ID',
