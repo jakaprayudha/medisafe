@@ -63,6 +63,21 @@ if (($_GET['menu'] ?? '') === 'persalinan') {
            <a href="module/admin/cppt?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
               <button class="nav-link <?= ($current == 'cppt.php') ? 'active' : '' ?>">CPPT</button>
            </a>
+           <a href="module/admin/asesmen_keperawatan?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'asesmen_keperawatan.php') ? 'active' : '' ?>">Asesmen Keperawatan</button>
+           </a>
+           <a href="module/admin/edukasi_pasien?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'edukasi_pasien.php') ? 'active' : '' ?>">Edukasi</button>
+           </a>
+           <a href="module/admin/rekonsiliasi_obat?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'rekonsiliasi_obat.php') ? 'active' : '' ?>">Rekonsiliasi Obat</button>
+           </a>
+           <a href="module/admin/perencanaan_pulang?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'perencanaan_pulang.php') ? 'active' : '' ?>">Perencanaan Pulang</button>
+           </a>
+           <a href="module/admin/serah_terima?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'serah_terima.php') ? 'active' : '' ?>">Serah Terima</button>
+           </a>
            <!-- <a href="module/admin/form_capture_patient?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
            <button class="nav-link <?= ($current == 'form_capture_patient.php') ? 'active' : '' ?>">Foto Pasien</button>
             </a> -->
@@ -113,6 +128,21 @@ if (($_GET['menu'] ?? '') === 'persalinan') {
            </a>
            <a href="module/admin/cpo?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
               <button class="nav-link <?= ($current == 'cpo.php') ? 'active' : '' ?>">CPO</button>
+           </a>
+           <a href="module/admin/asesmen_keperawatan?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'asesmen_keperawatan.php') ? 'active' : '' ?>">Asesmen Keperawatan</button>
+           </a>
+           <a href="module/admin/edukasi_pasien?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'edukasi_pasien.php') ? 'active' : '' ?>">Edukasi</button>
+           </a>
+           <a href="module/admin/rekonsiliasi_obat?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'rekonsiliasi_obat.php') ? 'active' : '' ?>">Rekonsiliasi Obat</button>
+           </a>
+           <a href="module/admin/perencanaan_pulang?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'perencanaan_pulang.php') ? 'active' : '' ?>">Perencanaan Pulang</button>
+           </a>
+           <a href="module/admin/serah_terima?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'serah_terima.php') ? 'active' : '' ?>">Serah Terima</button>
            </a>
         <?php  }
          ?>

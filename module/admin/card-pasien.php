@@ -17,6 +17,34 @@
             <span id="pc_status" class="badge bg-secondary">-</span>
          </div>
       </div>
+      <?php
+      // peringatan dari asesmen keperawatan terakhir kunjungan (module/admin/asesmen_keperawatan): risiko jatuh / dekubitus tinggi, nyeri berat, risiko malnutrisi
+      $pcRisiko = [];
+      if (isset($koneksi) && $koneksi instanceof mysqli && ($_GET['no'] ?? '') !== '') {
+         try {
+            if ($koneksi->query("SHOW TABLES LIKE 'rme_catatan'")->fetch_row()) {
+               $pcNo = (string) $_GET['no'];
+               $pcIdc = (int) ($_SESSION['id_customer'] ?? 0);
+               $pcSt = $koneksi->prepare("SELECT data FROM rme_catatan WHERE visit_ID = ? AND id_customer = ? AND jenis = 'asesmen_kep' ORDER BY waktu DESC, id_catatan DESC LIMIT 1");
+               $pcSt->bind_param('si', $pcNo, $pcIdc);
+               $pcSt->execute();
+               $pcD = json_decode((string) ($pcSt->get_result()->fetch_row()[0] ?? ''), true) ?: [];
+               $pcSt->close();
+               $pcKat = (string) (($pcD['mf_kategori'] ?? '') !== '' ? $pcD['mf_kategori'] : ($pcD['hd_kategori'] ?? ''));
+               if (str_starts_with($pcKat, 'Risiko tinggi')) $pcRisiko[] = ['ti-alert-triangle', 'Risiko jatuh tinggi', 'bg-warning text-dark'];
+               if (str_starts_with((string) ($pcD['br_kategori'] ?? ''), 'Risiko sangat tinggi') || str_starts_with((string) ($pcD['br_kategori'] ?? ''), 'Risiko tinggi')) $pcRisiko[] = ['ti-bed', 'Risiko dekubitus tinggi', 'bg-danger'];
+               if (($pcD['nyeri_kategori'] ?? '') === 'Nyeri berat') $pcRisiko[] = ['ti-mood-sad', 'Nyeri berat (' . ($pcD['skor_nyeri'] ?? '') . '/10)', 'bg-danger'];
+               if (($pcD['mst_kategori'] ?? '') === 'Berisiko malnutrisi') $pcRisiko[] = ['ti-salad', 'Risiko malnutrisi', 'bg-info text-dark'];
+            }
+         } catch (Throwable $e) { /* peringatan opsional */ }
+      }
+      if ($pcRisiko): ?>
+         <div class="d-flex flex-wrap gap-1 mt-2" id="pc_risiko" title="Dari asesmen keperawatan terakhir">
+            <?php foreach ($pcRisiko as [$pcIk, $pcTeks, $pcKls]): ?>
+               <span class="badge <?= $pcKls ?>"><i class="ti <?= $pcIk ?> me-1"></i><?= htmlspecialchars($pcTeks, ENT_QUOTES, 'UTF-8') ?></span>
+            <?php endforeach; ?>
+         </div>
+      <?php endif; ?>
       <div id="pc_error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
       <hr class="my-3">
       <div class="patient-info-grid mt-3">
