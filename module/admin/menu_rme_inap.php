@@ -79,9 +79,9 @@ if (($_GET['menu'] ?? '') === 'persalinan') {
               <button class="nav-link <?= ($current == 'form_gizi.php') ? 'active' : '' ?>">Gizi & Nutrisi</button>
            </a>
 
-           <!-- <a href="module/admin/form_usg?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+           <a href="module/admin/form_usg?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
                <button class="nav-link <?= ($current == 'form_usg.php') ? 'active' : '' ?>">USG</button>
-            </a> -->
+           </a>
            <!-- <a href="module/admin/form_io_ranap?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
            <button class="nav-link <?= ($current == 'form_io_ranap.php') ? 'active' : '' ?>">Form Masuk Keluar Rawat Inap</button>
              </a> -->
