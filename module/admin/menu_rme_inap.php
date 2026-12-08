@@ -52,6 +52,14 @@ if (($_GET['menu'] ?? '') === 'persalinan') {
            <a href="module/admin/penanda_operasi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
               <button class="nav-link <?= ($current == 'penanda_operasi.php') ? 'active' : '' ?>">Penanda Operasi</button>
            </a>
+           <?php require_once __DIR__ . '/../../utility/jenisKlinik.php'; if (klinikUtama()): // RME Anestesi & Operasi hanya Klinik Utama ?>
+           <a href="module/admin/anestesi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'anestesi.php') ? 'active' : '' ?>">Anestesi</button>
+           </a>
+           <a href="module/admin/operasi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
+              <button class="nav-link <?= ($current == 'operasi.php') ? 'active' : '' ?>">Operasi</button>
+           </a>
+           <?php endif; ?>
            <a href="module/admin/cppt?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=c">
               <button class="nav-link <?= ($current == 'cppt.php') ? 'active' : '' ?>">CPPT</button>
            </a>

@@ -30,6 +30,14 @@
         <a href="module/admin/penanda_operasi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
            <button class="nav-link <?= ($current == 'penanda_operasi.php') ? 'active' : '' ?>">Penanda Operasi</button>
         </a>
+        <?php require_once __DIR__ . '/../../utility/jenisKlinik.php'; if (klinikUtama()): // RME Anestesi & Operasi hanya Klinik Utama ?>
+        <a href="module/admin/anestesi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
+           <button class="nav-link <?= ($current == 'anestesi.php') ? 'active' : '' ?>">Anestesi</button>
+        </a>
+        <a href="module/admin/operasi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
+           <button class="nav-link <?= ($current == 'operasi.php') ? 'active' : '' ?>">Operasi</button>
+        </a>
+        <?php endif; ?>
         <a href="module/admin/rawat_inap?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=b">
            <button class="nav-link <?= ($current == 'rawat_inap.php') ? 'active' : '' ?>">Rawat Inap</button>
         </a>

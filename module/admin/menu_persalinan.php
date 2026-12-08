@@ -26,12 +26,19 @@ $mpMenu = [
    ['form_dok_pasien', 'Dokumen Pasien'],
    ['form_ekg', 'EKG'],
    ['form_usg', 'USG'],
+   ['penanda_operasi', 'Penanda Operasi'],
    ['form_io_ranap', 'Form Masuk Keluar Rawat Inap'],
    ['form_rekap_persalinan', 'Pelayanan Persalinan'],
    ['form_upload_buku_kia', 'Buku KIA'],
    ['form_kb', 'Status KB'],
    ['resume_medis', 'Resume Medis'],
 ];
+// RME Anestesi & Operasi hanya untuk Klinik Utama (utility/jenisKlinik.php), disisipkan setelah Penanda Operasi
+require_once __DIR__ . '/../../utility/jenisKlinik.php';
+if (klinikUtama()) {
+   $mpPos = array_search('penanda_operasi', array_column($mpMenu, 0), true);
+   array_splice($mpMenu, $mpPos === false ? count($mpMenu) : $mpPos + 1, 0, [['anestesi', 'Anestesi'], ['operasi', 'Operasi']]);
+}
 ?>
 <nav>
    <div class="nav nav-tabs" id="nav-tab" role="tablist">
