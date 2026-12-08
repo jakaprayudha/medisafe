@@ -997,7 +997,7 @@ require '../../controller/view.php';
             <label class="form-label" for="patient_nik">NIK</label>
             <div class="input-group">
               <input type="text" id="patient_nik" name="patient_nik" class="form-control" inputmode="numeric" maxlength="16" placeholder="16 digit NIK">
-              <button class="btn btn-outline-primary" type="button" id="btncarinik" title="Cari di BPJS">
+              <button class="btn btn-outline-primary<?= ($layananBpjs ?? true) ? '' : ' d-none' ?>" type="button" id="btncarinik" title="Cari di BPJS">
                 <span class="btn-text"><i class="fas fa-search"></i></span>
                 <span class="btn-loading d-none spinner-border spinner-border-sm"></span>
               </button>
@@ -1007,7 +1007,7 @@ require '../../controller/view.php';
             <label class="form-label" for="patient_bpjs">No. BPJS</label>
             <div class="input-group">
               <input type="text" id="patient_bpjs" name="patient_bpjs" class="form-control" inputmode="numeric" maxlength="13" placeholder="13 digit No. Kartu">
-              <button class="btn btn-outline-primary" type="button" id="btncaribpjs" title="Cari di BPJS">
+              <button class="btn btn-outline-primary<?= ($layananBpjs ?? true) ? '' : ' d-none' ?>" type="button" id="btncaribpjs" title="Cari di BPJS">
                 <span class="btn-text"><i class="fas fa-search"></i></span>
                 <span class="btn-loading d-none spinner-border spinner-border-sm"></span>
               </button>

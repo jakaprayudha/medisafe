@@ -34,7 +34,18 @@ try {
         } finally {
             ob_end_clean();
         }
-        return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+        $hasil = json_decode((string) $output, true);
+        if (!is_array($hasil)) {
+            // warning/notice PHP (display_errors aktif) tercetak sebelum JSON: ambil objek JSON terakhir
+            $pos = strrpos((string) $output, "\n{");
+            $pos = $pos === false ? strpos((string) $output, '{') : $pos + 1;
+            if ($pos !== false) {
+                error_log('[saveRmeCycle] output insertKunjungan tidak murni JSON: ' . mb_substr(substr((string) $output, 0, $pos), 0, 500));
+                $hasil = json_decode(substr((string) $output, $pos), true);
+            }
+        }
+        if (!is_array($hasil)) throw new JsonException('Respons insertKunjungan tidak valid');
+        return $hasil;
     });
     // kunjungan PCare sudah dicatat oleh insertKunjungan.php; di sini hanya resep yang ditandai terkirim ke farmasi
     if (($result['prescriptions_sent'] ?? 0) > 0) {

@@ -18,15 +18,16 @@ if ($status_hadir != '1'){
         logKunjungan($koneksi, 'tidak_hadir', $snapHadir, 'Ditandai tidak hadir dari daftar pemeriksaan dokter', ['visit_status' => (int) $snapHadir['visit_status']], ['visit_status' => 99]);
     }
 }
-if (str_contains($type, "BPJS")) {
+// klinik umum (layanan BPJS nonaktif): tidak ada antrean Mobile JKN yang perlu dipanggil
+if (str_contains($type, "BPJS") && $status_antrol) {
     $stmt = $koneksi->prepare("SELECT pv.visit_date, pv.noKartu, ms.kdPoli FROM pasien_visit AS pv INNER JOIN master_poli AS ms ON ms.nmPoli = pv.id_poli WHERE visit_ID = ? AND id_customer = ?");
     $stmt->bind_param('ss', $visit_id, $idcustomer);
     $stmt->execute();
     $data = $stmt->get_result()->fetch_assoc();
     $payload = [
-        "tanggalperiksa" => $data['visit_date'],
-        "kodepoli" => $data['kdPoli'],
-        "nomorkartu" => $data['noKartu'],
+        "tanggalperiksa" => $data['visit_date'] ?? null,
+        "kodepoli" => $data['kdPoli'] ?? null,
+        "nomorkartu" => $data['noKartu'] ?? null,
         "status" => (int)$status_hadir,
         "waktu" => round(microtime(true) * 1000)
     ];

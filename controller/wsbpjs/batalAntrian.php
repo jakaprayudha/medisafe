@@ -20,11 +20,12 @@ $stBatal->bind_param('i', $idVisitBatal);
 $stBatal->execute();
 $sql = $stBatal->get_result()->fetch_assoc() ?: [];
 $stBatal->close();
-$tanggalperiksa = $sql['visit_date'];
-$kdPoli = $sql['kdPoli'];
-$nomorkartu = $sql['noKartu'];
+// klinik umum: poli tidak ada di master_poli (referensi BPJS) -> $sql kosong
+$tanggalperiksa = $sql['visit_date'] ?? null;
+$kdPoli = $sql['kdPoli'] ?? null;
+$nomorkartu = $sql['noKartu'] ?? null;
 $alasan = trim((string) ($_POST['alasan'] ?? '')) ?: 'Dibatalkan petugas';
-if ($status_antrol) {
+if ($status_antrol && $sql) {
     $payload = [
         "tanggalperiksa"  => $tanggalperiksa,
         "kodepoli" => $kdPoli,

@@ -25,7 +25,7 @@ if (!in_array($lengthkartu, [13, 16, 19])) {
 } else {
     if ($lengthkartu == 19) {
         $respon = bpjsGet('/kunjungan/rujukan/' . $nomor_kartu);
-        if ($respon['data']['aktif'] == 'true') {
+        if (($respon['data']['aktif'] ?? '') == 'true') {
             $result = [
                 "success" => true,
                 "code" => "200",
@@ -49,16 +49,16 @@ if (!in_array($lengthkartu, [13, 16, 19])) {
         } else {
             $response = [
                 'success' => false,
-                'message' => $respon['data']['ketAktif']
+                'message' => $respon['data']['ketAktif'] ?? ($respon['message'] ?? 'Layanan BPJS sedang tidak dapat diakses.')
             ];
         }
     } else {
         $result = bpjsGet('/peserta/' . $tipe . '/' . $nomor_kartu);
-        if (($result['code'] ?? '') != "200" || $result['data']['aktif'] != 'true') {
+        if (($result['code'] ?? '') != "200" || ($result['data']['aktif'] ?? '') != 'true') {
             $response = [
                 'success' => false,
                 'code' => $result['data']['aktif'] ?? false,  
-                'message' => $result['data']['ketAktif'] ?? "Layanan BPJS sedang tidak dapat diakses.",
+                'message' => $result['data']['ketAktif'] ?? ($result['message'] ?? "Layanan BPJS sedang tidak dapat diakses."),
                 'data' => [
                     'noKartu' => $data['patient_bpjs'] ?? null,
                     'nama' => $data['patient_name'] ?? null,
