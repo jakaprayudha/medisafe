@@ -477,6 +477,20 @@ require '../../controller/view.php';
               <select id="kode_dokter" name="doctor_code" class="form-select"></select>
               <div class="form-text">Daftar dokter diambil dari PCare BPJS.</div>
             </div>
+            <!-- klinik umum (layanan BPJS nonaktif): nama dokter diketik, kode lokal dibuat otomatis -->
+            <div class="col-12 d-none" id="wrapManualDokter">
+              <div class="row g-2">
+                <div class="col-sm-8">
+                  <label class="form-label required" for="nama_manual">Nama dokter</label>
+                  <input type="text" id="nama_manual" class="form-control" maxlength="100" placeholder="cth. dr. Andi Pratama">
+                </div>
+                <div class="col-sm-4">
+                  <label class="form-label" for="kode_manual">Kode</label>
+                  <input type="text" id="kode_manual" class="form-control" maxlength="30" placeholder="otomatis">
+                </div>
+              </div>
+              <div class="form-text">Klinik ini tidak terhubung BPJS, jadi dokter tidak perlu dipilih dari PCare. Kode boleh dikosongkan.</div>
+            </div>
             <div class="col-12 d-none" id="wrapNamaDokter">
               <label class="form-label">Dokter</label>
               <div class="dk-form-name">
@@ -517,6 +531,7 @@ require '../../controller/view.php';
   <script>
     (function() {
       const apiUrl = 'controller/master/dokterController';
+      const LAYANAN_BPJS = <?= !empty($layananBpjs) ? 'true' : 'false' ?>;
       const WARNA = [
         ['#5d87ff', '#ecf2ff', '#c9d7ff'],
         ['#13deb9', '#e6fffa', '#b5f3e6'],
@@ -839,6 +854,7 @@ require '../../controller/view.php';
         return APP.ambil_data('#id_poli', 'poli/fktp/0/100', 'kdPoli', 'nmPoli', true)
           .then(() => {
             poliSiap = $('#id_poli option').length > 1;
+            if (!poliSiap && !LAYANAN_BPJS) toast('warning', 'Belum ada poliklinik aktif. Tambahkan dulu di menu Master Poli.');
             if (nilai && !$(`#id_poli option[value="${CSS.escape(nilai)}"]`).length) {
               $('#id_poli').append(new Option(nilai, nilai));
             }
@@ -852,15 +868,19 @@ require '../../controller/view.php';
         f.classList.remove('was-validated');
         $('#id_doctor').val(d ? d.id_doctor : '');
         $('#doctor_name').val(d ? d.doctor_name || '' : '');
-        $('#wrapPilihDokter').toggleClass('d-none', !!d);
+        $('#wrapPilihDokter').toggleClass('d-none', !!d || !LAYANAN_BPJS);
+        $('#wrapManualDokter').toggleClass('d-none', !!d || LAYANAN_BPJS);
+        $('#nama_manual, #kode_manual').val('');
         $('#wrapNamaDokter').toggleClass('d-none', !d);
         $('#kode_dokter').prop('disabled', !!d);
         if (d) {
           $('#dkFormAvatar').text(inisial(d.doctor_name));
           $('#dkFormNama').text(d.doctor_name || '-');
-          $('#dkFormKode').text(d.doctor_code ? `Kode PCare ${d.doctor_code}` : 'Kode PCare belum ada');
+          $('#dkFormKode').text(d.doctor_code ? `Kode ${LAYANAN_BPJS ? 'PCare ' : ''}${d.doctor_code}` : 'Kode PCare belum ada');
           $('#doctor_phone').val(d.doctor_phone || '');
           $('#doctor_address').val(d.doctor_address || '');
+        } else if (!LAYANAN_BPJS) {
+          setTimeout(() => $('#nama_manual').trigger('focus'), 300);
         } else if (!dokterSiap) {
           APP.ambil_data_save('#kode_dokter', 'dokter/0/100', 'nmDokter', 'kdDokter', true, '#doctor_name')
             .then(() => {
@@ -882,7 +902,8 @@ require '../../controller/view.php';
       $('#programForm').on('submit', function(e) {
         e.preventDefault();
         const id = $('#id_doctor').val();
-        if (!id && !$('#kode_dokter').val()) return Swal.fire('Lengkapi data', 'Pilih dokter dari daftar PCare.', 'warning');
+        if (!id && LAYANAN_BPJS && !$('#kode_dokter').val()) return Swal.fire('Lengkapi data', 'Pilih dokter dari daftar PCare.', 'warning');
+        if (!id && !LAYANAN_BPJS && !$('#nama_manual').val().trim()) return Swal.fire('Lengkapi data', 'Isi nama dokter.', 'warning');
         if (!$('#id_poli').val()) return Swal.fire('Lengkapi data', 'Pilih poliklinik.', 'warning');
         if (!this.checkValidity()) {
           this.classList.add('was-validated');
@@ -890,6 +911,10 @@ require '../../controller/view.php';
         }
         const body = new URLSearchParams(new FormData(this));
         if (id) body.delete('doctor_code'); // dokter tidak diganti saat ubah
+        else if (!LAYANAN_BPJS) {
+          body.set('doctor_name', $('#nama_manual').val().trim());
+          body.set('doctor_code', $('#kode_manual').val().trim());
+        }
         const $btn = $('#dkSave').prop('disabled', true);
         api(apiUrl, {
             method: id ? 'PUT' : 'POST',

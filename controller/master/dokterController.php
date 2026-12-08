@@ -8,6 +8,7 @@
 //   DELETE ?id=ID                  -> hapus (ditolak bila sudah ada kunjungan pasien)
 include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/layananBpjs.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
 header('Content-Type: application/json; charset=utf-8');
@@ -185,7 +186,7 @@ if ($method === 'GET') {
 
    $data = semua(
       $koneksi,
-      "SELECT d.*, p.nmPoli
+      "SELECT d.*, COALESCE(p.nmPoli, (SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = d.id_customer AND mp.poli_code = d.id_poli LIMIT 1)) AS nmPoli
        FROM ms_doctor d
        LEFT JOIN master_poli p ON p.kdPoli = d.id_poli
        WHERE d.id_customer = ?
@@ -206,9 +207,38 @@ if ($method === 'POST') {
    $poli = trim((string) ($_POST['id_poli'] ?? ''));
    $hp = trim((string) ($_POST['doctor_phone'] ?? ''));
    $alamat = trim((string) ($_POST['doctor_address'] ?? ''));
-   if ($nama === '' || $kode === '') jawab(['status' => 'error', 'message' => 'Pilih dokter dari daftar PCare.'], 422);
+   $bpjs = bpjsAktif($koneksi, $idc);
+   if ($bpjs) {
+      // klinik rekanan BPJS: dokter dipilih dari daftar PCare (kode dokter PCare dipakai bridging & antrean online)
+      if ($nama === '' || $kode === '') jawab(['status' => 'error', 'message' => 'Pilih dokter dari daftar PCare.'], 422);
+   } else {
+      // klinik umum: nama diketik bebas, kode dokter lokal dibuat otomatis (U001, U002, ...) bila kosong
+      $nama = preg_replace('/\s+/', ' ', $nama);
+      if ($nama === '') jawab(['status' => 'error', 'message' => 'Nama dokter wajib diisi.'], 422);
+      if (mb_strlen($nama) > 100) jawab(['status' => 'error', 'message' => 'Nama dokter terlalu panjang (maks. 100 karakter).'], 422);
+      if ($kode !== '' && !preg_match('/^[A-Za-z0-9._-]{1,30}$/', $kode)) jawab(['status' => 'error', 'message' => 'Kode dokter hanya boleh huruf, angka, titik, strip (maks. 30).'], 422);
+   }
    if ($poli === '') jawab(['status' => 'error', 'message' => 'Pilih poliklinik.'], 422);
    if ($hp !== '' && !preg_match('/^[0-9+\-\s]{8,20}$/', $hp)) jawab(['status' => 'error', 'message' => 'Nomor handphone tidak valid.'], 422);
+
+   if (!$bpjs) {
+      $sama = semua($koneksi, "SELECT doctor_name FROM ms_doctor WHERE id_customer = ? AND LOWER(TRIM(doctor_name)) = LOWER(?) AND id_poli = ? LIMIT 1", 'iss', [$idc, $nama, $poli]);
+      if ($sama) jawab(['status' => 'error', 'message' => "{$sama[0]['doctor_name']} sudah terdaftar di poli ini."], 409);
+      if ($kode === '') {
+         // dokter yang sama di poli lain memakai kode yang sama (jadwal & kunjungan mengacu ke doctor_code)
+         $lain = semua($koneksi, "SELECT doctor_code FROM ms_doctor WHERE id_customer = ? AND LOWER(TRIM(doctor_name)) = LOWER(?) AND doctor_code <> '' LIMIT 1", 'is', [$idc, $nama]);
+         if ($lain) {
+            $kode = $lain[0]['doctor_code'];
+         } else {
+            $n = 0;
+            foreach (semua($koneksi, "SELECT doctor_code FROM ms_doctor WHERE id_customer = ? AND doctor_code REGEXP '^U[0-9]+$'", 'i', [$idc]) as $r) $n = max($n, (int) substr($r['doctor_code'], 1));
+            $kode = 'U' . str_pad((string) ($n + 1), 3, '0', STR_PAD_LEFT);
+         }
+      } else {
+         $dipakai = semua($koneksi, "SELECT doctor_name FROM ms_doctor WHERE id_customer = ? AND doctor_code = ? AND LOWER(TRIM(doctor_name)) <> LOWER(?) LIMIT 1", 'iss', [$idc, $kode, $nama]);
+         if ($dipakai) jawab(['status' => 'error', 'message' => "Kode $kode sudah dipakai {$dipakai[0]['doctor_name']}."], 409);
+      }
+   }
 
    $ada = semua($koneksi, "SELECT doctor_name FROM ms_doctor WHERE id_customer = ? AND doctor_code = ? AND id_poli = ? LIMIT 1", 'iss', [$idc, $kode, $poli]);
    if ($ada) jawab(['status' => 'error', 'message' => "{$ada[0]['doctor_name']} sudah terdaftar di poli ini."], 409);
