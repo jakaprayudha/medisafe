@@ -287,6 +287,30 @@ try {
     http_response_code(500);
     exit('Gagal membaca dokumen penanda operasi. Jalankan migrasi database sebelum membuat Bundle Klaim.');
 }
+// rekam anestesi yang sudah final (Selesai / Ditunda)
+try {
+    if ($koneksi->query("SHOW TABLES LIKE 'pasien_anestesi'")->fetch_row()) {
+        $anStmt = $koneksi->prepare("SELECT 1 FROM pasien_anestesi WHERE visit_ID = ? AND id_customer = ? AND status <> 'Draft' LIMIT 1");
+        $anStmt->bind_param('si', $visit, $_SESSION['id_customer']);
+        $anStmt->execute();
+        if ($anStmt->get_result()->fetch_row()) $phpForms[] = 'formulir_anestesi.php';
+        $anStmt->close();
+    }
+} catch (mysqli_sql_exception $error) {
+    error_log('[bundle_klaim] Anestesi: ' . $error->getMessage());
+}
+// rekam operasi yang sudah final (Selesai / Batal)
+try {
+    if ($koneksi->query("SHOW TABLES LIKE 'pasien_operasi'")->fetch_row()) {
+        $opStmt = $koneksi->prepare("SELECT 1 FROM pasien_operasi WHERE visit_ID = ? AND id_customer = ? AND status <> 'Draft' LIMIT 1");
+        $opStmt->bind_param('si', $visit, $_SESSION['id_customer']);
+        $opStmt->execute();
+        if ($opStmt->get_result()->fetch_row()) $phpForms[] = 'formulir_operasi.php';
+        $opStmt->close();
+    }
+} catch (mysqli_sql_exception $error) {
+    error_log('[bundle_klaim] Operasi: ' . $error->getMessage());
+}
 
 // =============================================================================
 // DAFTAR LANGKAH (untuk progres di layar)
@@ -303,6 +327,8 @@ $labelForm = [
     'formulir_resume_v2.php'        => 'Resume medis',
     'formulir_ekg.php'              => 'Hasil EKG',
     'formulir_penanda_operasi.php'  => 'Penanda lokasi operasi',
+    'formulir_anestesi.php'         => 'Rekam anestesi & sedasi',
+    'formulir_operasi.php'          => 'Rekam operasi',
 ];
 $dokLain = [];
 $qDokLain = mysqli_query(

@@ -107,6 +107,7 @@ require '../../controller/view.php';
                           <th class="text-dark fw-normal">Berakhir</th>
                           <th class="text-dark fw-normal">Biaya</th>
                           <th scope="col" class="text-dark fw-normal text-center" title="Klinik rekanan BPJS (aktif) atau klinik umum saja (nonaktif)">Layanan BPJS</th>
+                          <th scope="col" class="text-dark fw-normal text-center" title="Klinik Pratama (default) atau Klinik Utama — Klinik Utama menampilkan RME Anestesi &amp; Operasi">Jenis Klinik</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Status</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Actions</th>
                         </tr>
@@ -202,6 +203,7 @@ require '../../controller/view.php';
 <script>
   const apiUrl = 'controller/master/faskesController';
   let LB = {}, LB_SIAP = false; // id_customer -> layanan_bpjs (1 rekanan BPJS, 0 klinik umum)
+  let JK = {}, JK_SIAP = false; // id_customer -> jenis_klinik ('pratama' | 'utama')
 
   // 🔹 Tanggal kontrak kosong tersimpan sebagai 1970-01-01/0000-00-00 oleh proses lama → tampilkan '-'
   function cleanContractDate(value) {
@@ -286,6 +288,7 @@ require '../../controller/view.php';
               "end": cleanContractDate(row.contract_end),
               "amount": row.contract_amount,
               "bpjs": row.id_customer,
+              "jenis": row.id_customer,
               "status": `
                 <label class="switch">
                   <input type="checkbox" class="toggle-status" 
@@ -334,6 +337,19 @@ require '../../controller/view.php';
                   <input type="checkbox" class="toggle-bpjs" data-idc="${idc}" ${on ? 'checked' : ''}>
                   <span class="slider round"></span>
                 </label><div class="small ${on ? 'text-success' : 'text-muted'}">${on ? 'BPJS' : 'Umum'}</div>`;
+          }
+        }, {
+          data: "jenis",
+          className: "text-center",
+          orderable: false,
+          render: function(idc) {
+            if (!JK_SIAP) return '<span class="spinner-border spinner-border-sm text-muted"></span>';
+            if (!(String(idc) in JK)) return '<span class="text-muted small" title="Profil faskes (setting klinik) belum dibuat">-</span>';
+            const utama = JK[String(idc)] === 'utama';
+            return `<select class="form-select form-select-sm pilih-jenis-klinik" data-idc="${idc}" style="min-width:112px" title="${utama ? 'RME Anestesi & Operasi aktif' : 'RME Anestesi & Operasi disembunyikan'}">
+                  <option value="pratama"${utama ? '' : ' selected'}>Pratama</option>
+                  <option value="utama"${utama ? ' selected' : ''}>Utama</option>
+                </select><div class="small ${utama ? 'text-primary' : 'text-muted'}">${utama ? '+ Anestesi & Operasi' : 'Pelayanan dasar'}</div>`;
           }
         }, {
           data: "status"
@@ -399,6 +415,7 @@ require '../../controller/view.php';
             $('#programModal').modal('hide');
             table.ajax.reload(null, false);
             muatLB(); // perbarui kolom Layanan BPJS untuk faskes baru
+            muatJK();
           } else {
             Swal.fire('Gagal!', data.message || 'Data gagal disimpan.', 'error');
           }
@@ -469,6 +486,30 @@ require '../../controller/view.php';
       $.post(LB_API, { id_customer: idc, aktif: aktif }, null, 'json')
         .done(j => { LB[String(idc)] = +j.aktif; Swal.fire({ icon: 'success', title: 'Tersimpan', text: j.aktif ? 'Klinik rekanan BPJS' : 'Klinik umum saja', timer: 1500, showConfirmButton: false }); })
         .fail(x => { el.checked = !el.checked; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan layanan BPJS', 'error'); })
+        .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
+    });
+
+    // Jenis klinik: Pratama (default) / Utama (RME Anestesi & Operasi tampil) — utility/jenisKlinik.php
+    const JK_API = 'controller/master/jenisKlinikController';
+    function muatJK() {
+      return $.getJSON(JK_API, { semua: 1 }).done(j => { JK = (j && j.data) || {}; JK_SIAP = true; table.rows().invalidate().draw(false); });
+    }
+    muatJK();
+    $(document).on('change', '.pilih-jenis-klinik', async function() {
+      const el = this, idc = $(el).data('idc'), jenis = el.value, lama = JK[String(idc)] || 'pratama';
+      const r = await Swal.fire({
+        icon: 'question',
+        title: jenis === 'utama' ? 'Jadikan Klinik Utama?' : 'Jadikan Klinik Pratama?',
+        html: jenis === 'utama'
+          ? 'Menu <b>RME Anestesi</b> dan <b>RME Operasi</b> akan tampil di klinik ini.'
+          : 'Menu <b>RME Anestesi</b> dan <b>RME Operasi</b> akan disembunyikan.<br><small class="text-muted">Rekam yang sudah ada tidak dihapus dan tetap ikut cetak / Bundle Klaim.</small>',
+        showCancelButton: true, confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
+      });
+      if (!r.isConfirmed) { el.value = lama; return; }
+      el.disabled = true;
+      $.post(JK_API, { id_customer: idc, jenis: jenis }, null, 'json')
+        .done(j => { JK[String(idc)] = j.jenis; Swal.fire({ icon: 'success', title: 'Tersimpan', text: j.jenis === 'utama' ? 'Klinik Utama' : 'Klinik Pratama', timer: 1500, showConfirmButton: false }); })
+        .fail(x => { el.value = lama; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan jenis klinik', 'error'); })
         .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
     });
 

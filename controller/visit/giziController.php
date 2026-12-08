@@ -90,7 +90,7 @@ function gzList(string $no, array $k, int $idc, string $pengguna, bool $siap): v
       $data = $st->get_result()->fetch_all(MYSQLI_ASSOC);
       $st->close();
    }
-   $angka = fn($v) => is_numeric($v) && (float) $v > 0 ? rtrim(rtrim((string) (float) $v, '0'), '.') : '';
+   $angka = fn($v) => is_numeric($v) && (float) $v > 0 ? (string) (0 + round((float) $v, 2)) : '';   // 130 tetap 130 (dulu rtrim nol -> 13)
    gzBalas(200, [
       'status' => 'success',
       'migrasi' => $siap,
