@@ -163,6 +163,15 @@ try {
 } catch (Throwable $e) {
    error_log('[bundle_klaim v2] Operasi: ' . $e->getMessage());
 }
+// hasil USG (poli / rawat inap / persalinan)
+try {
+   if ($koneksi->query("SHOW TABLES LIKE 'usg_results'")->fetch_row()
+      && bkSatu($koneksi, "SELECT id_usg FROM usg_results WHERE visit_ID = ? LIMIT 1", 's', [$visit])) {
+      $phpForms[] = 'formulir_usg.php';
+   }
+} catch (Throwable $e) {
+   error_log('[bundle_klaim v2] USG: ' . $e->getMessage());
+}
 
 $labelForm = [
    'formulir_dokumen.php'         => 'Dokumentasi perawatan',
@@ -177,6 +186,7 @@ $labelForm = [
    'formulir_penanda_operasi.php' => 'Penanda lokasi operasi',
    'formulir_anestesi.php'        => 'Rekam anestesi & sedasi',
    'formulir_operasi.php'         => 'Rekam operasi',
+   'formulir_usg.php'             => 'Hasil USG',
 ];
 
 $dokLain = [];

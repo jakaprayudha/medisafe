@@ -40,6 +40,9 @@
         <a href="module/admin/penanda_operasi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=a">
            <button class="nav-link <?= ($current == 'penanda_operasi.php') ? 'active' : '' ?>">Penanda Operasi</button>
         </a>
+        <a href="module/admin/form_usg?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=a">
+           <button class="nav-link <?= ($current == 'form_usg.php') ? 'active' : '' ?>">USG</button>
+        </a>
         <?php require_once __DIR__ . '/../../utility/jenisKlinik.php'; if (klinikUtama()): // RME Anestesi & Operasi hanya Klinik Utama ?>
         <a href="module/admin/anestesi?no=<?= urlencode((string) ($_GET['no'] ?? '')) ?>&rm=<?= urlencode((string) ($_GET['rm'] ?? '')) ?>&rme=a">
            <button class="nav-link <?= ($current == 'anestesi.php') ? 'active' : '' ?>">Anestesi</button>

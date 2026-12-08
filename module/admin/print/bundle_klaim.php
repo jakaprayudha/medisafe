@@ -311,6 +311,18 @@ try {
 } catch (mysqli_sql_exception $error) {
     error_log('[bundle_klaim] Operasi: ' . $error->getMessage());
 }
+// hasil USG (poli / rawat inap / persalinan)
+try {
+    if ($koneksi->query("SHOW TABLES LIKE 'usg_results'")->fetch_row()) {
+        $usStmt = $koneksi->prepare("SELECT 1 FROM usg_results WHERE visit_ID = ? LIMIT 1");
+        $usStmt->bind_param('s', $visit);
+        $usStmt->execute();
+        if ($usStmt->get_result()->fetch_row()) $phpForms[] = 'formulir_usg.php';
+        $usStmt->close();
+    }
+} catch (mysqli_sql_exception $error) {
+    error_log('[bundle_klaim] USG: ' . $error->getMessage());
+}
 
 // =============================================================================
 // DAFTAR LANGKAH (untuk progres di layar)
@@ -329,6 +341,7 @@ $labelForm = [
     'formulir_penanda_operasi.php'  => 'Penanda lokasi operasi',
     'formulir_anestesi.php'         => 'Rekam anestesi & sedasi',
     'formulir_operasi.php'          => 'Rekam operasi',
+    'formulir_usg.php'              => 'Hasil USG',
 ];
 $dokLain = [];
 $qDokLain = mysqli_query(
