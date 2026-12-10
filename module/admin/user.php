@@ -397,7 +397,7 @@ require '../../controller/view.php';
           </div>
 
           <!-- data tambahan (opsional) -->
-          <div class="mt-4">
+          <div class="mt-4" id="grpTambahan">
             <div class="us-sec">Data Tambahan <span class="text-muted fw-normal text-lowercase">(opsional)</span></div>
             <div id="grpEkstra">
               <div class="row g-2">
@@ -450,6 +450,7 @@ require '../../controller/view.php';
             </div>
           </div>
 
+          <div class="alert alert-secondary small py-2 d-none" id="consoleInfo"><i class="fas fa-desktop me-1"></i>Akun <b>Console Antrean</b> untuk perangkat kiosk: cukup username dan password. Setelah login langsung membuka halaman Ambil Antrean.</div>
           <div class="us-sec mt-4">Akun Login</div>
           <div class="mb-3">
             <label class="form-label required" for="f_username">Username</label>
@@ -498,9 +499,10 @@ require '../../controller/view.php';
       receptionis: ['Pendaftaran', '#7b5cd6', '#f1ecff', 'fa-concierge-bell'],
       kasir: ['Kasir', '#c27c0e', '#fef5e5', 'fa-cash-register'],
       apoteker: ['Apoteker', '#0d8a5f', '#e3f7ee', 'fa-prescription-bottle-alt'],
-      analislab: ['Analis Lab', '#fa5a5a', '#fdede8', 'fa-microscope']
+      analislab: ['Analis Lab', '#fa5a5a', '#fdede8', 'fa-microscope'],
+      console: ['Console Antrean', '#475569', '#f1f5f9', 'fa-desktop']
     };
-    const ROLE_STAF = ['perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab'];
+    const ROLE_STAF = ['perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
     const roleInfo = r => ROLE[r] || [r || '-', '#5a6a85', '#eef2f7', 'fa-user'];
 
     let DATA = [];
@@ -658,7 +660,7 @@ require '../../controller/view.php';
         const k = r.roles === 'superadmin' ? 'admin' : r.roles;
         cnt[k] = (cnt[k] || 0) + 1;
       });
-      const urut = ['admin', 'dokter', 'perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab'];
+      const urut = ['admin', 'dokter', 'perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
       Object.keys(cnt).forEach(k => {
         if (!urut.includes(k)) urut.push(k);
       });
@@ -862,10 +864,22 @@ require '../../controller/view.php';
         $('#userModal .modal-title').text(dokter ? 'Tambah Akses Dokter' : 'Tambah User');
         if (!dokter) $('#role_perawat').prop('checked', true);
       }
+      aturConsole();
       cekPw();
       if (dokter) muatDokter(d && d.dokter ? d.dokter.id_doctor : '', d && d.dokter ? d.dokter.id_doctor : '');
       bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
     }
+
+    // role console (kiosk): hanya username & password, field lain disembunyikan
+    const isConsole = () => MODE === 'staf' && (EDIT ? EDIT.roles === 'console' : $('input[name="roles"]:checked').val() === 'console');
+
+    function aturConsole() {
+      const kon = isConsole();
+      $('#grpNama').toggleClass('d-none', MODE === 'dokter' || kon);
+      $('#grpTambahan').toggleClass('d-none', kon);
+      $('#consoleInfo').toggleClass('d-none', !kon);
+    }
+    $(document).on('change', 'input[name="roles"]', aturConsole);
 
     $('#userModal').on('shown.bs.modal', () => {
       (MODE === 'dokter' && !EDIT ? $('#f_doctor') : (EDIT ? $('#f_username') : $('#f_fullname'))).trigger('focus');
@@ -895,7 +909,8 @@ require '../../controller/view.php';
       const pw = $('#f_password').val();
 
       if (MODE === 'dokter' && !$('#f_doctor').val() && !EDIT) return salah('#f_doctor');
-      if (MODE === 'staf' && !$('#f_fullname').val().trim()) return salah('#f_fullname');
+      const kon = isConsole();
+      if (MODE === 'staf' && !kon && !$('#f_fullname').val().trim()) return salah('#f_fullname');
       if (!user) return salah('#f_username');
       if ((!EDIT || user.toLowerCase() !== String(EDIT.username || '').toLowerCase()) && !/^[A-Za-z0-9._@-]{3,50}$/.test(user)) {
         Swal.fire('Username tidak valid', '3–50 karakter, hanya huruf, angka, titik, garis bawah, @ atau tanda minus (tanpa spasi).', 'warning');
@@ -914,14 +929,14 @@ require '../../controller/view.php';
 
       const body = new URLSearchParams();
       if (EDIT) body.set('id_user', EDIT.id_user);
-      EKSTRA.forEach(k => body.set(k, ($('#f_' + k).val() || '').trim()));
+      if (!kon) EKSTRA.forEach(k => body.set(k, ($('#f_' + k).val() || '').trim()));
       body.set('username', user);
       if (pw) body.set('password', pw);
       if (MODE === 'dokter') {
         body.set('roles', 'dokter');
         if ($('#f_doctor').val()) body.set('id_doctor', $('#f_doctor').val());
       } else {
-        body.set('fullname', $('#f_fullname').val().trim());
+        if (!kon) body.set('fullname', $('#f_fullname').val().trim());
         if (!EDIT) body.set('roles', $('input[name="roles"]:checked').val() || '');
       }
 

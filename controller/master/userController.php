@@ -20,7 +20,7 @@ if (!$id_customer) {
 requireRole(['admin', 'superadmin', 'administrator']);
 
 /** Role yang boleh dibuat dari halaman ini (selain dokter lewat form akses dokter). */
-const ROLE_STAF = ['bidan', 'perawat', 'receptionis', 'kasir', 'apoteker', 'analislab'];
+const ROLE_STAF = ['bidan', 'perawat', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
 /** Akun role ini hanya boleh diubah oleh pemiliknya sendiri. */
 const ROLE_TERKUNCI = ['admin', 'superadmin', 'administrator'];
 /**
@@ -270,6 +270,9 @@ function createData($id_customer)
       }
       $fullname = $dok['doctor_name'];
       $kdDokter = $dok['doctor_code'] !== null && $dok['doctor_code'] !== '' ? mb_substr($dok['doctor_code'], 0, 10) : null;
+   } elseif ($roles === 'console') {
+      // akun kiosk anjungan: cukup username & password
+      $fullname = 'Console Antrean';
    } elseif (in_array($roles, ROLE_STAF, true)) {
       $fullname = trim((string) ($_POST['fullname'] ?? ''));
       if ($fullname === '' || mb_strlen($fullname) > 100) {
@@ -288,7 +291,7 @@ function createData($id_customer)
    if ($err = passwordPolicyError($password)) {
       jawab(['status' => 'error', 'message' => $err], 422);
    }
-   $ekstra = userDataTambahan($_POST);
+   $ekstra = $roles === 'console' ? [] : userDataTambahan($_POST);
 
    $uid = generateUserUID($koneksi);
    $hash = hashPassword($password);

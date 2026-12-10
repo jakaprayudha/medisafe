@@ -75,7 +75,8 @@ if (isset($_POST['login'])) {
 
    logAktivitas($koneksi, 'auth', 'login', ['tipe' => 'user', 'id' => $datauser['uid_user'], 'label' => $datauser['username']], 'Login sebagai ' . $datauser['roles']);
    $_SESSION["sukses"] = 'Selamat Anda Berhasil Login Sebagai ' . $datauser['roles'];
-   $_SESSION['redirectlogin'] = 'module/admin';
+   // role console (kiosk anjungan): langsung ke halaman Ambil Antrean
+   $_SESSION['redirectlogin'] = $datauser['roles'] === 'console' ? 'module/admisi/counter-ticket' : 'module/admin';
 ?>
    <script>
       const configData = {
