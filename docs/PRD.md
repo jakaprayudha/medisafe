@@ -1,9 +1,9 @@
-# PRD — Pengembangan RME Medisafe
+# PRD — Pengembangan Medisafe (RME & Antrean)
 
-Dokumen ini mencatat fitur RME yang sudah selesai dan yang direncanakan berikutnya.
+Dokumen ini mencatat fitur RME dan antrean/kiosk yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 8 Desember 2026
+Terakhir diperbarui: 10 Desember 2026
 
 ## Prinsip
 
@@ -26,6 +26,17 @@ Terakhir diperbarui: 8 Desember 2026
 | Serah Terima (SBAR) | Rawat Inap | Prefill tanda vital, alergi, risiko jatuh, nyeri |
 
 Lima formulir terakhir memakai engine catatan generik (tabel `rme_catatan`). Lihat [README](../README.md#engine-catatan-rme).
+
+### Antrean & kiosk
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Menu "Ambil Antrean" di role admin | Sidebar admin | Membuka `module/admisi/counter-ticket` di tab baru, sama seperti menu pendaftaran |
+| Role **Console Antrean** | Master User | Cukup username & password; login langsung ke kiosk; halaman lain dialihkan kembali ke kiosk |
+| Login kiosk 30 hari | Perangkat kiosk | Tetap login walau browser ditutup / PC dimatikan; token dicabut bila password diganti, akun dinonaktifkan, atau dihapus |
+| Panduan suara kiosk | Kiosk | Tombol, huruf keyboard, judul langkah, pesan, dan nomor antrean dibacakan (bahasa Indonesia); bunyi klik; tombol Suara Aktif/Mati |
+
+Lihat [README](../README.md#kiosk-antrean--role-console).
 
 ## Backlog
 
@@ -73,5 +84,6 @@ Urutan sesuai prioritas yang disarankan.
 
 ## Catatan rilis
 
-- Migrasi dijalankan berurutan dari folder `migrations/`.
+- Migrasi dijalankan berurutan dari folder `migrations/` (terbaru: `20261209_rme_catatan.sql`, `20261210_kiosk_token.sql`).
+- Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.
