@@ -44,8 +44,9 @@ Lihat [README](../README.md#kiosk-antrean--role-console).
 |---|---|---|
 | QR verifikasi tidak bisa ditebak | Enam jenis surat | Kode acak per surat (tabel `surat_verifikasi`), menggantikan `md5(id)`. QR lama tetap valid, tapi data klinis disembunyikan |
 | Data pasien disamarkan di halaman verifikasi | Halaman verifikasi publik | Nama dan NIK sebagian; tempat/tanggal lahir dan alamat disembunyikan |
-| Perbaikan cetakan Surat Sakit | Cetak surat sakit | Nama pasien fallback ke master pasien, isian di-escape, tanggal lahir terformat, tanpa kota bawaan "Deli Serdang", SIP dari dokter di faskes yang sama |
+| Perbaikan cetakan surat | Cetak keenam surat | Nama pasien fallback ke master pasien, isian di-escape, tanggal lahir terformat, tanpa kota bawaan "Deli Serdang", SIP dari dokter di faskes yang sama |
 | Surat Sakit dibuat dokter & perawat | Menu dokter, perawat/bidan | Bisa membuat dan mengubah surat; cetak dan hapus tetap oleh admin (ditolak juga di server) |
+| Nama di tanda tangan sesuai SIP | Cetak surat kematian & rawat inap | Nama dokter di tanda tangan diambil dari dokter pemilik SIP; tanggal masuk/keluar rawat inap terformat |
 
 Lihat [README](../README.md#surat--verifikasi-qr).
 
@@ -92,9 +93,6 @@ Urutan sesuai prioritas yang disarankan.
 
 #### 8. Monitoring transfusi darah & restrain
 - Hanya bila klinik melakukan tindakan ini. Kandidat jenis baru di engine catatan.
-
-#### 9. Rapikan cetakan lima surat lain
-- Surat sehat, berobat, rawat inap, pemeriksaan mata, dan kematian masih punya pola masalah yang sudah diperbaiki di surat sakit: isian tidak di-escape, nama dari kunjungan tanpa fallback, tanggal lahir mentah, kota bawaan "Deli Serdang", SIP dokter tanpa filter faskes.
 
 ## Catatan rilis
 
