@@ -21,7 +21,7 @@ if (!$id_customer) {
 requireRole(['admin', 'superadmin', 'administrator']);
 
 /** Role yang boleh dibuat dari halaman ini (selain dokter lewat form akses dokter). */
-const ROLE_STAF = ['bidan', 'perawat', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
+const ROLE_STAF = ['bidan', 'perawat', 'receptionis', 'kasir', 'apoteker', 'analislab', 'hrd', 'console'];
 /** Akun role ini hanya boleh diubah oleh pemiliknya sendiri. */
 const ROLE_TERKUNCI = ['admin', 'superadmin', 'administrator'];
 /**

@@ -50,6 +50,8 @@ $layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
          require 'menu/menu-perawat.php';
       } else if ($role == 'analislab') {
          require 'menu/menu-analislab.php';
+      } else if ($role == 'hrd') {
+         require 'menu/menu-hrd.php';
       } else {
          require 'menu/menu-admin.php';
       }

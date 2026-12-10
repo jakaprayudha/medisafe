@@ -1,0 +1,310 @@
+<?php
+/**
+ * Modul HRD (web): data pegawai, jadwal shift, absensi mandiri, cuti/izin, penggajian sederhana.
+ *
+ * Halaman kelola  : module/admin/hrd_*.php (role admin & hrd; superadmin/administrator ikut bisa)
+ * Halaman pegawai : module/admin/hrd_saya.php (semua role yang akunnya ditautkan ke data pegawai)
+ * API             : controller/hrd/hrdController.php
+ * Tabel dibuat otomatis (sama dengan migrations/20261211_hrd.sql).
+ */
+
+const HRD_ROLE_KELOLA = ['admin', 'hrd', 'superadmin', 'administrator'];
+const HRD_STATUS_KERJA = ['tetap' => 'Tetap', 'kontrak' => 'Kontrak', 'honorer' => 'Honorer', 'magang' => 'Magang/PKL', 'mitra' => 'Mitra'];
+const HRD_JENIS_CUTI = ['cuti_tahunan' => 'Cuti tahunan', 'cuti_khusus' => 'Cuti khusus', 'izin' => 'Izin', 'sakit' => 'Sakit'];
+const HRD_STATUS_ABSEN = ['hadir' => 'Hadir', 'izin' => 'Izin', 'sakit' => 'Sakit', 'cuti' => 'Cuti', 'alpa' => 'Alpa', 'libur' => 'Libur'];
+/** absen pulang masih boleh menutup absen masuk sampai sekian jam (shift malam lewat tengah malam) */
+const HRD_JAM_BUKA_MAKS = 20;
+
+function hrdSiapTabel(mysqli $db): void
+{
+   static $sudah = false;
+   if ($sudah) return;
+   $sudah = true;
+   $sql = [
+      "CREATE TABLE IF NOT EXISTS hrd_pegawai (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_user INT NULL,
+         nip VARCHAR(40) NULL,
+         nama VARCHAR(120) NOT NULL,
+         nik VARCHAR(20) NULL,
+         jk CHAR(1) NULL,
+         tempat_lahir VARCHAR(80) NULL,
+         tgl_lahir DATE NULL,
+         alamat VARCHAR(255) NULL,
+         telp VARCHAR(30) NULL,
+         email VARCHAR(120) NULL,
+         jabatan VARCHAR(80) NULL,
+         unit VARCHAR(80) NULL,
+         status_kerja VARCHAR(20) NOT NULL DEFAULT 'tetap',
+         tgl_masuk DATE NULL,
+         tgl_keluar DATE NULL,
+         no_str VARCHAR(60) NULL,
+         str_berlaku DATE NULL,
+         no_sip VARCHAR(60) NULL,
+         sip_berlaku DATE NULL,
+         bank VARCHAR(60) NULL,
+         no_rekening VARCHAR(40) NULL,
+         gaji_pokok BIGINT NOT NULL DEFAULT 0,
+         kuota_cuti INT NOT NULL DEFAULT 12,
+         aktif TINYINT(1) NOT NULL DEFAULT 1,
+         created_by VARCHAR(100) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         updated_at DATETIME NULL,
+         KEY idx_customer (id_customer, aktif),
+         KEY idx_user (id_user)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_komponen (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         jenis VARCHAR(10) NOT NULL,
+         nama VARCHAR(80) NOT NULL,
+         nominal BIGINT NOT NULL DEFAULT 0,
+         KEY idx_pegawai (id_pegawai)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_shift (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         nama VARCHAR(40) NOT NULL,
+         kode VARCHAR(5) NOT NULL,
+         jam_masuk TIME NOT NULL,
+         jam_pulang TIME NOT NULL,
+         toleransi INT NOT NULL DEFAULT 0,
+         warna VARCHAR(7) NOT NULL DEFAULT '#5d87ff',
+         aktif TINYINT(1) NOT NULL DEFAULT 1,
+         KEY idx_customer (id_customer)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_jadwal (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         tanggal DATE NOT NULL,
+         id_shift INT NULL,
+         UNIQUE KEY uk_pegawai_tanggal (id_pegawai, tanggal),
+         KEY idx_customer_tanggal (id_customer, tanggal)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_absensi (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         tanggal DATE NOT NULL,
+         id_shift INT NULL,
+         status VARCHAR(10) NOT NULL DEFAULT 'hadir',
+         jam_masuk DATETIME NULL,
+         jam_pulang DATETIME NULL,
+         telat_menit INT NOT NULL DEFAULT 0,
+         ip_masuk VARCHAR(45) NULL,
+         ip_pulang VARCHAR(45) NULL,
+         sumber VARCHAR(10) NOT NULL DEFAULT 'mandiri',
+         keterangan VARCHAR(255) NULL,
+         diubah_oleh VARCHAR(100) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         updated_at DATETIME NULL,
+         UNIQUE KEY uk_pegawai_tanggal (id_pegawai, tanggal),
+         KEY idx_customer_tanggal (id_customer, tanggal)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_cuti (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         jenis VARCHAR(20) NOT NULL,
+         tgl_mulai DATE NOT NULL,
+         tgl_selesai DATE NOT NULL,
+         hari INT NOT NULL,
+         alasan VARCHAR(500) NULL,
+         status VARCHAR(12) NOT NULL DEFAULT 'diajukan',
+         diajukan_oleh VARCHAR(100) NULL,
+         diputuskan_oleh VARCHAR(100) NULL,
+         diputuskan_at DATETIME NULL,
+         catatan VARCHAR(255) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         KEY idx_customer_status (id_customer, status),
+         KEY idx_pegawai (id_pegawai, tgl_mulai)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_gaji (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         periode CHAR(7) NOT NULL,
+         status VARCHAR(6) NOT NULL DEFAULT 'draft',
+         dibuat_oleh VARCHAR(100) NULL,
+         dibuat_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         final_oleh VARCHAR(100) NULL,
+         final_at DATETIME NULL,
+         UNIQUE KEY uk_customer_periode (id_customer, periode)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_gaji_detail (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_gaji INT NOT NULL,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         nama VARCHAR(120) NOT NULL,
+         nip VARCHAR(40) NULL,
+         jabatan VARCHAR(80) NULL,
+         gaji_pokok BIGINT NOT NULL DEFAULT 0,
+         rincian TEXT NULL,
+         total_tunjangan BIGINT NOT NULL DEFAULT 0,
+         total_potongan BIGINT NOT NULL DEFAULT 0,
+         gaji_bersih BIGINT NOT NULL DEFAULT 0,
+         kehadiran TEXT NULL,
+         bank VARCHAR(60) NULL,
+         no_rekening VARCHAR(40) NULL,
+         UNIQUE KEY uk_gaji_pegawai (id_gaji, id_pegawai),
+         KEY idx_pegawai (id_pegawai)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_setting (
+         id_customer INT PRIMARY KEY,
+         ip_absen TEXT NULL,
+         kuota_cuti INT NOT NULL DEFAULT 12,
+         updated_at DATETIME NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+   ];
+   foreach ($sql as $q) $db->query($q);
+}
+
+/** jalankan prepared statement, kembalikan semua baris (assoc) */
+function hrdQ(mysqli $db, string $sql, string $tipe = '', array $nilai = []): array
+{
+   $st = $db->prepare($sql);
+   if (!$st) return [];
+   if ($tipe !== '') $st->bind_param($tipe, ...$nilai);
+   $st->execute();
+   $r = $st->get_result();
+   $rows = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+   $st->close();
+   return $rows;
+}
+
+function hrdSatu(mysqli $db, string $sql, string $tipe = '', array $nilai = []): ?array
+{
+   return hrdQ($db, $sql, $tipe, $nilai)[0] ?? null;
+}
+
+/** INSERT/UPDATE/DELETE; kembalikan insert_id (atau affected_rows bila bukan insert), -1 bila gagal */
+function hrdX(mysqli $db, string $sql, string $tipe = '', array $nilai = []): int
+{
+   $st = $db->prepare($sql);
+   if (!$st) return -1;
+   if ($tipe !== '') $st->bind_param($tipe, ...$nilai);
+   $ok = $st->execute();
+   $id = $ok ? ($st->insert_id ?: $st->affected_rows) : -1;
+   $st->close();
+   return (int) $id;
+}
+
+/** halaman kelola HRD: selain admin/hrd dikembalikan ke dashboard */
+function hrdHalamanKelola(): void
+{
+   if (!in_array((string) ($_SESSION['roles'] ?? ''), HRD_ROLE_KELOLA, true)) {
+      header('Location: ../admin/');
+      exit;
+   }
+}
+
+function hrdSetting(mysqli $db, int $idc): array
+{
+   $s = hrdSatu($db, "SELECT ip_absen, kuota_cuti FROM hrd_setting WHERE id_customer = ?", 'i', [$idc]);
+   return ['ip_absen' => (string) ($s['ip_absen'] ?? ''), 'kuota_cuti' => (int) ($s['kuota_cuti'] ?? 12)];
+}
+
+/**
+ * IP pemakai. X-Forwarded-For hanya dipercaya bila koneksi datang dari proxy di jaringan privat/lokal
+ * (kalau server langsung terbuka ke internet, header itu bisa dipalsukan untuk melewati batas IP absensi).
+ */
+function hrdIpKlien(): string
+{
+   $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+   $publik = filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+   if ($publik === false) {
+      $xff = trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))[0]);
+      if ($xff !== '' && filter_var($xff, FILTER_VALIDATE_IP)) return $xff;
+   }
+   return $remote;
+}
+
+/** daftar IP diizinkan: satu per baris/koma; boleh pola "192.168.1.*". Kosong = semua IP boleh. */
+function hrdIpDiizinkan(string $daftar, string $ip): bool
+{
+   $pola = array_filter(array_map('trim', preg_split('/[\s,;]+/', $daftar) ?: []));
+   if (!$pola) return true;
+   foreach ($pola as $p) {
+      if ($p === $ip) return true;
+      if (str_ends_with($p, '*') && str_starts_with($ip, rtrim($p, '*'))) return true;
+   }
+   return false;
+}
+
+/** jumlah hari kalender (inklusif) */
+function hrdHari(string $mulai, string $selesai): int
+{
+   return (int) ((strtotime($selesai) - strtotime($mulai)) / 86400) + 1;
+}
+
+/** cuti tahunan yang sudah dipakai (disetujui) + yang menunggu, pada tahun tertentu */
+function hrdCutiTerpakai(mysqli $db, int $idPegawai, int $tahun, ?int $kecualiId = null): array
+{
+   $r = hrdSatu(
+      $db,
+      "SELECT COALESCE(SUM(CASE WHEN status='disetujui' THEN hari END),0) AS pakai,
+              COALESCE(SUM(CASE WHEN status='diajukan' THEN hari END),0) AS tunggu
+         FROM hrd_cuti WHERE id_pegawai = ? AND jenis = 'cuti_tahunan' AND YEAR(tgl_mulai) = ? AND id <> ?",
+      'iii',
+      [$idPegawai, $tahun, (int) $kecualiId]
+   );
+   return ['pakai' => (int) ($r['pakai'] ?? 0), 'tunggu' => (int) ($r['tunggu'] ?? 0)];
+}
+
+/**
+ * Rekap kehadiran satu bulan untuk pegawai (semua bila $idPegawai null).
+ * alpa = hari berjadwal (sudah lewat) tanpa absensi dan tanpa cuti/izin disetujui.
+ */
+function hrdRekap(mysqli $db, int $idc, string $bulan, ?int $idPegawai = null): array
+{
+   $awal = $bulan . '-01';
+   $akhir = date('Y-m-t', strtotime($awal));
+   $batasAlpa = min($akhir, date('Y-m-d', strtotime('-1 day')));
+   $fp = $idPegawai ? ' AND id_pegawai = ' . (int) $idPegawai : '';
+   $peg = hrdQ($db, "SELECT id, nama, nip, jabatan, unit FROM hrd_pegawai WHERE id_customer = ?" . ($idPegawai ? ' AND id = ' . (int) $idPegawai : ' AND aktif = 1') . " ORDER BY nama", 'i', [$idc]);
+   $hasil = [];
+   foreach ($peg as $p) {
+      $hasil[$p['id']] = $p + ['jadwal' => 0, 'hadir' => 0, 'telat_kali' => 0, 'telat_menit' => 0, 'izin' => 0, 'sakit' => 0, 'cuti' => 0, 'alpa' => 0, 'menit_kerja' => 0];
+   }
+   if (!$hasil) return [];
+   $absen = [];
+   foreach (hrdQ($db, "SELECT id_pegawai, tanggal, status, jam_masuk, jam_pulang, telat_menit FROM hrd_absensi WHERE id_customer = ? AND tanggal BETWEEN ? AND ?$fp", 'iss', [$idc, $awal, $akhir]) as $a) {
+      if (!isset($hasil[$a['id_pegawai']])) continue;
+      $absen[$a['id_pegawai']][$a['tanggal']] = true;
+      $h = &$hasil[$a['id_pegawai']];
+      if ($a['status'] === 'hadir') {
+         $h['hadir']++;
+         if ((int) $a['telat_menit'] > 0) { $h['telat_kali']++; $h['telat_menit'] += (int) $a['telat_menit']; }
+         if ($a['jam_masuk'] && $a['jam_pulang']) $h['menit_kerja'] += max(0, (int) ((strtotime($a['jam_pulang']) - strtotime($a['jam_masuk'])) / 60));
+      } elseif (isset($h[$a['status']])) {
+         $h[$a['status']]++;
+      }
+      unset($h);
+   }
+   $libur = [];
+   foreach (hrdQ($db, "SELECT id_pegawai, jenis, tgl_mulai, tgl_selesai FROM hrd_cuti WHERE id_customer = ? AND status = 'disetujui' AND tgl_mulai <= ? AND tgl_selesai >= ?$fp", 'iss', [$idc, $akhir, $awal]) as $c) {
+      if (!isset($hasil[$c['id_pegawai']])) continue;
+      $kunci = in_array($c['jenis'], ['izin', 'sakit'], true) ? $c['jenis'] : 'cuti';
+      for ($t = max($awal, $c['tgl_mulai']); $t <= min($akhir, $c['tgl_selesai']); $t = date('Y-m-d', strtotime($t . ' +1 day'))) {
+         if (!empty($absen[$c['id_pegawai']][$t])) continue; // sudah tercatat di absensi
+         $libur[$c['id_pegawai']][$t] = true;
+         $hasil[$c['id_pegawai']][$kunci]++;
+      }
+   }
+   foreach (hrdQ($db, "SELECT id_pegawai, tanggal FROM hrd_jadwal WHERE id_customer = ? AND id_shift IS NOT NULL AND tanggal BETWEEN ? AND ?$fp", 'iss', [$idc, $awal, $akhir]) as $j) {
+      if (!isset($hasil[$j['id_pegawai']])) continue;
+      $hasil[$j['id_pegawai']]['jadwal']++;
+      if ($j['tanggal'] <= $batasAlpa && empty($absen[$j['id_pegawai']][$j['tanggal']]) && empty($libur[$j['id_pegawai']][$j['tanggal']])) {
+         $hasil[$j['id_pegawai']]['alpa']++;
+      }
+   }
+   return array_values($hasil);
+}
+
+function hrdRupiah($n): string
+{
+   return 'Rp ' . number_format((float) $n, 0, ',', '.');
+}
