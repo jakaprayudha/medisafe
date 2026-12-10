@@ -659,8 +659,14 @@ date_default_timezone_set('Asia/Jakarta');
     .pd-fk ul { padding-left: 18px; margin: 10px 0 0; }
     .pd-fk li + li { margin-top: 4px; }
 
+    /* tombol panduan suara (assets/js/kioskSuara.js) */
+    .kt-suara-btn { border: 2px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .15); color: #fff; border-radius: 14px; padding: 10px 18px; font-weight: 700; font-size: 1rem; white-space: nowrap; }
+    .kt-suara-btn:hover { background: rgba(255, 255, 255, .25); }
+    .kt-suara-btn.mati { border-color: rgba(255, 255, 255, .35); background: rgba(0, 0, 0, .15); color: rgba(255, 255, 255, .75); }
+
     @media (max-width: 767px) {
       .kt-header { padding: 14px 16px; }
+      .kt-suara-btn { padding: 8px 12px; font-size: .85rem; }
       .kt-hero-title { font-size: 1.45rem; }
       .kt-choice-btn { min-height: 195px; padding: 24px 18px; }
       .kt-ticket-number { font-size: 3.4rem; }
@@ -686,6 +692,9 @@ date_default_timezone_set('Asia/Jakarta');
           <div class="small text-white-50">Anjungan Pendaftaran &amp; Antrean Mandiri</div>
         </div>
       </div>
+      <button type="button" class="kt-suara-btn ms-auto" id="ktSuaraToggle" aria-pressed="true" aria-label="Nyalakan atau matikan panduan suara">
+        <i class="fas fa-volume-high me-2"></i>Suara Aktif
+      </button>
       <div class="kt-clock">
         <div class="kt-clock-time" id="ktClockTime">--:--:--</div>
         <div class="kt-clock-date" id="ktClockDate">-</div>
@@ -1102,6 +1111,7 @@ date_default_timezone_set('Asia/Jakarta');
     window.KIOSK_MODE = true;
   </script>
   <script src="controller/admisi/pendaftaran.js?v=<?= @filemtime(__DIR__ . '/../../controller/admisi/pendaftaran.js') ?>"></script>
+  <script src="assets/js/kioskSuara.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/kioskSuara.js') ?>"></script>
   <script>
     (function () {
       'use strict';
