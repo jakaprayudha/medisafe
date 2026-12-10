@@ -208,6 +208,13 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link" href="module/admisi/counter-ticket" target="_blank"
+            aria-expanded="false">
+            <iconify-icon icon="solar:printer-linear"></iconify-icon>
+            <span class="hide-menu">Ambil Antrean</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Status Pulang Ranap') {
                                     echo 'active';
                                  } ?>"

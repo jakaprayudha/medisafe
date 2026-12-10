@@ -1,5 +1,10 @@
 <?php
 $role = $_SESSION['roles']; // ambil dari session login
+// akun console (kiosk anjungan) tidak punya menu: kembalikan ke halaman Ambil Antrean
+if ($role === 'console') {
+   echo '<script>location.replace("module/admisi/counter-ticket")</script>';
+   exit;
+}
 $id_customer = $_SESSION['id_customer'];
 $checkstatus = mysqli_query($koneksi, "SELECT status_farmasi_kasir FROM setting_clinic LEFT JOIN ms_faskes ON ms_faskes.id_clinic = setting_clinic.id WHERE setting_clinic.id_customer = '$id_customer' LIMIT 1");
 $datafaskes = ($checkstatus instanceof mysqli_result) ? mysqli_fetch_array($checkstatus) : null;
