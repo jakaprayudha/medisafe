@@ -66,10 +66,11 @@
                 { data: 'tanggal_surat', render: (v, t) => t === 'display' ? `<span class="small">${tglPendek(v)}</span>` : (v || '') },
                 kolomPasien,
                 ...(cfg.kolom || []),
+                // S.cetak / S.hapus false = role klinis (dokter/perawat/bidan): cetak & hapus oleh admin
                 { data: null, orderable: false, searchable: false, className: 'text-end', render: (v, t, r) => t !== 'display' ? '' :
-                    `<div class="btn-group btn-group-sm"><a class="btn btn-primary" href="${esc(cfg.cetak(r.id))}" target="_blank" rel="noopener" title="Cetak"><i class="fas fa-print me-1"></i>Cetak</a>
+                    `<div class="btn-group btn-group-sm">${S.cetak === false ? '' : `<a class="btn btn-primary" href="${esc(cfg.cetak(r.id))}" target="_blank" rel="noopener" title="Cetak"><i class="fas fa-print me-1"></i>Cetak</a>`}
                      <button type="button" class="btn btn-light sf-edit" data-id="${r.id}" title="Ubah"><i class="fas fa-pen"></i></button>
-                     <button type="button" class="btn btn-light text-danger sf-hapus" data-id="${r.id}" title="Hapus"><i class="fas fa-trash"></i></button></div>` }
+                     ${S.hapus === false ? '' : `<button type="button" class="btn btn-light text-danger sf-hapus" data-id="${r.id}" title="Hapus"><i class="fas fa-trash"></i></button>`}</div>` }
             ]
         });
         const muat = () => table.ajax.reload(null, false);
@@ -205,8 +206,8 @@
                     muat();
                     const idSurat = (j.data && j.data.id) || id;
                     if (!id && j.data && j.data.nomor_surat && $id('sfTerakhir') && S.mode === 'AUTO') $id('sfTerakhir').textContent = (+$id('sfTerakhir').textContent || 0) + 1;
-                    Swal.fire({ icon: 'success', title: id ? 'Surat diperbarui' : 'Surat tersimpan', html: j.data && j.data.nomor_surat ? `Nomor surat <b>${esc(j.data.nomor_surat)}</b>` : esc(j.message || ''),
-                        showDenyButton: !!idSurat, denyButtonText: '<i class="fas fa-print me-1"></i>Cetak', denyButtonColor: '#5d87ff', confirmButtonText: 'Tutup', confirmButtonColor: '#6c757d' })
+                    Swal.fire({ icon: 'success', title: id ? 'Surat diperbarui' : 'Surat tersimpan', html: (j.data && j.data.nomor_surat ? `Nomor surat <b>${esc(j.data.nomor_surat)}</b>` : esc(j.message || '')) + (S.cetak === false ? '<div class="small text-muted mt-2">Surat akan dicetak oleh admin.</div>' : ''),
+                        showDenyButton: !!idSurat && S.cetak !== false, denyButtonText: '<i class="fas fa-print me-1"></i>Cetak', denyButtonColor: '#5d87ff', confirmButtonText: 'Tutup', confirmButtonColor: '#6c757d' })
                         .then(x => { if (x.isDenied) window.open(cfg.cetak(idSurat), '_blank', 'noopener'); });
                 } else if (j && j.status === 'setting_required') {
                     Swal.fire('Nomor surat belum diatur', j.message, 'warning');

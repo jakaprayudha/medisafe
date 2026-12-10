@@ -46,6 +46,10 @@
     if (empty($id)) {
       die('ID surat tidak ditemukan.');
     }
+    // surat dibuat dokter / perawat, cetak tetap oleh admin
+    if (in_array((string) ($_SESSION['roles'] ?? ''), ['dokter', 'perawat', 'bidan'], true)) {
+      die('<p style="padding:20px;font-family:sans-serif">Cetak surat dilakukan oleh admin.</p>');
+    }
 
 
     /*
