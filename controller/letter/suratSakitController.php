@@ -62,6 +62,8 @@ function ssTgl($v): ?string
 if (!$koneksi) responseJson('error', 'Koneksi database gagal.', [], 500);
 $id_customer = (string) ($_SESSION['id_customer'] ?? '');
 $PENGGUNA = (string) ($_SESSION['id_user'] ?? $_SESSION['uid_user'] ?? $_SESSION['username'] ?? 'system');
+// dokter / perawat / bidan boleh membuat & mengubah surat; hapus (dan cetak) tetap oleh admin
+$SS_KLINIS = in_array((string) ($_SESSION['roles'] ?? ''), ['dokter', 'perawat', 'bidan'], true);
 session_write_close();
 if ($id_customer === '') responseJson('error', 'Session faskes/customer tidak ditemukan.', [], 401);
 
@@ -160,6 +162,7 @@ try {
          responseJson('success', 'Surat keterangan sakit diperbarui.', ['id' => $id, 'nomor_surat' => $nomor, 'lama' => $lama]);
 
       case 'DELETE':
+         if ($SS_KLINIS) responseJson('error', 'Hapus surat hanya dapat dilakukan oleh admin.', [], 403);
          $id = (int) ($_GET['id'] ?? 0);
          if ($id <= 0) responseJson('error', 'ID surat tidak ditemukan.', [], 422);
          $__lg ??= logAmbilBaris($koneksi, 'surat_sakit', 'id', $id); // log: kondisi sebelum dihapus

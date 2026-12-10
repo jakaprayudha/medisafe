@@ -20,6 +20,8 @@ require_once __DIR__ . '/../../controller/letter/nomorSurat.php';
 date_default_timezone_set('Asia/Jakarta');
 $SF_IDC = (string) ($_SESSION['id_customer'] ?? '');
 $SF_ADMIN = in_array((string) ($_SESSION['roles'] ?? ''), ['admin', 'superadmin', 'administrator'], true);
+// dokter / perawat / bidan: boleh membuat & mengubah surat, cetak dan hapus tetap oleh admin (lihat controller & halaman cetak)
+$SF_KLINIS = in_array((string) ($_SESSION['roles'] ?? ''), ['dokter', 'perawat', 'bidan'], true);
 session_write_close();
 try {
   $SF_SET = nsSetting($koneksi, $SF_IDC, $SF['jenis']);
@@ -82,7 +84,7 @@ $SF_WARNA = $SF['warna'] ?? 'primary';
           <div class="card border-0 shadow-sm mb-3">
             <div class="card-body py-3">
               <div class="d-flex flex-wrap align-items-center gap-3">
-                <a href="module/admin/form-letter" class="btn btn-light btn-sm" title="Kembali ke daftar jenis surat"><i class="fas fa-arrow-left"></i></a>
+                <a href="<?= $SF_KLINIS ? 'module/admin' : 'module/admin/form-letter' ?>" class="btn btn-light btn-sm" title="Kembali"><i class="fas fa-arrow-left"></i></a>
                 <span class="sf-icon bg-<?= $SF_WARNA ?>-subtle text-<?= $SF_WARNA ?>"><i class="fas <?= $sfH($SF['ikon']) ?>"></i></span>
                 <div class="min-w-0 flex-grow-1">
                   <h5 class="fw-semibold mb-0"><?= $sfH($SF['judul']) ?></h5>
@@ -93,6 +95,12 @@ $SF_WARNA = $SF['warna'] ?? 'primary';
             </div>
           </div>
 
+          <?php if ($SF_KLINIS): ?>
+            <div class="sf-mode auto d-flex align-items-center gap-2 mb-3">
+              <i class="fas fa-circle-info text-primary"></i>
+              <div>Surat yang Anda buat langsung masuk ke daftar admin. <b>Cetak surat dilakukan oleh admin.</b></div>
+            </div>
+          <?php endif; ?>
           <?php if (!$SF_SET['ada']): ?>
             <div class="sf-mode belum d-flex flex-wrap align-items-center gap-2 mb-3">
               <i class="fas fa-triangle-exclamation text-warning"></i>

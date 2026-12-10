@@ -37,6 +37,16 @@
               <span class="hide-menu">Rawat Inap</span>
            </a>
         </li>
+        <li class="sidebar-item">
+           <a class="sidebar-link <?php if ($title == 'Surat Keterangan Sakit') {
+                                       echo 'active';
+                                    } ?>"
+              href="module/letter/form-sick"
+              aria-expanded="false">
+              <iconify-icon icon="material-symbols:description-outline"></iconify-icon>
+              <span class="hide-menu">Surat Sakit</span>
+           </a>
+        </li>
         <!-- <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Riwayat Visit Pasien') {
                                        echo 'active';
