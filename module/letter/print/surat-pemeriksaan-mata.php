@@ -113,6 +113,7 @@
         ss.*,
         pv.id_doctor,
         pv.patient_name_pcare,
+        mp.patient_name,
         mp.patient_nik,
         mp.patient_datebirth,
         mp.patient_place,
@@ -131,7 +132,7 @@
     INNER JOIN ms_patient mp
         ON mp.id_patient = pv.id_patient
     LEFT JOIN ms_doctor dc 
-        ON dc.doctor_name = pv.id_doctor
+        ON dc.doctor_name = pv.id_doctor AND dc.id_customer = pv.id_customer
     LEFT JOIN icd_10 cd ON cd.code = pv.diagnosa
      WHERE ss.id = '$id'
        AND pv.id_customer = '" . (int) ($_SESSION['id_customer'] ?? 0) . "'
@@ -140,6 +141,11 @@
     $dataSurat = mysqli_fetch_array($checkSurat);
     // hanya surat milik faskes yang sedang login (dulu surat faskes mana pun bisa dicetak lewat id)
     if (!$dataSurat) { die('<p style="padding:20px;font-family:sans-serif">Surat tidak ditemukan atau bukan milik faskes ini.</p>'); }
+    // semua isian dicetak ter-escape (isian diketik bebas oleh petugas)
+    $e = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
+    // nama dari kunjungan; kunjungan tanpa nama (mis. rawat inap otomatis) memakai nama master pasien
+    $namaPasien = trim((string) ($dataSurat['patient_name_pcare'] ?? '')) !== '' ? $dataSurat['patient_name_pcare'] : ($dataSurat['patient_name'] ?? '');
+    $jkPasien = ['L' => 'Laki-laki', 'P' => 'Perempuan'][strtoupper(trim((string) ($dataSurat['patient_gender'] ?? '')))] ?? ($dataSurat['patient_gender'] ?? '');
     ?>
 
     <?php
@@ -565,7 +571,7 @@
     <div class="judul">
       <h1>Surat Hasil Pemeriksaan Mata</h1>
 
-      <div class="nomor">Nomor: <?= $dataSurat['nomor_surat'] ?></div>
+      <div class="nomor">Nomor: <?= $e($dataSurat['nomor_surat']) ?></div>
     </div>
 
     <!-- =================================
@@ -576,7 +582,7 @@
       <div class="pembuka">
         Berdasarkan pemeriksaan kesehatan dan pemeriksaan mata yang telah
         dilakukan di
-        <strong><?= $dataClinic['clinic_name'] ?></strong>, berikut adalah hasil
+        <strong><?= $e($dataClinic['clinic_name'] ?? '') ?></strong>, berikut adalah hasil
         pemeriksaan terhadap pasien:
       </div>
 
@@ -588,31 +594,31 @@
         <tr>
           <td class="label">Nama Lengkap</td>
           <td class="separator">:</td>
-          <td class="value"><?= $dataSurat['patient_name_pcare'] ?></td>
+          <td class="value"><?= $e($namaPasien) ?></td>
         </tr>
 
         <tr>
           <td class="label">NIK</td>
           <td class="separator">:</td>
-          <td><?= $dataSurat['patient_nik'] ?></td>
+          <td><?= $e($dataSurat['patient_nik']) ?></td>
         </tr>
 
         <tr>
           <td class="label">Tempat, Tanggal Lahir</td>
           <td class="separator">:</td>
-          <td><?= $dataSurat['patient_place'] ?>, <?= $dataSurat['patient_datebirth'] ?></td>
+          <td><?= $e($dataSurat['patient_place']) ?>, <?= tanggalIndonesia($dataSurat['patient_datebirth']) ?></td>
         </tr>
 
         <tr>
           <td class="label">Jenis Kelamin</td>
           <td class="separator">:</td>
-          <td><?= $dataSurat['patient_gender'] ?></td>
+          <td><?= $e($jkPasien) ?></td>
         </tr>
 
         <tr>
           <td class="label">Alamat</td>
           <td class="separator">:</td>
-          <td><?= $dataSurat['patient_address'] ?></td>
+          <td><?= $e($dataSurat['patient_address']) ?></td>
         </tr>
 
         <tr>
@@ -621,9 +627,9 @@
           <td>
             <?php
             if (!empty($dataSurat['kdDiag1'])) {
-              echo $dataSurat['kdDiag1'] . ' - ' . ($dataSurat['nmDiag1'] ?? '-');
+              echo $e($dataSurat['kdDiag1'] . ' - ' . ($dataSurat['nmDiag1'] ?? '-'));
             } elseif (!empty($dataSurat['diagnosa'])) {
-              echo $dataSurat['diagnosa'] . ' - ' . ($dataSurat['icd10'] ?? '-');
+              echo $e($dataSurat['diagnosa'] . ' - ' . ($dataSurat['icd10'] ?? '-'));
             } else {
               echo '-';
             }
@@ -1454,11 +1460,8 @@
 
           <div class="tempat-tanggal">
 
-            <?= htmlspecialchars(
-              !empty($dataClinic['faskes_city'])
-                ? $dataClinic['faskes_city']
-                : 'Deli Serdang'
-            ) ?>,
+            <?php // kota faskes kosong: tanggal saja (dulu selalu "Deli Serdang") ?>
+            <?= !empty($dataClinic['faskes_city']) ? $e($dataClinic['faskes_city']) . ',' : '' ?>
 
             <?= tanggalIndonesia(
               $dataSurat['tanggal_surat']
