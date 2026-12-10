@@ -61,6 +61,26 @@ Menambah formulir sejenis:
 2. Buat halaman pembungkus `module/admin/<halaman>.php` dan cetak `module/admin/print/formulir_<halaman>.php`.
 3. Tambah link di menu RME dan pemetaan di kedua `bundle_klaim.php`.
 
+## Kiosk antrean & role console
+
+Halaman `module/admisi/counter-ticket` adalah anjungan mandiri pasien (ambil antrean, pendaftaran mandiri, check-in Mobile JKN). Bisa dibuka dari menu "Ambil Antrean" (role admin dan pendaftaran) atau oleh akun khusus role `console`.
+
+| Bagian | File |
+|---|---|
+| Halaman kiosk | `module/admisi/counter-ticket.php` |
+| Login 30 hari (token) | `utility/kioskSesi.php`, tabel `kiosk_token` (`migrations/20261210_kiosk_token.sql`) |
+| Panduan suara | `assets/js/kioskSuara.js` |
+| Pengalihan role console | `controller/view.php`, `module/admin/sidebar.php` |
+
+Alur role `console`:
+1. Admin membuat user role **Console Antrean** di Master User (hanya username & password; nama otomatis "Console Antrean").
+2. Login akun console (`controller/auth.php`) menerbitkan token acak 30 hari: cookie HttpOnly `medisafe_kiosk`, di database hanya hash-nya.
+3. Membuka kiosk tanpa sesi (`kioskArahkan()`) diarahkan ke `index?kiosk=1`; token dicek ke database (user aktif, role console, belum kedaluwarsa), sesi dibuat ulang, lalu kembali ke kiosk. Gagal → halaman login.
+4. Masa berlaku tetap 30 hari sejak login. Token dicabut (`kioskCabut()`) saat password diganti, akun dinonaktifkan, atau dihapus.
+5. Akun console yang membuka halaman lain dialihkan kembali ke kiosk. Pembatasan ini di level halaman; endpoint API tidak membatasi role, jadi perangkat kiosk tetap perlu dikunci (mode kiosk browser).
+
+Panduan suara memakai Web Speech API (`id-ID`) dan hanya mendengarkan event klik dan perubahan tampilan, tanpa mengubah alur halaman. Suara baru berbunyi setelah sentuhan pertama (aturan browser). Status nyala/mati disimpan di `localStorage` (`kioskSuara`).
+
 ## Uji
 
 ```bash
