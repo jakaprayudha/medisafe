@@ -2,6 +2,7 @@
 include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/kioskSesi.php';
 
 header('Content-Type: application/json');
 
@@ -476,6 +477,7 @@ function updateData($id_customer)
       $st = $koneksi->prepare("UPDATE ms_users SET status=? WHERE id_user=? AND id_customer=?");
       $st->bind_param("iii", $s, $id, $id_customer);
       if ($st->execute()) {
+         if (!$s) kioskCabut($koneksi, (string) $lama['uid_user']); // login kiosk 30 hari ikut dicabut
          logAktivitas($koneksi, 'user', $s ? 'aktifkan' : 'nonaktifkan', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']],
             $lama['fullname'] . ' (' . $lama['roles'] . ')', ['status' => $lama['status']], ['status' => $s]);
          jawab(['status' => 'success', 'message' => $s ? 'User diaktifkan.' : 'User dinonaktifkan, tidak bisa login lagi.']);
@@ -560,6 +562,7 @@ function updateData($id_customer)
    $st->bind_param(str_repeat('s', count($vals) - 2) . "ii", ...$vals);
 
    if ($st->execute()) {
+      if ($gantiPw) kioskCabut($koneksi, (string) $lama['uid_user']); // login kiosk 30 hari ikut dicabut
       [$l, $b] = logBeda($lama, $baruLog);
       if ($l || $b) logAktivitas($koneksi, 'user', 'ubah', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']], 'Ubah data user', $l, $b);
       if ($gantiPw) logAktivitas($koneksi, 'user', 'reset_password', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']],
@@ -593,6 +596,7 @@ function deleteData($id_customer)
    $st = $koneksi->prepare("DELETE FROM ms_users WHERE id_user=? AND id_customer=?");
    $st->bind_param("ii", $id, $id_customer);
    if ($st->execute() && $st->affected_rows > 0) {
+      kioskCabut($koneksi, (string) $u['uid_user']);
       logAktivitas($koneksi, 'user', 'hapus', ['tipe' => 'user', 'id' => $u['uid_user'], 'label' => $u['username']], $u['fullname'] . ' (' . $u['roles'] . ')', $u);
       jawab(['status' => 'success', 'message' => 'User dihapus.']);
    }

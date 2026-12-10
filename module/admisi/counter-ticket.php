@@ -1,5 +1,8 @@
 <?php
 $title = 'Kiosk Antrean & Pendaftaran';
+// belum login: pulihkan sesi kiosk dari token 30 hari (akun console) atau ke halaman login
+require_once __DIR__ . '/../../utility/kioskSesi.php';
+kioskArahkan('../../');
 require '../../controller/view.php';
 
 $idcustomer = (int) ($_SESSION['id_customer'] ?? 0);
@@ -1148,17 +1151,8 @@ date_default_timezone_set('Asia/Jakarta');
             if (res.status === 401 && !sessionExpiredShown) {
               sessionExpiredShown = true;
               if (keepAliveTimer) clearInterval(keepAliveTimer);
-              Swal.fire({
-                icon: 'warning',
-                title: 'Sesi Kiosk Berakhir',
-                text: 'Sesi login telah berakhir. Silakan hubungi petugas untuk login kembali.',
-                confirmButtonText: 'Login Kembali',
-                confirmButtonColor: '#0f9b8e',
-                allowOutsideClick: false,
-                allowEscapeKey: false
-              }).then(() => {
-                window.location.href = 'index';
-              });
+              // muat ulang: akun console dengan token 30 hari langsung login lagi, selain itu ke halaman login
+              window.location.replace('module/admisi/counter-ticket');
             }
           })
           .catch(() => {

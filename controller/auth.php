@@ -3,8 +3,17 @@ session_start();
 require 'database/connect.php';
 require_once __DIR__ . '/../utility/security.php';
 require_once __DIR__ . '/../utility/activityLog.php';
+require_once __DIR__ . '/../utility/kioskSesi.php';
 
 const MSG_LOGIN_GAGAL = 'Username atau Password salah';
+
+// kiosk (role console): halaman Ambil Antrean tanpa sesi diarahkan ke index?kiosk=1 -> pulihkan sesi dari token 30 hari
+if (isset($_GET['kiosk']) && !isset($_POST['login'])) {
+   if ((($_SESSION['roles'] ?? '') === 'console' && !empty($_SESSION['uid_user'])) || kioskPulihkan($koneksi)) {
+      header('Location: module/admisi/counter-ticket');
+      exit;
+   }
+}
 
 if (isset($_POST['login'])) {
 
@@ -75,7 +84,8 @@ if (isset($_POST['login'])) {
 
    logAktivitas($koneksi, 'auth', 'login', ['tipe' => 'user', 'id' => $datauser['uid_user'], 'label' => $datauser['username']], 'Login sebagai ' . $datauser['roles']);
    $_SESSION["sukses"] = 'Selamat Anda Berhasil Login Sebagai ' . $datauser['roles'];
-   // role console (kiosk anjungan): langsung ke halaman Ambil Antrean
+   // role console (kiosk anjungan): langsung ke halaman Ambil Antrean; login berlaku 30 hari di perangkat ini
+   if ($datauser['roles'] === 'console') kioskTerbitkan($koneksi, $datauser);
    $_SESSION['redirectlogin'] = $datauser['roles'] === 'console' ? 'module/admisi/counter-ticket' : 'module/admin';
 ?>
    <script>
