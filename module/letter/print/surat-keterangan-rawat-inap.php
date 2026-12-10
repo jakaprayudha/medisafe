@@ -64,9 +64,9 @@
 |--------------------------------------------------------------------------
 */
 
-      $urlVerifikasi =
-         'https://app.medisafe.id/module/letter/verifikasi-surat-rawatinap?id='
-         . urlencode(md5($id));
+      // kode acak per surat (dulu md5(id) -> link surat lain mudah ditebak)
+    require_once __DIR__ . '/../../../utility/verifikasiSurat.php';
+    $urlVerifikasi = vsUrl($koneksi, 'rawatinap', (int) $id, 'verifikasi-surat-rawatinap');
 
 
       /*
