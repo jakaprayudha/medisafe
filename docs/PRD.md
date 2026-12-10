@@ -98,5 +98,6 @@ Urutan sesuai prioritas yang disarankan.
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
+- Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.
