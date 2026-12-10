@@ -1,6 +1,6 @@
-# PRD — Pengembangan Medisafe (RME & Antrean)
+# PRD — Pengembangan Medisafe (RME, Antrean & Surat)
 
-Dokumen ini mencatat fitur RME dan antrean/kiosk yang sudah selesai dan yang direncanakan berikutnya.
+Dokumen ini mencatat fitur RME, antrean/kiosk, dan surat yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
 Terakhir diperbarui: 10 Desember 2026
@@ -37,6 +37,17 @@ Lima formulir terakhir memakai engine catatan generik (tabel `rme_catatan`). Lih
 | Panduan suara kiosk | Kiosk | Tombol, huruf keyboard, judul langkah, pesan, dan nomor antrean dibacakan (bahasa Indonesia); bunyi klik; tombol Suara Aktif/Mati |
 
 Lihat [README](../README.md#kiosk-antrean--role-console).
+
+### Surat
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| QR verifikasi tidak bisa ditebak | Enam jenis surat | Kode acak per surat (tabel `surat_verifikasi`), menggantikan `md5(id)`. QR lama tetap valid, tapi data klinis disembunyikan |
+| Data pasien disamarkan di halaman verifikasi | Halaman verifikasi publik | Nama dan NIK sebagian; tempat/tanggal lahir dan alamat disembunyikan |
+| Perbaikan cetakan Surat Sakit | Cetak surat sakit | Nama pasien fallback ke master pasien, isian di-escape, tanggal lahir terformat, tanpa kota bawaan "Deli Serdang", SIP dari dokter di faskes yang sama |
+| Surat Sakit dibuat dokter & perawat | Menu dokter, perawat/bidan | Bisa membuat dan mengubah surat; cetak dan hapus tetap oleh admin (ditolak juga di server) |
+
+Lihat [README](../README.md#surat--verifikasi-qr).
 
 ## Backlog
 
@@ -82,8 +93,12 @@ Urutan sesuai prioritas yang disarankan.
 #### 8. Monitoring transfusi darah & restrain
 - Hanya bila klinik melakukan tindakan ini. Kandidat jenis baru di engine catatan.
 
+#### 9. Rapikan cetakan lima surat lain
+- Surat sehat, berobat, rawat inap, pemeriksaan mata, dan kematian masih punya pola masalah yang sudah diperbaiki di surat sakit: isian tidak di-escape, nama dari kunjungan tanpa fallback, tanggal lahir mentah, kota bawaan "Deli Serdang", SIP dokter tanpa filter faskes.
+
 ## Catatan rilis
 
-- Migrasi dijalankan berurutan dari folder `migrations/` (terbaru: `20261209_rme_catatan.sql`, `20261210_kiosk_token.sql`).
+- Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.

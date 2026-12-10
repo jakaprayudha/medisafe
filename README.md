@@ -81,6 +81,19 @@ Alur role `console`:
 
 Panduan suara memakai Web Speech API (`id-ID`) dan hanya mendengarkan event klik dan perubahan tampilan, tanpa mengubah alur halaman. Suara baru berbunyi setelah sentuhan pertama (aturan browser). Status nyala/mati disimpan di `localStorage` (`kioskSuara`).
 
+## Surat & verifikasi QR
+
+Form surat (`module/letter/form-*.php`) memakai kerangka bersama `_kerangka_atas.php`, `_kerangka_bawah.php`, dan `assets/js/surat-form.js`. Cetak ada di `module/letter/print/`, verifikasi publik di `module/letter/verifikasi-*.php`.
+
+**Kode QR** (`utility/verifikasiSurat.php`):
+- `vsUrl()` membuat link verifikasi berisi kode acak 32 karakter per surat, disimpan di tabel `surat_verifikasi` (`migrations/20261210b_surat_verifikasi.sql`). Tabel surat lama tidak diubah; cetak ulang memakai kode yang sama.
+- `vsCari()` menerjemahkan `?id=` di halaman verifikasi menjadi id surat. Link lama `md5(id)` tetap dikenali (surat yang sudah tercetak), tetapi ditandai *legacy* sehingga data klinis disembunyikan.
+- Halaman verifikasi selalu menyamarkan identitas pasien (`vsSamarNama()`, `vsSamarNomor()`); tempat/tanggal lahir dan alamat tidak ditampilkan.
+
+**Hak akses Surat Sakit:**
+- Admin dan pendaftaran: buat, ubah, cetak, hapus (menu Surat).
+- Dokter, perawat, bidan: buat dan ubah lewat menu Surat Sakit. Tombol Cetak dan Hapus disembunyikan (`SF_SETTING.cetak/hapus`), dan ditolak di server (`suratSakitController.php` DELETE, halaman cetak).
+
 ## Uji
 
 ```bash
