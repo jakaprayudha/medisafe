@@ -90,6 +90,13 @@ Form surat (`module/letter/form-*.php`) memakai kerangka bersama `_kerangka_atas
 - `vsCari()` menerjemahkan `?id=` di halaman verifikasi menjadi id surat. Link lama `md5(id)` tetap dikenali (surat yang sudah tercetak), tetapi ditandai *legacy* sehingga data klinis disembunyikan.
 - Halaman verifikasi selalu menyamarkan identitas pasien (`vsSamarNama()`, `vsSamarNomor()`); tempat/tanggal lahir dan alamat tidak ditampilkan.
 
+**Aturan halaman cetak** (`module/letter/print/surat-*.php`, berlaku untuk keenam surat):
+- Query selalu dibatasi `pv.id_customer` faskes yang login; surat faskes lain ditolak.
+- Semua isian dicetak lewat `$e()` (`htmlspecialchars` + `ENT_QUOTES`); teks panjang memakai `nl2br($e(...))`.
+- Nama pasien: `patient_name_pcare`, bila kosong `ms_patient.patient_name`. Jenis kelamin L/P ditulis Laki-laki/Perempuan, tanggal memakai `tanggalIndonesia()`.
+- Join `ms_doctor` wajib menyertakan `dc.id_customer = pv.id_customer` (nama dokter bisa sama di faskes lain). Nama di tanda tangan harus dokter pemilik SIP yang dicetak.
+- Kota di tanda tangan dari `faskes_city`; bila kosong hanya tanggal, tanpa kota bawaan.
+
 **Hak akses Surat Sakit:**
 - Admin dan pendaftaran: buat, ubah, cetak, hapus (menu Surat).
 - Dokter, perawat, bidan: buat dan ubah lewat menu Surat Sakit. Tombol Cetak dan Hapus disembunyikan (`SF_SETTING.cetak/hapus`), dan ditolak di server (`suratSakitController.php` DELETE, halaman cetak).
