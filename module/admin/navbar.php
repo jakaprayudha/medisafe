@@ -300,6 +300,7 @@ $dataCust = is_array($dataCust) ? $dataCust : [];
 
                <div class="dropdown-menu dropdown-menu-end shadow border-0">
                   <a class="dropdown-item" href="module/admin/profile">Profile</a>
+                  <a class="dropdown-item" href="module/admin/hrd_saya"><i class="ti ti-user-check me-1"></i>Absensi &amp; Cuti Saya</a>
                   <a class="dropdown-item" href="javascript:;">Pengaturan</a>
                   <div class="dropdown-divider"></div>
                   <a href="" class="dropdown-item text-danger">Logout</a>

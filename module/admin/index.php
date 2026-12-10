@@ -1,6 +1,11 @@
 <?php
 $title = 'Dashboard';
 require '../../controller/view.php';
+// role HRD tidak punya dashboard klinis: langsung ke dashboard HRD
+if (($_SESSION['roles'] ?? '') === 'hrd') {
+  header('Location: hrd_dashboard');
+  exit;
+}
 // Dulu di sini ada COUNT(*) seluruh pasien_visit & SUM seluruh pasien_billing (214 rb+ baris) untuk SEMUA role di tiap
 // buka dashboard, padahal hasilnya ($totalorder, $amount) tidak dipakai di mana pun -> dihapus.
 $idcDash = (int) ($_SESSION['id_customer'] ?? 0);

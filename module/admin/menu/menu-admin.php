@@ -33,6 +33,26 @@
          </ul>
       </li>
 
+      <!-- HRD -->
+      <?php $hrdAktif = str_starts_with(basename($_SERVER['PHP_SELF'] ?? ''), 'hrd_'); ?>
+      <li class="sidebar-item has-sub <?= $hrdAktif ? 'open' : '' ?>">
+         <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
+            <iconify-icon icon="solar:users-group-rounded-bold"></iconify-icon>
+            <span class="hide-menu">HRD</span>
+            <i class="ti ti-chevron-down arrow"></i>
+         </a>
+
+         <ul class="collapse-menu">
+            <li><a href="module/admin/hrd_dashboard">Dashboard HRD</a></li>
+            <li><a href="module/admin/hrd_pegawai">Data Pegawai</a></li>
+            <li><a href="module/admin/hrd_jadwal">Jadwal Shift</a></li>
+            <li><a href="module/admin/hrd_absensi">Absensi</a></li>
+            <li><a href="module/admin/hrd_cuti">Cuti &amp; Izin</a></li>
+            <li><a href="module/admin/hrd_gaji">Penggajian</a></li>
+            <li><a href="module/admin/hrd_saya">Absensi &amp; Cuti Saya</a></li>
+         </ul>
+      </li>
+
       <!-- PENGATURAN -->
       <li class="sidebar-item has-sub">
          <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">

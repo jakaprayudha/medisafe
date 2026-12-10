@@ -500,9 +500,10 @@ require '../../controller/view.php';
       kasir: ['Kasir', '#c27c0e', '#fef5e5', 'fa-cash-register'],
       apoteker: ['Apoteker', '#0d8a5f', '#e3f7ee', 'fa-prescription-bottle-alt'],
       analislab: ['Analis Lab', '#fa5a5a', '#fdede8', 'fa-microscope'],
+      hrd: ['HRD', '#0f766e', '#e6f6f4', 'fa-id-badge'],
       console: ['Console Antrean', '#475569', '#f1f5f9', 'fa-desktop']
     };
-    const ROLE_STAF = ['perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
+    const ROLE_STAF = ['perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'hrd', 'console'];
     const roleInfo = r => ROLE[r] || [r || '-', '#5a6a85', '#eef2f7', 'fa-user'];
 
     let DATA = [];
@@ -660,7 +661,7 @@ require '../../controller/view.php';
         const k = r.roles === 'superadmin' ? 'admin' : r.roles;
         cnt[k] = (cnt[k] || 0) + 1;
       });
-      const urut = ['admin', 'dokter', 'perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'console'];
+      const urut = ['admin', 'dokter', 'perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'hrd', 'console'];
       Object.keys(cnt).forEach(k => {
         if (!urut.includes(k)) urut.push(k);
       });
