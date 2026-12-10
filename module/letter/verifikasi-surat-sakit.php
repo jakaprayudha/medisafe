@@ -22,6 +22,9 @@ require_once '../../database/connect.php';
 */
 
 $idHash = $_GET['id'] ?? '';
+// ?id= -> id surat. QR baru: kode acak (surat_verifikasi); link lama md5(id) tetap dikenali tapi data klinis disembunyikan
+require_once __DIR__ . '/../../utility/verifikasiSurat.php';
+[$idHash, $vsLegacy] = vsCari($koneksi, 'sakit', (string) $idHash);
 
 if (empty($idHash)) {
    $statusValid = false;
@@ -57,7 +60,7 @@ if (empty($idHash)) {
         INNER JOIN ms_patient mp
             ON mp.id_patient = ss.id_patient
 
-        WHERE MD5(ss.id) = ?
+        WHERE ss.id = ?
 
         LIMIT 1
     ");
@@ -136,6 +139,15 @@ if ($statusValid) {
    $tanggal_selesai = '-';
 
    $lama = '-';
+}
+
+// halaman publik: identitas pasien disamarkan; link lama (md5, mudah ditebak) tanpa data klinis
+if ($statusValid) {
+   $namaPasien = vsSamarNama($namaPasien);
+   $nik = vsSamarNomor($nik);
+   $tanggalLahir = VS_DISEMBUNYIKAN;
+   $tempatLahir = $alamat = VS_DISEMBUNYIKAN;
+   if ($vsLegacy) foreach (['keterangan'] as $vsVar) $$vsVar = '-';
 }
 
 ?>

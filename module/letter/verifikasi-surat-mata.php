@@ -28,6 +28,9 @@ require_once '../../database/connect.php';
 */
 
 $idHash = $_GET['id'] ?? '';
+// ?id= -> id surat. QR baru: kode acak (surat_verifikasi); link lama md5(id) tetap dikenali tapi data klinis disembunyikan
+require_once __DIR__ . '/../../utility/verifikasiSurat.php';
+[$idHash, $vsLegacy] = vsCari($koneksi, 'mata', (string) $idHash);
 
 $statusValid = false;
 $dataSurat = null;
@@ -72,7 +75,7 @@ if (!empty($idHash)) {
       INNER JOIN ms_patient mp
          ON mp.id_patient = ss.id_patient
 
-      WHERE MD5(ss.id) = ?
+      WHERE ss.id = ?
 
       LIMIT 1
    ");
@@ -432,6 +435,15 @@ if ($statusValid) {
 
    $kesimpulan = '';
    $rekomendasi = '';
+}
+
+// halaman publik: identitas pasien disamarkan; link lama (md5, mudah ditebak) tanpa data klinis
+if ($statusValid) {
+   $namaPasien = vsSamarNama($namaPasien);
+   $nik = vsSamarNomor($nik); $nomorRM = vsSamarNomor($nomorRM);
+   $tanggalLahir = VS_DISEMBUNYIKAN;
+   $tempatLahir = $alamat = VS_DISEMBUNYIKAN;
+   if ($vsLegacy) foreach (['asamUrat', 'gulaDarah', 'hemoglobin', 'kesimpulan', 'kolesterol', 'nadi', 'pd', 'refraksiOdAdd', 'refraksiOdAxis', 'refraksiOdCyl', 'refraksiOdSph', 'refraksiOsAdd', 'refraksiOsAxis', 'refraksiOsCyl', 'refraksiOsSph', 'rekomendasi', 'respirasi', 'segmenAnteriorOd', 'segmenAnteriorOs', 'segmenPosteriorOd', 'segmenPosteriorOs', 'suhu', 'tekananDarah', 'tioOd', 'tioOs', 'visusOdKoreksiDekat', 'visusOdKoreksiJauh', 'visusOdTanpaDekat', 'visusOdTanpaJauh', 'visusOsKoreksiDekat', 'visusOsKoreksiJauh', 'visusOsTanpaDekat', 'visusOsTanpaJauh'] as $vsVar) $$vsVar = '';
 }
 
 ?>
