@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 11 Desember 2026
+Terakhir diperbarui: 12 Desember 2026
 
 ## Prinsip
 
@@ -35,6 +35,7 @@ Lima formulir terakhir memakai engine catatan generik (tabel `rme_catatan`). Lih
 | Role **Console Antrean** | Master User | Cukup username & password; login langsung ke kiosk; halaman lain dialihkan kembali ke kiosk |
 | Login kiosk 30 hari | Perangkat kiosk | Tetap login walau browser ditutup / PC dimatikan; token dicabut bila password diganti, akun dinonaktifkan, atau dihapus |
 | Panduan suara kiosk | Kiosk | Tombol, huruf keyboard, judul langkah, pesan, dan nomor antrean dibacakan (bahasa Indonesia); bunyi klik; tombol Suara Aktif/Mati |
+| Cetak ulang tiket antrean | Registrasi Poliklinik > menu Aksi | Mencetak tiket 58 mm yang sama dengan kiosk (nomor antrean, nama, poli, dokter); nonaktif bila kunjungan belum punya nomor; tidak tampil untuk kunjungan batal. Tanggal/jam di tiket = waktu cetak |
 
 Lihat [README](../README.md#kiosk-antrean--role-console).
 

@@ -71,6 +71,7 @@ Halaman `module/admisi/counter-ticket` adalah anjungan mandiri pasien (ambil ant
 | Login 30 hari (token) | `utility/kioskSesi.php`, tabel `kiosk_token` (`migrations/20261210_kiosk_token.sql`) |
 | Panduan suara | `assets/js/kioskSuara.js` |
 | Pengalihan role console | `controller/view.php`, `module/admin/sidebar.php` |
+| Tiket antrean (cetak 58 mm) | `module/print/e-ticket-admisi.php`; dipakai kiosk dan aksi "Cetak antrean" di Registrasi Poliklinik (`module/admin/registrasi.php`, iframe tersembunyi `#rgPrintFrame`) |
 
 Alur role `console`:
 1. Admin membuat user role **Console Antrean** di Master User (hanya username & password; nama otomatis "Console Antrean").
