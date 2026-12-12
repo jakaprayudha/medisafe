@@ -1,9 +1,9 @@
-# PRD — Pengembangan Medisafe (RME, Antrean & Surat)
+# PRD — Pengembangan Medisafe (RME, Antrean, Surat & HRD)
 
-Dokumen ini mencatat fitur RME, antrean/kiosk, dan surat yang sudah selesai dan yang direncanakan berikutnya.
+Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 10 Desember 2026
+Terakhir diperbarui: 11 Desember 2026
 
 ## Prinsip
 
@@ -50,6 +50,22 @@ Lihat [README](../README.md#kiosk-antrean--role-console).
 
 Lihat [README](../README.md#surat--verifikasi-qr).
 
+### HRD (versi web)
+
+Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Semua role bisa membuka **Absensi & Cuti Saya** dari menu profil bila akunnya ditautkan ke data pegawai.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Dashboard HRD | HRD > Dashboard HRD | Pegawai aktif, hadir & terjadwal hari ini, cuti menunggu, STR/SIP habis dalam 60 hari |
+| Data pegawai | HRD > Data Pegawai | Identitas, jabatan/unit, status kerja, tautan akun login, STR/SIP, gaji pokok, tunjangan/potongan tetap, kuota cuti. Pegawai berriwayat hanya bisa dinonaktifkan |
+| Jadwal shift | HRD > Jadwal Shift | Master shift (termasuk shift malam lewat tengah malam, toleransi telat), grid bulanan klik-per-sel, isi massal per hari dalam rentang tanggal |
+| Absensi mandiri | Absensi & Cuti Saya | Tombol masuk/pulang; opsional dibatasi IP jaringan klinik. Telat dihitung dari jam masuk shift + toleransi |
+| Absensi (HRD) | HRD > Absensi | Daftar harian + koreksi manual (tercatat di log aktivitas), rekap bulanan (hadir, telat, izin, sakit, cuti, alpa, jam kerja) + CSV, pengaturan IP & kuota cuti bawaan |
+| Cuti & izin | HRD > Cuti & Izin, Absensi & Cuti Saya | Jenis: cuti tahunan, cuti khusus, izin, sakit. Persetujuan HRD; cek saldo cuti tahunan dan tanggal bentrok. Hari dihitung per hari kalender |
+| Penggajian sederhana | HRD > Penggajian | Draft per bulan dari gaji pokok + komponen tetap + rekap kehadiran; ubah per pegawai; finalkan (terkunci); slip cetak & CSV. Pegawai hanya melihat slip miliknya yang sudah final |
+
+Lihat [README](../README.md#hrd).
+
 ## Backlog
 
 Urutan sesuai prioritas yang disarankan.
@@ -94,10 +110,22 @@ Urutan sesuai prioritas yang disarankan.
 #### 8. Monitoring transfusi darah & restrain
 - Hanya bila klinik melakukan tindakan ini. Kandidat jenis baru di engine catatan.
 
+### HRD — tahap berikutnya
+
+#### 9. HRD versi mobile
+- Absen dari aplikasi mobile (lokasi/geofence + foto), memakai API `controller/hrd/hrdController.php` yang sudah ada.
+
+#### 10. Payroll lanjutan
+- Potongan otomatis (alpa, telat), PPh 21, BPJS Kesehatan & Ketenagakerjaan, lembur dari jam kerja, ekspor transfer bank.
+
+#### 11. Kunci halaman per role
+- Saat ini halaman di `module/admin` tidak dibatasi per role (role mana pun bisa membuka lewat URL; pembatasan ada di API). Role `hrd` sebaiknya hanya bisa membuka halaman HRD.
+
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
+- HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.
