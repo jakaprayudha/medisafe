@@ -1373,6 +1373,7 @@ session_write_close();
           <li><a class="dropdown-item screening-btn" href="javascript:;" data-id="${row.id_visit}"><i class="fas fa-heart-pulse me-2 text-danger"></i>${row.tekanan_darah ? 'Ubah' : 'Isi'} vital sign</a></li>
           <li><a class="dropdown-item camera-btn" href="javascript:;" data-id="${row.id_visit}" data-face="${esc(row.patient_face_image || '')}"><i class="fas fa-camera me-2 text-success"></i>${sudahFoto ? 'Ulangi foto' : 'Ambil foto'}</a></li>
           <li><a class="dropdown-item ttd-btn" href="javascript:;" data-id="${row.id_visit}"><i class="fas fa-signature me-2 text-dark"></i>${sudahTtd ? 'Ulangi tanda tangan' : 'Tanda tangan'}</a></li>
+          ${!batal ? `<li><a class="dropdown-item cetak-antrean-btn${row.visit_antrian ? '' : ' disabled'}" href="javascript:;" data-antrian="${esc(row.visit_antrian || '')}" data-nama="${esc(row.patient_name || row.patient_name_pcare || '')}" data-poli="${esc(row.id_poli || '')}" data-dokter="${esc(row.id_doctor || '')}"><i class="fas fa-ticket me-2 text-primary"></i>Cetak antrean${row.visit_antrian ? '' : ' (belum ada nomor)'}</a></li>` : ''}
           <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item dok-btn" href="javascript:;" data-visit="${esc(row.visit_ID)}" data-jenis="sep">${row.ada_sep ? '<i class="fas fa-file-circle-check me-2 text-success"></i>Lihat SEP' : '<i class="fas fa-file-arrow-up me-2 text-info"></i>Upload SEP'}</a></li>
           <li><a class="dropdown-item dok-btn" href="javascript:;" data-visit="${esc(row.visit_ID)}" data-jenis="fkpp">${row.ada_fkpp ? '<i class="fas fa-file-circle-check me-2 text-success"></i>Lihat FKPP' : '<i class="fas fa-file-arrow-up me-2 text-info"></i>Upload FKPP'}</a></li>
@@ -1698,6 +1699,24 @@ session_write_close();
 
     let detailAktif = null;
     $(document).on('click', '.detail-btn', function() { bukaDetail($(this).data('id')); });
+    // cetak ulang tiket antrean (halaman tiket yang sama dengan kiosk), lewat iframe tersembunyi agar tidak membuka tab baru
+    $(document).on('click', '.cetak-antrean-btn', function() {
+      const d = this.dataset;
+      if (!d.antrian) return;
+      const url = 'module/print/e-ticket-admisi.php?' + new URLSearchParams({ no_antrian: d.antrian, layanan: 'Pendaftaran Poliklinik', nama: d.nama, poli: d.poli, dokter: d.dokter, embed: '1', t: Date.now() });
+      let fr = document.getElementById('rgPrintFrame');
+      if (!fr) {
+        fr = document.createElement('iframe');
+        fr.id = 'rgPrintFrame';
+        fr.setAttribute('aria-hidden', 'true');
+        fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        document.body.appendChild(fr);
+      }
+      fr.onload = () => {
+        try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(url.replace('&embed=1', ''), '_blank'); }
+      };
+      fr.src = url;
+    });
     function bukaDetail(id) {
       detailAktif = id;
       const baris = window.table.rows().data().toArray().find(r => r.id_visit === id);

@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -100,6 +100,31 @@ Form surat (`module/letter/form-*.php`) memakai kerangka bersama `_kerangka_atas
 **Hak akses Surat Sakit:**
 - Admin dan pendaftaran: buat, ubah, cetak, hapus (menu Surat).
 - Dokter, perawat, bidan: buat dan ubah lewat menu Surat Sakit. Tombol Cetak dan Hapus disembunyikan (`SF_SETTING.cetak/hapus`), dan ditolak di server (`suratSakitController.php` DELETE, halaman cetak).
+
+## HRD
+
+Modul kepegawaian versi web: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
+
+| Bagian | File |
+|---|---|
+| Tabel, helper, rekap kehadiran | `utility/hrd.php` (`hrdSiapTabel`, `hrdRekap`, `hrdIpDiizinkan`), `migrations/20261211_hrd.sql` |
+| API (semua aksi, JSON) | `controller/hrd/hrdController.php` |
+| Halaman kelola | `module/admin/hrd_dashboard`, `hrd_pegawai`, `hrd_jadwal`, `hrd_absensi`, `hrd_cuti`, `hrd_gaji`, `hrd_slip` (kerangka `_hrd_atas.php` / `_hrd_bawah.php`, JS `assets/js/hrd.js`) |
+| Halaman pegawai | `module/admin/hrd_saya` (link "Absensi & Cuti Saya" di menu profil `navbar.php`) |
+| Menu & role | `menu/menu-hrd.php` (role `hrd`), grup HRD di `menu/menu-admin.php`, `sidebar.php`, role di `userController.php` / `user.php` |
+
+Hak akses:
+- **Kelola** (`HRD_ROLE_KELOLA`): admin, hrd, superadmin, administrator. Halaman kelola mengalihkan role lain ke dashboard; API menolak dengan 403.
+- **Pegawai sendiri**: semua role. Akun harus ditautkan ke data pegawai (`hrd_pegawai.id_user`); sesi hanya menyimpan `uid_user`, jadi `id_user` dicari dari `ms_users`.
+- Role `hrd` yang membuka `module/admin/` dialihkan ke Dashboard HRD.
+
+Aturan perhitungan:
+- **Telat**: jam masuk melewati jam masuk shift + toleransi; menit dihitung dari jam masuk shift. Tanpa jadwal shift, tidak dihitung.
+- **Absen pulang** menutup absen masuk terbuka maksimal 20 jam ke belakang (`HRD_JAM_BUKA_MAKS`), sehingga shift malam tercatat di tanggal masuk.
+- **Alpa**: hari berjadwal (sampai kemarin) tanpa absensi dan tanpa cuti/izin disetujui.
+- **Cuti tahunan**: kuota per pegawai per tahun kalender; pengajuan ditolak bila melebihi sisa (termasuk yang masih menunggu).
+- **Batas IP**: daftar IP/pola `x.x.x.*` di `hrd_setting`. `X-Forwarded-For` hanya dipercaya bila koneksi datang dari alamat privat/lokal (proxy internal), agar tidak bisa dipalsukan.
+- **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
 
 ## Uji
 
