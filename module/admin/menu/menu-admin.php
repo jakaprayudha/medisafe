@@ -115,6 +115,16 @@
             <span class="hide-menu">Monitoring Antrean Online</span>
          </a>
       </li>
+      <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Indikator Mobile JKN') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/admin/kepatuhan_mjkn"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:cellphone-check"></iconify-icon>
+            <span class="hide-menu">Indikator Mobile JKN</span>
+         </a>
+      </li>
       <?php endif; ?>
 
       <li class="sidebar-item">
