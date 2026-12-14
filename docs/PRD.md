@@ -67,6 +67,19 @@ Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Sem
 
 Lihat [README](../README.md#hrd).
 
+### Validasi tanda vital
+
+Tujuan: mencegah salah ketik tanda vital (mis. suhu 365, TD 1200/80, tinggi 1,6) masuk ke rekam medis dan klaim.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Batas wajar (kunci) | Semua form vital sign: registrasi poliklinik/UGD/ranap, pendaftaran & list kunjungan admisi, RME rawat jalan/inap/persalinan, pemeriksaan A/B, triase | Sistole 50–300 & diastole 20–200 mmHg (sistole > diastole), suhu 30–43 °C, nadi 20–250, respirasi 4–80 x/menit, SpO₂ 50–100 %, tinggi 30–250 cm, berat 0,5–350 kg, lingkar perut 20–250 cm |
+| Alert per kolom | Saat kolom ditinggalkan | Kolom merah + pesan di bawahnya + notifikasi. Pesan menjelaskan kesalahan dan memberi saran: koma terlewat (365 → 36,5), meter → cm, gram → kg, TD terbalik, nilai 0 → kosongkan |
+| Simpan ditahan | Tombol Simpan | Daftar semua kesalahan, kursor ke kolom pertama (pindah tab bila perlu). Server juga menolak nilai di luar batas |
+| Keterangan tidak normal | Di bawah kolom | Nilai wajar tapi di luar normal dewasa (mis. demam, hipertensi): keterangan kuning, tetap boleh disimpan |
+
+Catatan: kunjungan lama yang tersimpan dengan nilai tidak wajar (mis. SpO₂ 0) harus dikoreksi atau dikosongkan sebelum form disimpan ulang. Lihat [README](../README.md#validasi-tanda-vital).
+
 ### Status koneksi BPJS
 
 Tujuan: petugas tahu lebih awal bila layanan BPJS (PCare / Antrean) sedang gangguan, sebelum transaksi pasien gagal.
@@ -151,6 +164,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Validasi tanda vital (14 Desember 2026): tanpa migrasi. Batas suhu atas diseragamkan menjadi 43 °C (sebelumnya 45 °C di vital sign registrasi).
 - Status koneksi BPJS (14 Desember 2026): migrasi `20261214_bpjs_status.sql` (tabel `bpjs_status`, `bpjs_status_log`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat pertama dipakai. Indikator hanya muncul bila layanan BPJS aktif dan kredensial PCare/Antrean sudah diisi di Setting BPJS.
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.

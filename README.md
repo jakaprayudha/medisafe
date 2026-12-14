@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -126,6 +126,25 @@ Aturan perhitungan:
 - **Cuti tahunan**: kuota per pegawai per tahun kalender; pengajuan ditolak bila melebihi sisa (termasuk yang masih menunggu).
 - **Batas IP**: daftar IP/pola `x.x.x.*` di `hrd_setting`. `X-Forwarded-For` hanya dipercaya bila koneksi datang dari alamat privat/lokal (proxy internal), agar tidak bisa dipalsukan.
 - **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
+
+## Validasi tanda vital
+
+Batas wajar tanda vital dikunci di browser dan di server.
+
+| Bagian | File |
+|---|---|
+| Batas & cek server | `utility/vitalSign.php` (`VS_BATAS`, `vsCek`, `vsCekSatu`, `vsPisahTd`) |
+| Validasi browser | `assets/js/vitalSign.js`, dimuat global dari `module/admin/library.php` |
+| Endpoint yang menolak | `controller/visit/assesmen.php` (RME rawat jalan/inap/persalinan, pemeriksaan A), `savePemeriksaan.php` (pemeriksaan B), `saveScreening.php` (vital sign registrasi), `controller/ranap/saveTriase.php` |
+
+Cara kerja `vitalSign.js`:
+- Kolom dikenali dari `id`/`name` (tanpa beda huruf besar, `_`, `-`): `suhu`, `nadi`, `respirasi`/`rr`, `saturasi`/`spo2`/`saturasiOksigen`, `sistole`/`sistolik`/`tekananDarahSistole`, `diastole`/`diastolik`/`tekananDarahDiastole`, `tinggi`/`tinggiBadan`/`tinggi_badan`, `berat`/`beratBadan`/`berat_badan`, `lingkarPerut`/`lingkar_perut`, dan kolom teks gabungan `tekanan_darah` ("120/80"). Form baru otomatis ikut bila memakai nama ini.
+- `change`: tandai `is-invalid` + pesan `.vs-pesan` + toast SweetAlert. Saat fokus, atribut `min`/`max` input disamakan dengan batas.
+- Klik tombol (capture phase, sebelum handler jQuery): tombol submit form yang berisi kolom vital, atau tombol bertuliskan/ber-id simpan/save/kirim/submit (lingkup `.modal`, `.tab-pane`, `.card`, `.offcanvas`). Bila ada nilai salah, klik dibatalkan (`stopImmediatePropagation`). Event `submit` juga dicegat.
+- Keterangan "di luar normal dewasa" hanya informasi; dilewati bila halaman punya penanda normal sendiri (`[data-min][data-max]` pada pembungkus, seperti triase).
+- Kecualikan kolom/area/tombol dengan `data-vs-off`, atau tombol dengan `data-vs-lewati`. API: `window.vitalSign.cek(el)`, `.bolehSimpan(lingkup, form)`.
+
+Angka batas ada di dua tempat (`VS_BATAS` di PHP dan `BATAS` di JS); ubah keduanya bersamaan.
 
 ## Status koneksi BPJS
 
