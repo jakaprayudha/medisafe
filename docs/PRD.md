@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 14 Desember 2026
+Terakhir diperbarui: 14 Desember 2026 (indikator Mobile JKN)
 
 ## Prinsip
 
@@ -66,6 +66,18 @@ Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Sem
 | Penggajian sederhana | HRD > Penggajian | Draft per bulan dari gaji pokok + komponen tetap + rekap kehadiran; ubah per pegawai; finalkan (terkunci); slip cetak & CSV. Pegawai hanya melihat slip miliknya yang sudah final |
 
 Lihat [README](../README.md#hrd).
+
+### Indikator kepatuhan: antrean Mobile JKN
+
+Indikator BPJS (dipantau di aplikasi Assist): persentase pasien yang mengambil antrean lewat aplikasi Mobile JKN dari total kunjungan. Target saat ini minimal 30%.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Indikator utama | Admin: Indikator Mobile JKN (di bawah Monitoring Antrean Online, hanya bila layanan BPJS aktif) | Persentase bulan terpilih, **merah** bila di bawah target, **hijau** bila tercapai. Bila belum tercapai: jumlah kunjungan Mobile JKN yang masih dibutuhkan |
+| Rincian | Halaman yang sama | Antrean Mobile JKN, total kunjungan, daftar di loket, kunjungan peserta BPJS; tabel per hari dan per poli; tren 12 bulan (klik batang untuk membuka bulannya) |
+| Atur target | Tombol Atur Target (admin, superadmin, administrator) | Target 1–100% per faskes, bawaan 30%. Pembagi: semua kunjungan rawat jalan (bawaan) atau hanya peserta BPJS. Perubahan tercatat di log aktivitas |
+
+Aturan hitung: pembilang = kunjungan dengan antrean dari Mobile JKN; pembagi = kunjungan rawat jalan periode yang sama; kunjungan batal dan rawat inap tidak dihitung. Angka resmi tetap dari BPJS; halaman ini untuk pemantauan harian. Superadmin bisa memilih faskes.
 
 ### Validasi tanda vital
 
@@ -164,6 +176,8 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Indikator Mobile JKN (14 Desember 2026): migrasi `20261215_kepatuhan_target.sql` (tabel `kepatuhan_target`) **belum** dijalankan di produksi. Tanpa migrasi halaman tetap jalan dengan target bawaan 30%; tabel dibuat otomatis saat target pertama kali disimpan.
+- Bundle Klaim v2 (14 Desember 2026): tanggal keluar di sampul kini diambil dari resume medis (tanggal + jam pulang), sama dengan cetakan resume v2; bila resume belum diisi, memakai tanggal keluar kunjungan. Sebelumnya kosong bila status pulang ranap belum diproses. Tanpa migrasi.
 - Validasi tanda vital (14 Desember 2026): tanpa migrasi. Batas suhu atas diseragamkan menjadi 43 °C (sebelumnya 45 °C di vital sign registrasi).
 - Status koneksi BPJS (14 Desember 2026): migrasi `20261214_bpjs_status.sql` (tabel `bpjs_status`, `bpjs_status_log`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat pertama dipakai. Indikator hanya muncul bila layanan BPJS aktif dan kredensial PCare/Antrean sudah diisi di Setting BPJS.
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.

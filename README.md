@@ -127,6 +127,27 @@ Aturan perhitungan:
 - **Batas IP**: daftar IP/pola `x.x.x.*` di `hrd_setting`. `X-Forwarded-For` hanya dipercaya bila koneksi datang dari alamat privat/lokal (proxy internal), agar tidak bisa dipalsukan.
 - **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
 
+## Indikator Mobile JKN
+
+Persentase kunjungan yang antreannya diambil lewat Mobile JKN terhadap target BPJS (bawaan 30%).
+
+| Bagian | File |
+|---|---|
+| API (JSON) | `controller/kepatuhan/kepatuhanController.php` |
+| Halaman | `module/admin/kepatuhan_mjkn` (menu di `menu/menu-admin.php`, dalam blok `$layananBpjs`) |
+| Tabel target | `migrations/20261215_kepatuhan_target.sql` (`kepatuhan_target`, PK `id_customer` + `kode`, kode `mjkn`) |
+
+Aksi API (role admin, superadmin, administrator; superadmin boleh `id_customer`):
+- `GET ?aksi=data&bulan=YYYY-MM[&pembagi=semua|bpjs]`: ringkasan (`mjkn`, `total`, `persen`, `tercapai`, `kurang`), `harian`, `poli`, `tren` 12 bulan, dan target.
+- `POST aksi=target, target (1–100), pembagi`: simpan target; tabel dibuat otomatis bila belum ada. Membaca data tidak pernah membuat tabel (tanpa tabel = target bawaan).
+- `GET ?aksi=faskes`: daftar faskes untuk superadmin.
+
+Aturan hitung:
+- Pembilang: `pasien_visit.created_user = 'MobileJKN'` (diisi `controller/wsfktp/service/antrean.php` saat antrean diambil dari Mobile JKN).
+- Pembagi: kunjungan faskes pada periode, `visit_status <> 99`, `source_hub <> 'Rawat Inap'`. Mode `bpjs`: hanya `id_provider = 1` atau `created_user` MobileJKN / JKNOnsite / JKNSehat (kunjungan Mobile JKN tidak menyimpan `id_provider`).
+- `kurang` = ceil(target × total / 100) − mjkn: tambahan kunjungan Mobile JKN dari total yang sama agar target tercapai.
+- `tercapai` = persen ≥ target.
+
 ## Validasi tanda vital
 
 Batas wajar tanda vital dikunci di browser dan di server.
