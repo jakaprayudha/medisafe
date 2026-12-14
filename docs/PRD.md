@@ -1,9 +1,9 @@
-# PRD — Pengembangan Medisafe (RME, Antrean, Surat & HRD)
+# PRD — Pengembangan Medisafe (RME, Antrean, Surat, HRD & BPJS)
 
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 12 Desember 2026
+Terakhir diperbarui: 14 Desember 2026
 
 ## Prinsip
 
@@ -67,6 +67,21 @@ Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Sem
 
 Lihat [README](../README.md#hrd).
 
+### Status koneksi BPJS
+
+Tujuan: petugas tahu lebih awal bila layanan BPJS (PCare / Antrean) sedang gangguan, sebelum transaksi pasien gagal.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Indikator di navbar | Semua halaman (navbar) | Label **BPJS**: hijau (normal), kuning (lambat), merah (gangguan). Klik untuk ke halaman status. Tersembunyi bila layanan BPJS dinonaktifkan (klinik umum) atau kredensial belum diisi |
+| Halaman status | Admin: Pengaturan > Status Koneksi BPJS; Pendaftaran: menu sidebar | Kartu per layanan (status, waktu respons, kode, pesan, terakhir dicek), tombol **Cek Sekarang**, riwayat pengecekan + ringkasan 24 jam, tips penanganan. Refresh otomatis tiap 60 detik |
+| Pengecekan | Server | PCare: referensi dokter. Antrean: referensi poli hari ini. Hasil disimpan per faskes dan dipakai ulang selama 5 menit, jadi banyak pengguna tidak menambah beban ke BPJS |
+| Klasifikasi | Server | **Normal**: respons sukses (termasuk "data tidak ada"). **Lambat**: sukses tapi > 5 detik. **Gangguan**: timeout, DNS/koneksi gagal, HTTP 5xx, kredensial/signature ditolak (dengan petunjuk penyebab, mis. jam server tidak sinkron) |
+
+Batasan: memantau ketersediaan layanan, bukan setiap transaksi. **Cek Sekarang** paling cepat sekali per 30 detik per faskes. Riwayat disimpan 30 hari.
+
+Lihat [README](../README.md#status-koneksi-bpjs).
+
 ## Backlog
 
 Urutan sesuai prioritas yang disarankan.
@@ -122,11 +137,20 @@ Urutan sesuai prioritas yang disarankan.
 #### 11. Kunci halaman per role
 - Saat ini halaman di `module/admin` tidak dibatasi per role (role mana pun bisa membuka lewat URL; pembatasan ada di API). Role `hrd` sebaiknya hanya bisa membuka halaman HRD.
 
+### BPJS — tahap berikutnya
+
+#### 12. Catat kegagalan transaksi nyata
+- Selain pengecekan berkala, catat error dari transaksi PCare/Antrean yang sebenarnya (kunjungan, pendaftaran, task ID) ke riwayat status, agar gangguan pada endpoint tertentu ikut terlihat.
+
+#### 13. Ambang & notifikasi
+- Ambang "lambat" bisa diatur per layanan (saat ini 5 detik), dan notifikasi ke admin bila gangguan berlangsung lebih dari beberapa menit.
+
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Status koneksi BPJS (14 Desember 2026): migrasi `20261214_bpjs_status.sql` (tabel `bpjs_status`, `bpjs_status_log`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat pertama dipakai. Indikator hanya muncul bila layanan BPJS aktif dan kredensial PCare/Antrean sudah diisi di Setting BPJS.
 - Kiosk: login sekali dengan akun console di perangkat kiosk, lalu jadikan `/module/admisi/counter-ticket` halaman awal browser. Jangan pakai mode incognito / pembersih cookie. Untuk suara, pakai Chrome dan pastikan suara Bahasa Indonesia terpasang.
 - Server: `$public_pages` di `database/connect.php` harus berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.
