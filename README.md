@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -126,6 +126,30 @@ Aturan perhitungan:
 - **Cuti tahunan**: kuota per pegawai per tahun kalender; pengajuan ditolak bila melebihi sisa (termasuk yang masih menunggu).
 - **Batas IP**: daftar IP/pola `x.x.x.*` di `hrd_setting`. `X-Forwarded-For` hanya dipercaya bila koneksi datang dari alamat privat/lokal (proxy internal), agar tidak bisa dipalsukan.
 - **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
+
+## Status koneksi BPJS
+
+Indikator di navbar dan halaman cek untuk mengetahui apakah PCare / Antrean BPJS sedang normal, lambat, atau gangguan.
+
+| Bagian | File |
+|---|---|
+| Pengecekan, cache, riwayat | `utility/bpjsStatus.php` (`bsStatus`, `bsCekPcare`, `bsCekAntrol`, `bsPanggil`), `migrations/20261214_bpjs_status.sql` |
+| API (JSON) | `controller/master/bpjsStatusController.php` |
+| Halaman status | `module/admin/bpjs_status` (menu Pengaturan di `menu/menu-admin.php`, sidebar `menu/menu-admisi.php`) |
+| Indikator navbar | `module/admin/navbar.php` (`#bpjsNavItem`, `window.bpjsStatusNavbar`) |
+
+Aksi API:
+- `GET ?aksi=status`: status terakhir; dicek ulang ke BPJS bila hasil tersimpan lebih tua dari 5 menit (`BS_CACHE_DETIK`).
+- `POST ?aksi=cek`: paksa cek ulang, tapi hanya bila pengecekan terakhir ≥ 30 detik lalu (`diperiksa_ulang` menunjukkan apakah benar dicek).
+- `GET ?aksi=riwayat`: 100 pengecekan terakhir + ringkasan 24 jam.
+
+Cara kerja:
+- Endpoint uji: PCare `dokter/0/1`, Antrean `ref/poli/tanggal/{hari ini}`, memakai kredensial `setting_pcare` / `setting_antrol` faskes yang login. Kredensial tidak pernah dikirim ke browser.
+- Satu faskes dicek oleh satu request saja (`GET_LOCK`), hasil di `bpjs_status`, riwayat di `bpjs_status_log` (dibersihkan setelah 30 hari).
+- Klasifikasi: sukses = PCare kode 200/201, Antrean kode 200, atau pesan "data tidak ada". Lambat = sukses > 5000 ms. Gangguan = curl timeout/DNS/koneksi, HTTP 5xx, atau kode lain (pesan diberi petunjuk bila terkait autentikasi/timestamp).
+- Timeout per layanan 12 detik (`BS_TIMEOUT`); saat BPJS mati total, satu pengecekan bisa memakan ±24 detik. Sesi dilepas (`session_write_close`) sebelum cek agar halaman lain tidak ikut tertahan.
+- Navbar menyimpan hasil di `sessionStorage` 60 detik dan memanggil ulang tiap 5 menit. Disembunyikan bila `bpjsAktif()` false atau kredensial belum lengkap.
+- Akses: semua role yang login.
 
 ## Uji
 
