@@ -62,7 +62,8 @@
          </a>
 
          <ul class="collapse-menu">
-            <?php if ($layananBpjs ?? true): ?><li><a href="module/admin/setting_bpjs">Integrasi BPJS</a></li><?php endif; ?>
+            <?php if ($layananBpjs ?? true): ?><li><a href="module/admin/setting_bpjs">Integrasi BPJS</a></li>
+            <li><a href="module/admin/bpjs_status">Status Koneksi BPJS</a></li><?php endif; ?>
             <li><a href="module/admin/setting_satusehat">Integrasi Satu Sehat</a></li>
             <li><a href="module/admin/setting_faskes">Faskes</a></li>
             <li><a href="module/admin/setting_margin">Margin Farmasi</a></li>

@@ -49,6 +49,12 @@
               <span class="hide-menu">MobileJKN</span>
            </a>
         </li>
+        <li class="sidebar-item">
+           <a class="sidebar-link <?= ($title ?? '') === 'Status Koneksi BPJS' ? 'active' : '' ?>" href="module/admin/bpjs_status" aria-expanded="false">
+              <iconify-icon icon="solar:plug-circle-linear"></iconify-icon>
+              <span class="hide-menu">Status Koneksi BPJS</span>
+           </a>
+        </li>
         <?php endif; ?>
 
         <!-- <li class="sidebar-item">
