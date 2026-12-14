@@ -171,6 +171,17 @@ $dataCust = is_array($dataCust) ? $dataCust : [];
       display: flex;
       align-items: center;
    }
+   /* indikator koneksi BPJS (utility/bpjsStatus.php) */
+   .bpjs-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid #e5e7eb; background: #fff; color: #475569; white-space: nowrap; }
+   .bpjs-pill:hover { background: #f8fafc; color: #1e293b; }
+   .bpjs-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+   .bpjs-pill.ok .dot { background: #16a34a; }
+   .bpjs-pill.lambat { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+   .bpjs-pill.lambat .dot { background: #f59e0b; }
+   .bpjs-pill.error { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
+   .bpjs-pill.error .dot { background: #dc2626; animation: bpjsKedip 1.2s infinite; }
+   .bpjs-pill.memeriksa .dot { background: #60a5fa; animation: bpjsKedip 1s infinite; }
+   @keyframes bpjsKedip { 50% { opacity: .25; } }
 </style>
 <header class="app-header">
    <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm px-3">
@@ -261,6 +272,13 @@ $dataCust = is_array($dataCust) ? $dataCust : [];
                   <li><a class="dropdown-item" href="javascript:;">Surat Baru</a></li>
                </ul>
             </li> -->
+
+            <!-- STATUS KONEKSI BPJS: disembunyikan bila faskes tidak memakai BPJS -->
+            <li class="nav-item d-none" id="bpjsNavItem">
+               <a href="module/admin/bpjs_status" class="bpjs-pill" id="bpjsPill" title="Status koneksi BPJS">
+                  <span class="dot"></span><span id="bpjsPillTeks">BPJS</span>
+               </a>
+            </li>
 
             <!-- NOTIF -->
             <li class="nav-item">
@@ -1210,4 +1228,40 @@ $dataCust = is_array($dataCust) ? $dataCust : [];
 
 
    });
+</script>
+<script>
+   // indikator koneksi BPJS di navbar: status tersimpan di server (diperiksa ulang tiap 5 menit per faskes),
+   // di browser disimpan 60 detik agar pindah halaman tidak selalu memanggil server
+   (function() {
+      const item = document.getElementById('bpjsNavItem');
+      if (!item) return;
+      const pill = document.getElementById('bpjsPill'), teks = document.getElementById('bpjsPillTeks');
+      const LABEL = { ok: 'BPJS normal', lambat: 'BPJS lambat', error: 'BPJS gangguan', memeriksa: 'Cek BPJS…' };
+      function tampil(d) {
+         if (!d || !d.success || !d.dipakai) { item.classList.add('d-none'); return; }
+         item.classList.remove('d-none');
+         pill.className = 'bpjs-pill ' + d.ringkas;
+         teks.textContent = LABEL[d.ringkas] || 'BPJS';
+         pill.title = (d.layanan || []).filter(l => l.status !== 'belum_diatur')
+            .map(l => `${l.nama}: ${l.status === 'ok' ? 'normal' : l.status}${l.ms != null ? ' (' + l.ms + ' ms)' : ''} - ${l.pesan}`).join('\n') + '\nKlik untuk detail & cek ulang';
+      }
+      function muat(paksa) {
+         const kunci = 'bpjsStatus';
+         try {
+            const c = JSON.parse(sessionStorage.getItem(kunci) || 'null');
+            if (!paksa && c && Date.now() - c.t < 60000) { tampil(c.d); return; }
+         } catch (e) {}
+         fetch('controller/master/bpjsStatusController.php?aksi=status', { cache: 'no-store', credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(d => {
+               tampil(d);
+               try { sessionStorage.setItem(kunci, JSON.stringify({ t: d.ringkas === 'memeriksa' ? 0 : Date.now(), d })); } catch (e) {}
+               if (d.ringkas === 'memeriksa') setTimeout(() => muat(true), 15000); // pemeriksaan sedang berjalan di permintaan lain
+            })
+            .catch(() => {});
+      }
+      window.bpjsStatusNavbar = { muat, tampil };
+      muat(false);
+      setInterval(() => muat(true), 5 * 60 * 1000);
+   })();
 </script>
