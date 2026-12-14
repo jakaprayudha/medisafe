@@ -18,7 +18,7 @@ $no = trim((string) ($_GET['no'] ?? ''));
 $rm = trim((string) ($_GET['rm'] ?? ''));
 if (isset($_POST['simpan_pemeriksaan'])) {
   // kembali ke halaman ini (refresh tidak mengirim ulang form); menu persalinan tetap
-  header('Location: rme_persalinan?' . http_build_query(['no' => $no, 'rm' => $rm, 'rme' => 'c', 'menu' => 'persalinan', 'simpan' => !empty($asesmenTersimpan) ? 'ok' : 'gagal']), true, 303);
+  header('Location: rme_persalinan?' . http_build_query(['no' => $no, 'rm' => $rm, 'rme' => 'c', 'menu' => 'persalinan', 'simpan' => !empty($asesmenTersimpan) ? 'ok' : 'gagal'] + (empty($asesmenTersimpan) && !empty($asesmenPesan) ? ['pesan' => mb_substr($asesmenPesan, 0, 500)] : [])), true, 303);
   exit;
 }
 
@@ -52,6 +52,7 @@ if (!empty($data['patient_datebirth']) && ($lahir = date_create(substr((string) 
 }
 $kodeSekunder = array_values(array_filter(array_map('trim', explode(',', (string) ($data['diagnosa_sekunder'] ?? ''))), 'strlen'));
 $statusSimpan = $_GET['simpan'] ?? '';
+$pesanSimpan = mb_substr((string) ($_GET['pesan'] ?? ''), 0, 500);
 ?>
 <!doctype html>
 <html lang="id">
@@ -282,9 +283,9 @@ $statusSimpan = $_GET['simpan'] ?? '';
   <script>
     (function() {
       const form = document.getElementById('formPemeriksaan');
-      const statusSimpan = <?= json_encode($statusSimpan) ?>;
+      const statusSimpan = <?= json_encode($statusSimpan) ?>, pesanSimpan = <?= json_encode($pesanSimpan, JSON_HEX_TAG) ?>;
       if (statusSimpan) {
-        Swal.fire(statusSimpan === 'ok' ? { icon: 'success', title: 'Pemeriksaan disimpan', timer: 1500, showConfirmButton: false } : { icon: 'error', title: 'Gagal menyimpan pemeriksaan', text: 'Data kunjungan/pasien tidak ditemukan untuk faskes ini.' });
+        Swal.fire(statusSimpan === 'ok' ? { icon: 'success', title: 'Pemeriksaan disimpan', timer: 1500, showConfirmButton: false } : { icon: 'error', title: 'Gagal menyimpan pemeriksaan', text: pesanSimpan || 'Data kunjungan/pasien tidak ditemukan untuk faskes ini.' });
         const u = new URL(location.href); u.searchParams.delete('simpan'); history.replaceState(null, '', u);
       }
       if (!form) return;

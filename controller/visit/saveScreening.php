@@ -15,6 +15,7 @@ header('Content-Type: application/json; charset=utf-8');
 include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/visitGuard.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/vitalSign.php';
 
 function scJawab(array $d, int $kode = 200): void
 {
@@ -34,7 +35,7 @@ if ((int) $kunj['visit_status'] === 99) scJawab(['status' => 'error', 'message' 
 const SC_ANGKA = [
    'sistole' => ['sistole', 50, 300, 'Sistole', 0],
    'diastole' => ['diastole', 20, 200, 'Diastole', 0],
-   'suhu' => ['suhu', 30, 45, 'Suhu', 1],
+   'suhu' => ['suhu', 30, 43, 'Suhu', 1],
    'nadi' => ['nadi', 20, 250, 'Nadi', 0],
    'respirasi' => ['respirasi', 4, 80, 'Respirasi', 0],
    'saturasi' => ['saturasi', 50, 100, 'Saturasi', 0],
@@ -73,8 +74,8 @@ foreach (SC_ANGKA as $k => [$kol, $min, $max, $label, $dec]) {
       $angka[$k] = null;
       continue;
    }
-   if (!is_numeric($v) || (float) $v < $min || (float) $v > $max) {
-      $salah[] = "$label harus antara $min dan $max";
+   if (($p = vsCekSatu($k, $v)) !== null) {
+      $salah[] = $p;
       continue;
    }
    $angka[$k] = $dec ? round((float) $v, $dec) : (int) round((float) $v);

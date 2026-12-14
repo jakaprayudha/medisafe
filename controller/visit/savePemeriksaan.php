@@ -2,6 +2,7 @@
 include '../../database/connect.php'; // file koneksi
 require_once __DIR__ . '/../../utility/visitGuard.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/vitalSign.php';
 
 /** Daftar anamnesa / terapi terstruktur satu kunjungan (untuk log sebelum/sesudah). */
 function spDaftar(mysqli $db, string $tabel, string $kolomId, string $no): array
@@ -32,6 +33,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
    $bmi_ket = $_POST['bmi_ket'];
    $diagnosa = $_POST['diagnosa'];
    $anamnesa_text = $_POST['anamnesa_text'];
+
+   $vsSalah = vsCek(['tekanan_darah' => $tekanan_darah, 'suhu' => $suhu, 'nadi' => $nadi, 'respirasi' => $respirasi, 'tinggi' => $tinggi, 'berat' => $berat]);
+   if ($vsSalah) {
+      // status 200 agar pesannya tampil di handler success pemeriksaan_b
+      echo json_encode(['status' => 'error', 'message' => implode(' ', $vsSalah)], JSON_UNESCAPED_UNICODE);
+      exit;
+   }
 
    // hanya kunjungan faskes sesi (dulu kunjungan faskes mana pun bisa diubah lewat nomor_visit)
    visitGuard($koneksi, 'visit_ID', $nomor_visit);

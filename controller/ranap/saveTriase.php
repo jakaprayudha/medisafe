@@ -7,6 +7,7 @@
  */
 require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/vitalSign.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function balas(int $kode, string $status, string $pesan): void
@@ -41,6 +42,8 @@ $jam = $teks('jam_masuk', 8);
 if ($jam !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $jam)) balas(422, 'error', 'Jam masuk tidak valid.');
 $td = $teks('tekanan_darah', 20);
 if ($td !== '' && !preg_match('/^\d{2,3}\/\d{2,3}$/', $td)) balas(422, 'error', 'Tekanan darah harus berformat sistol/diastol, mis. 120/80.');
+// batas wajar bersama (utility/vitalSign.php)
+if ($vsSalah = vsCek(['tekanan_darah' => $td, 'nadi' => $d['nadi'] ?? '', 'respirasi' => $d['rr'] ?? '', 'suhu' => $d['suhu'] ?? '', 'saturasi' => $d['spo2'] ?? ''])) balas(422, 'error', implode(' ', $vsSalah));
 $nadi = $angka('nadi', 0, 300, 'Nadi');
 $rr = $angka('rr', 0, 100, 'Respirasi');
 $suhu = $angka('suhu', 25, 45, 'Suhu');
