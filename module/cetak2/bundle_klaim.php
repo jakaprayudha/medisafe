@@ -115,6 +115,9 @@ $tambahan = bkSatu($koneksi, "SELECT v.visit_date_out, v.diagnosa_utama, v.diagn
 $ranap = bkSatu($koneksi, "SELECT pr.ranap_date, r.room_name, b.bed_name FROM permintaan_ranap pr
    LEFT JOIN ms_room r ON r.id_room = pr.id_room LEFT JOIN ms_room_bed b ON b.id_bed = pr.id_bed
    WHERE pr.visit_ID_inpatient = ? ORDER BY pr.id_ranap DESC LIMIT 1", 's', [$visit]) ?? [];
+// tanggal pulang di resume medis (sama dengan sumber cetakan resume v2); visit_date_out sering kosong
+// karena baru terisi saat status pulang ranap diproses
+$resumePulang = bkSatu($koneksi, "SELECT tanggal_pulang, jam_pulang FROM resume_medis WHERE visit_ID = ? ORDER BY id_resume DESC LIMIT 1", 's', [$visit]) ?? [];
 if ($rm === '') $rm = (string) ($kunj['nomor_rm'] ?? '');
 
 // formulir model 1 membaca id_patient dari $_GET
@@ -332,7 +335,9 @@ if ($diag !== '' && !str_contains($diag, ' - ')) {
    $diag = trim(preg_split('/\s*;\s*/', $diag)[0]);
 }
 $ruang = trim(($ranap['room_name'] ?? '') . (!empty($ranap['bed_name']) ? ' / ' . $ranap['bed_name'] : ''));
-$keluar = trim((string) ($tambahan['visit_date_out'] ?? ''));
+$keluar = trim((string) ($resumePulang['tanggal_pulang'] ?? ''));
+if ($keluar === '' || str_starts_with($keluar, '0000')) $keluar = trim((string) ($tambahan['visit_date_out'] ?? ''));
+if (str_starts_with($keluar, '0000')) $keluar = '';
 
 $pasien = [
    ['Nama pasien', $kunj['patient_name'] ?? ''],
@@ -344,7 +349,7 @@ $pasien = [
    ['No. kunjungan', $visit],
    ['Penjamin', $tambahan['provider_name'] ?? ''],
    ['Tanggal masuk', $tglId($ranap['ranap_date'] ?? $kunj['visit_date'] ?? '')],
-   ['Tanggal keluar', $keluar !== '' ? $tglId($keluar) : ''],
+   ['Tanggal keluar', $keluar !== '' ? trim($tglId($keluar) . (!empty($resumePulang['tanggal_pulang']) && $keluar === trim((string) $resumePulang['tanggal_pulang']) ? ' ' . substr((string) ($resumePulang['jam_pulang'] ?? ''), 0, 5) : '')) : ''],
    ['Ruang / bed', $ruang],
    ['DPJP', $kunj['id_doctor'] ?? ''],
    ['Diagnosa utama', $diag],
