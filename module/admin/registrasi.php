@@ -898,7 +898,7 @@ session_write_close();
               </div>
               <div class="vs-field">
                 <label class="form-label" for="suhu">Suhu <span class="text-danger">*</span></label>
-                <div class="input-group input-group-sm"><input type="number" inputmode="decimal" step="0.1" id="suhu" class="form-control" placeholder="36.5" data-min="30" data-max="45" data-label="Suhu" required><span class="input-group-text">°C</span></div>
+                <div class="input-group input-group-sm"><input type="number" inputmode="decimal" step="0.1" id="suhu" class="form-control" placeholder="36.5" data-min="30" data-max="43" data-label="Suhu" required><span class="input-group-text">°C</span></div>
               </div>
               <div class="vs-field">
                 <label class="form-label" for="respirasi">Respirasi <span class="text-danger">*</span></label>

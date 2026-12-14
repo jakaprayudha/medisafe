@@ -26,7 +26,7 @@ require '../../controller/visit/assesmen.php';
 $no = (string) ($_GET['no'] ?? '');
 $rm = (string) ($_GET['rm'] ?? '');
 if (isset($_POST['simpan_pemeriksaan'])) {
-  $tujuan = 'rme_inap?' . http_build_query(['no' => $no, 'rm' => $rm, 'rme' => $_GET['rme'] ?? 'c', 'simpan' => !empty($asesmenTersimpan) ? 'ok' : 'gagal']);
+  $tujuan = 'rme_inap?' . http_build_query(['no' => $no, 'rm' => $rm, 'rme' => $_GET['rme'] ?? 'c', 'simpan' => !empty($asesmenTersimpan) ? 'ok' : 'gagal'] + (empty($asesmenTersimpan) && !empty($asesmenPesan) ? ['pesan' => mb_substr($asesmenPesan, 0, 500)] : []));
   header('Location: ' . $tujuan, true, 303);
   exit;
 }
@@ -57,6 +57,7 @@ $pilihan = function (array $opsi, ?string $nilai) use ($h) {
 };
 $kodeSekunder = array_values(array_filter(array_map('trim', explode(',', (string) ($data['diagnosa_sekunder'] ?? ''))), 'strlen'));
 $statusSimpan = $_GET['simpan'] ?? '';
+$pesanSimpan = mb_substr((string) ($_GET['pesan'] ?? ''), 0, 500);
 ?>
 <!doctype html>
 <html lang="id">
@@ -283,9 +284,9 @@ $statusSimpan = $_GET['simpan'] ?? '';
   <script>
     (function() {
       const form = document.getElementById('formPemeriksaan');
-      const statusSimpan = <?= json_encode($statusSimpan) ?>;
+      const statusSimpan = <?= json_encode($statusSimpan) ?>, pesanSimpan = <?= json_encode($pesanSimpan, JSON_HEX_TAG) ?>;
       if (statusSimpan) {
-        Swal.fire(statusSimpan === 'ok' ? { icon: 'success', title: 'Pemeriksaan disimpan', timer: 1500, showConfirmButton: false } : { icon: 'error', title: 'Gagal menyimpan pemeriksaan' });
+        Swal.fire(statusSimpan === 'ok' ? { icon: 'success', title: 'Pemeriksaan disimpan', timer: 1500, showConfirmButton: false } : { icon: 'error', title: 'Gagal menyimpan pemeriksaan', text: pesanSimpan || undefined });
         const u = new URL(location.href); u.searchParams.delete('simpan'); history.replaceState(null, '', u);
       }
       if (!form) return;

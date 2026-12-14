@@ -1,6 +1,7 @@
 <?php
 require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
+require_once __DIR__ . '/../../utility/vitalSign.php';
 
 if (isset($_POST['simpan_pemeriksaan'])) {
 
@@ -25,6 +26,16 @@ if (isset($_POST['simpan_pemeriksaan'])) {
    $asesmenAda = (bool) $cekAsesmen->get_result()->fetch_row();
    $cekAsesmen->close();
    $asLama = $asesmenAda ? logAmbilBaris($koneksi, 'pasien_visit', 'visit_ID', $nomor_visit) : null;
+   // nilai tanda vital di luar batas wajar ditolak (lihat utility/vitalSign.php)
+   $asesmenPesan = $asesmenAda ? '' : 'Data kunjungan/pasien tidak ditemukan untuk faskes ini.';
+   $vsSalah = vsCek([
+      'tekanan_darah' => $in('tekanan_darah'), 'suhu' => $in('suhu'), 'nadi' => $in('nadi'), 'respirasi' => $in('respirasi'),
+      'tinggi' => $in('tinggi'), 'berat' => $in('berat'), 'saturasi' => $in('saturasi'),
+   ]);
+   if ($vsSalah) {
+      $asesmenAda = false;
+      $asesmenPesan = implode(' ', $vsSalah);
+   }
 
 
    $stmt = $koneksi->prepare("UPDATE pasien_visit SET
@@ -96,7 +107,8 @@ if (isset($_POST['simpan_pemeriksaan'])) {
       ['tipe' => 'asesmen', 'label' => 'Asesmen · ' . ($asLama['patient_name_pcare'] ?? ''), 'visit_ID' => $nomor_visit], 'Asesmen / pemeriksaan disimpan');
    // halaman yang mendefinisikan ASESMEN_TANPA_ALERT menampilkan notifikasinya sendiri (tanpa <script> sebelum <!doctype>)
    if (!defined('ASESMEN_TANPA_ALERT')) {
-      echo $asesmenTersimpan ? "<script>alert('Pemeriksaan berhasil disimpan');</script>" : "<script>alert('Gagal menyimpan');</script>";
+      echo $asesmenTersimpan ? "<script>alert('Pemeriksaan berhasil disimpan');</script>"
+         : '<script>alert(' . json_encode('Gagal menyimpan' . ($asesmenPesan !== '' ? ":\n" . $asesmenPesan : ''), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) . ');</script>';
    }
 
    $stmt->close();

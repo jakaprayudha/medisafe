@@ -19,6 +19,8 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous"></script> -->
 <!-- Socket -->
 <script src="controller/socket/socket.js"></script>
+<!-- Validasi batas wajar tanda vital (semua form vital sign) -->
+<script src="assets/js/vitalSign.js?v=1"></script>
 <?php require __DIR__ . '/../../assets/template/copyright.php'; ?>
 <script>
    // posisi gulir sidebar dipertahankan antar halaman (dulu selalu kembali ke atas lalu meloncat ke menu aktif)
