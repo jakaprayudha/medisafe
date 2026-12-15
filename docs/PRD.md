@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 14 Desember 2026 (indikator Mobile JKN)
+Terakhir diperbarui: 15 Desember 2026
 
 ## Prinsip
 
@@ -176,6 +176,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Resume Medis v2 (15 Desember 2026): diagnosa masuk di cetakan kini diambil dari diagnosa kunjungan; sebelumnya tercetak sama dengan diagnosa utama setelah resume disimpan, dan kosong bila resume belum diisi. No. RM juga tidak lagi kosong untuk pasien tanpa data triase. Data tersimpan tidak berubah: resume lama cukup dicetak ulang. Tanpa migrasi.
 - Indikator Mobile JKN (14 Desember 2026): migrasi `20261215_kepatuhan_target.sql` (tabel `kepatuhan_target`) sudah dijalankan di produksi. Target bawaan 30% berlaku sampai admin faskes mengubahnya.
 - Bundle Klaim v2 (14 Desember 2026): tanggal keluar di sampul kini diambil dari resume medis (tanggal + jam pulang), sama dengan cetakan resume v2; bila resume belum diisi, memakai tanggal keluar kunjungan. Sebelumnya kosong bila status pulang ranap belum diproses. Tanpa migrasi.
 - Validasi tanda vital (14 Desember 2026): tanpa migrasi. Batas suhu atas diseragamkan menjadi 43 °C (sebelumnya 45 °C di vital sign registrasi).
