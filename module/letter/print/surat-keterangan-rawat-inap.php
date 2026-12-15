@@ -429,14 +429,11 @@
 
                   <td class="value">
                      <?php
-                     if (!empty($dataSurat['kdDiag1'])) {
-                        echo htmlspecialchars($dataSurat['kdDiag1'])
-                           . ' - '
-                           . htmlspecialchars($dataSurat['nmDiag1'] ?? '-');
-                     } elseif (!empty($dataSurat['diagnosa'])) {
-                        echo htmlspecialchars($dataSurat['diagnosa'])
-                           . ' - '
-                           . htmlspecialchars($dataSurat['icd10'] ?? '-');
+                     // diagnosa kunjungan dulu, sama dengan surat perintah rawat inap; kdDiag1 (kiriman PCare) hanya cadangan
+                     if (trim((string) ($dataSurat['diagnosa'] ?? '')) !== '') {
+                        echo $e($dataSurat['diagnosa'] . (!empty($dataSurat['icd10']) ? ' - ' . $dataSurat['icd10'] : ''));
+                     } elseif (!empty($dataSurat['kdDiag1'])) {
+                        echo $e($dataSurat['kdDiag1'] . ' - ' . ($dataSurat['nmDiag1'] ?? '-'));
                      } else {
                         echo '-';
                      }
