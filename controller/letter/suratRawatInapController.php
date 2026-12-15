@@ -142,13 +142,13 @@ function riKunjungan(string $where, string $t, array $p, int $limit): array
    unset($r);
    return $rows;
 }
-/** Diagnosa untuk surat: resume medis, lalu diagnosa PCare (kdDiag1), lalu kode ICD kunjungan. */
+/** Diagnosa untuk surat: resume medis, lalu diagnosa kunjungan, lalu diagnosa PCare (kdDiag1, bisa berbeda dari kunjungan). */
 function riDiagnosa(string $resume, array $pv, string $namaIcd): string
 {
    if ($resume !== '') return $resume;
-   if (trim((string) ($pv['kdDiag1'] ?? '')) !== '') return trim($pv['kdDiag1'] . ' - ' . ($pv['nmDiag1'] ?? ''));
    $k = trim((string) ($pv['diagnosa_kode'] ?? ''));
-   return $k === '' ? '' : ($namaIcd !== '' ? "$k - $namaIcd" : $k);
+   if ($k !== '') return $namaIcd !== '' ? "$k - $namaIcd" : $k;
+   return trim((string) ($pv['kdDiag1'] ?? '')) !== '' ? trim($pv['kdDiag1'] . ' - ' . ($pv['nmDiag1'] ?? '')) : '';
 }
 
 /** Nomor surat sudah dipakai surat rawat inap lain di faskes ini? */

@@ -75,9 +75,20 @@ if ($no && $id_customer) {
     }
     mysqli_stmt_close($stmt);
 
-    $diagnosa = $data['kdDiag1'] ?? $data['diagnosa'] ?? '';
-    $diagnosaData = mysqli_query($koneksi, "SELECT * FROM icd_10 WHERE code='$diagnosa'");
-    $icd = mysqli_fetch_array($diagnosaData);
+}
+
+// Diagnosa masuk = diagnosa kunjungan (sama dengan triase, CPO, dan resume medis). kdDiag1 (diagnosa kiriman PCare)
+// hanya cadangan: nilainya bisa berbeda / tidak ikut berubah saat diagnosa kunjungan diperbarui.
+$diagnosaMasuk = trim((string) ($data['diagnosa'] ?? ''));
+if ($diagnosaMasuk !== '') {
+    $stmt = mysqli_prepare($koneksi, "SELECT code, icd10 FROM icd_10 WHERE code = ? LIMIT 1");
+    mysqli_stmt_bind_param($stmt, "s", $diagnosaMasuk);
+    mysqli_stmt_execute($stmt);
+    $icd = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+    if ($icd) $diagnosaMasuk = $icd['code'] . ' - ' . $icd['icd10'];
+} elseif (!empty($data['kdDiag1'])) {
+    $diagnosaMasuk = trim($data['kdDiag1'] . ' - ' . ($data['nmDiag1'] ?? ''), ' -');
 }
 
 // ============================================================
@@ -352,15 +363,7 @@ $ttdSrc   = !empty($data['signature_user'])
                 </tr>
                 <tr>
                     <td>Diagnosa</td>
-                    <td>: <?=
-                            !empty($data['kdDiag1'])
-                                ? $data['kdDiag1'] . ' - ' . $data['nmDiag1']
-                                : (
-                                    !empty($data['diagnosa'])
-                                    ? $icd['code'] . ' - ' . $icd['icd10']
-                                    : '-'
-                                )
-                            ?></td>
+                    <td>: <?= val($diagnosaMasuk) ?></td>
                 </tr>
                 <tr>
                     <td>Indikasi Dirawat</td>
