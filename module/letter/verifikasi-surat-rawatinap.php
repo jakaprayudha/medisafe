@@ -109,7 +109,7 @@ if ($statusValid) {
    $alamat = $dataSurat['patient_address'] ?? '-';
 
    // dulu halaman ini membaca surat_sehat (salinan verifikasi surat sehat) -> surat rawat inap tidak pernah terverifikasi
-   $keperluan = trim((string) ($dataSurat['diagnosa'] ?? '')) !== '' ? $dataSurat['diagnosa'] : '-';
+   $keperluan = vsDiagnosaRanap($koneksi, $dataSurat['id_visit'], (string) ($dataSurat['diagnosa'] ?? '')); // sama dengan cetakan
    $tekananDarah = $dataSurat['tanggal_masuk'] ?? '-';
    $nadi = !empty($dataSurat['tanggal_pulang']) ? $dataSurat['tanggal_pulang'] : 'Masih dirawat';
    $beratBadan = (string) ($dataSurat['lama'] ?? '') !== '' ? $dataSurat['lama'] . ' hari' : '-';

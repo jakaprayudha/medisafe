@@ -116,10 +116,7 @@
         pv.visit_date,
         dc.sip_number,
         dc.doctor_name,
-        pv.nmDiag1,
-        pv.kdDiag1,
-        pv.diagnosa,
-        cd.icd10
+        ss.diagnosa AS diagnosa_surat
      FROM surat_rawat_inap ss
      INNER JOIN pasien_visit pv 
         ON pv.id_visit = ss.id_visit
@@ -127,7 +124,6 @@
         ON mp.id_patient = pv.id_patient
     LEFT JOIN ms_doctor dc 
         ON dc.doctor_name = ss.id_doctor AND dc.id_customer = pv.id_customer
-   LEFT JOIN icd_10 cd ON cd.code = pv.diagnosa
      WHERE ss.id = '$id'
        AND pv.id_customer = '" . (int) ($_SESSION['id_customer'] ?? 0) . "'
      LIMIT 1"
@@ -428,16 +424,7 @@
                   </td>
 
                   <td class="value">
-                     <?php
-                     // diagnosa kunjungan dulu, sama dengan surat perintah rawat inap; kdDiag1 (kiriman PCare) hanya cadangan
-                     if (trim((string) ($dataSurat['diagnosa'] ?? '')) !== '') {
-                        echo $e($dataSurat['diagnosa'] . (!empty($dataSurat['icd10']) ? ' - ' . $dataSurat['icd10'] : ''));
-                     } elseif (!empty($dataSurat['kdDiag1'])) {
-                        echo $e($dataSurat['kdDiag1'] . ' - ' . ($dataSurat['nmDiag1'] ?? '-'));
-                     } else {
-                        echo '-';
-                     }
-                     ?>
+                     <?= $e(vsDiagnosaRanap($koneksi, $dataSurat['id_visit'], (string) ($dataSurat['diagnosa_surat'] ?? ''))) ?>
                   </td>
 
                </tr>

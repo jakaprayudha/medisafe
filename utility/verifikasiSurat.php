@@ -89,6 +89,36 @@ function vsCari(mysqli $db, string $jenis, string $param): array
    return ['', false];
 }
 
+/**
+ * Diagnosa Surat Keterangan Rawat Inap; dipakai cetakan DAN halaman verifikasi QR agar selalu sama.
+ * Urutan: diagnosa utama dari resume medis -> diagnosa kunjungan (masuk) -> diagnosa PCare (kdDiag1) -> yang tersimpan di surat.
+ */
+function vsDiagnosaRanap(mysqli $db, $idVisit, string $tersimpan = ''): string
+{
+   try {
+      $st = $db->prepare("SELECT diagnosa_utama, diagnosa, kdDiag1, nmDiag1 FROM pasien_visit WHERE id_visit = ? LIMIT 1");
+      $st->bind_param('s', $idVisit);
+      $st->execute();
+      $v = $st->get_result()->fetch_assoc() ?: [];
+      $st->close();
+      // format lama bisa memuat beberapa diagnosa dipisah ";" -> yang pertama adalah diagnosa utama
+      $dx = trim(explode(';', (string) ($v['diagnosa_utama'] ?? ''))[0]) ?: trim((string) ($v['diagnosa'] ?? ''));
+      if ($dx !== '') {
+         if (str_contains($dx, ' - ')) return $dx;
+         $st = $db->prepare("SELECT code, icd10 FROM icd_10 WHERE code = ? LIMIT 1");
+         $st->bind_param('s', $dx);
+         $st->execute();
+         $icd = $st->get_result()->fetch_assoc();
+         $st->close();
+         return $icd ? $icd['code'] . ' - ' . $icd['icd10'] : $dx;
+      }
+      if (trim((string) ($v['kdDiag1'] ?? '')) !== '') return trim($v['kdDiag1'] . ' - ' . ($v['nmDiag1'] ?? ''), ' -');
+   } catch (Throwable $e) {
+      error_log('[verifikasiSurat] diagnosa ranap: ' . $e->getMessage());
+   }
+   return trim($tersimpan) !== '' ? trim($tersimpan) : '-';
+}
+
 /** "Budi Santoso" -> "Bu** Sa*****" */
 function vsSamarNama($nama): string
 {
