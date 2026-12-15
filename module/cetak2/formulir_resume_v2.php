@@ -28,7 +28,9 @@ $m2r = (function (mysqli $db): array {
       }
    };
    // sama dengan model 1: kunjungan + pasien + ranap + resume terbaru (milik faskes sesi)
-   $r = $q("SELECT * FROM pasien_visit
+   // alias di akhir wajib: resume_medis.diagnosa (berisi diagnosa utama) dan pasien_triase.nomor_rm bernama sama,
+   // sehingga SELECT * saja menimpa diagnosa masuk kunjungan dan nomor RM pasien
+   $r = $q("SELECT *, pasien_visit.diagnosa AS diagnosa_masuk, ms_patient.nomor_rm AS nomor_rm_pasien FROM pasien_visit
          LEFT JOIN ms_patient ON ms_patient.id_patient = pasien_visit.id_patient
          INNER JOIN permintaan_ranap ON permintaan_ranap.visit_ID_inpatient = pasien_visit.visit_ID
          LEFT JOIN ms_room ON ms_room.id_room = permintaan_ranap.id_room
@@ -47,7 +49,7 @@ $m2r = (function (mysqli $db): array {
       $x = $q("SELECT code, icd10 FROM icd_10 WHERE code = ? LIMIT 1", 's', [$kode])[0] ?? null;
       return $x ? $x['code'] . ' - ' . $x['icd10'] : $kode;
    };
-   $d['masuk'] = $icd((string) ($r['diagnosa'] ?? ''));
+   $d['masuk'] = $icd((string) ($r['diagnosa_masuk'] ?? ''));
    $d['utama'] = $icd(trim(explode(';', (string) ($r['diagnosa_utama'] ?? ''))[0]));
    $sek = trim((string) ($r['diagnosa_sekunder'] ?? ''));
    if ($sek !== '') {
@@ -105,7 +107,7 @@ $usia = m2Usia($r['patient_datebirth'] ?? '', $r['visit_date'] ?? null);
          </td>
          <td class="m">
             No. kunjungan <b><?= m2E($r['visit_ID'] ?? ($_GET['no'] ?? '')) ?></b><br>
-            No. RM <b><?= m2E($r['nomor_rm'] ?? '') ?></b>
+            No. RM <b><?= m2E($r['nomor_rm_pasien'] ?? '') ?></b>
          </td>
       </tr>
    </table>
