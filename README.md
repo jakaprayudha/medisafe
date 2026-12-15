@@ -103,6 +103,16 @@ Form surat (`module/letter/form-*.php`) memakai kerangka bersama `_kerangka_atas
 - Admin dan pendaftaran: buat, ubah, cetak, hapus (menu Surat).
 - Dokter, perawat, bidan: buat dan ubah lewat menu Surat Sakit. Tombol Cetak dan Hapus disembunyikan (`SF_SETTING.cetak/hapus`), dan ditolak di server (`suratSakitController.php` DELETE, halaman cetak).
 
+**Diagnosa di dokumen rawat inap** (kolom `pasien_visit`):
+
+| Kolom | Isi | Dipakai di |
+|---|---|---|
+| `diagnosa` | Diagnosa masuk (kode ICD-10) | Surat Perintah Rawat Inap (`module/admin/print/formulir_pengantar_ranap.php`), "Diagnosa masuk" di resume |
+| `diagnosa_utama` | Diagnosa utama, diisi saat resume medis disimpan | Resume, sampul Bundle Klaim, Surat Keterangan Rawat Inap |
+| `kdDiag1` / `nmDiag1` | Diagnosa kiriman PCare | Hanya cadangan di kedua surat rawat inap; bisa berbeda dari `diagnosa` |
+
+Surat Keterangan Rawat Inap dan halaman verifikasi QR-nya wajib memakai `vsDiagnosaRanap()` (`utility/verifikasiSurat.php`) agar selalu sama. Urutannya: `diagnosa_utama`, `diagnosa`, `kdDiag1`, lalu diagnosa yang tersimpan di surat.
+
 ## HRD
 
 Modul kepegawaian versi web: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
