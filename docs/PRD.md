@@ -51,6 +51,15 @@ Lihat [README](../README.md#kiosk-antrean--role-console).
 
 Lihat [README](../README.md#surat--verifikasi-qr).
 
+### Cetakan struk thermal
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Lebar kertas struk | Admin: Pengaturan > Faskes > Kertas Struk Thermal | 75 atau 80 mm per faskes, bawaan 80 mm. Tersimpan otomatis saat dipilih; perubahan tercatat di log aktivitas |
+| Struk pembayaran & struk obat | Kasir, Farmasi | Lebar isi mengikuti setting, termasuk link lama dengan `format=80mm`. Invoice A4 tidak berubah |
+
+Batasan: setting mengatur lebar isi struk; ukuran kertas di driver printer / dialog cetak tetap dipilih sesuai kertasnya. Tiket antrean tetap 58 mm. Lihat [README](../README.md#cetakan-struk-thermal).
+
 ### HRD (versi web)
 
 Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Semua role bisa membuka **Absensi & Cuti Saya** dari menu profil bila akunnya ditautkan ke data pegawai.
@@ -176,6 +185,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Lebar kertas struk thermal (15 Desember 2026): migrasi `20261216_lebar_struk.sql` (kolom `setting_clinic.lebar_struk`) sudah dijalankan di produksi; semua faskes terisi 80 mm sampai admin memilih 75 mm. Belum diuji di printer thermal asli.
 - Diagnosa di surat rawat inap (15 Desember 2026), tanpa migrasi:
   - Surat Perintah Rawat Inap (juga di Bundle Klaim) memakai **diagnosa masuk** kunjungan. Sebelumnya mendahulukan diagnosa kiriman PCare, yang bisa berbeda.
   - Surat Keterangan Rawat Inap memakai **diagnosa utama** dari resume medis; bila belum ada, diagnosa masuk, lalu diagnosa PCare. Halaman verifikasi QR menampilkan diagnosa yang sama.

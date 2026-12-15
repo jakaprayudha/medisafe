@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), lebar struk thermal (`cetakThermal.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -112,6 +112,22 @@ Form surat (`module/letter/form-*.php`) memakai kerangka bersama `_kerangka_atas
 | `kdDiag1` / `nmDiag1` | Diagnosa kiriman PCare | Hanya cadangan di kedua surat rawat inap; bisa berbeda dari `diagnosa` |
 
 Surat Keterangan Rawat Inap dan halaman verifikasi QR-nya wajib memakai `vsDiagnosaRanap()` (`utility/verifikasiSurat.php`) agar selalu sama. Urutannya: `diagnosa_utama`, `diagnosa`, `kdDiag1`, lalu diagnosa yang tersimpan di surat.
+
+## Cetakan struk thermal
+
+Lebar kertas struk per faskes: 75 atau 80 mm (`setting_clinic.lebar_struk`, bawaan 80).
+
+| Bagian | File |
+|---|---|
+| Helper | `utility/cetakThermal.php` (`thermalLebar()` membaca, `thermalSiapkan()` membuat kolom), `migrations/20261216_lebar_struk.sql` |
+| API | `controller/master/cetakThermalController.php`: `GET` → `{lebar}`, `POST lebar=75\|80` (admin, superadmin, administrator) |
+| Setting | `module/admin/setting_faskes`, kartu Kertas Struk Thermal |
+| Cetakan | `module/print/struk_billing`, `module/print/struk_obat` |
+
+- `struk_billing?format=`: `a4` (bawaan) atau `struk`. Nilai lama `75mm` / `80mm` dianggap `struk`; lebarnya selalu dari setting, bukan dari URL.
+- Struk baru: pakai `thermalLebar($koneksi, $idc)`, lalu CSS cetak `width: <lebar>mm; max-width: 100%` agar isi tidak terpotong bila area cetak printer lebih sempit.
+- `@page { size: 80mm auto }` diabaikan Chrome, jadi ukuran kertas tetap ditentukan driver printer / dialog cetak.
+- Tiket antrean (`e-ticket-admisi`) tetap 58 mm dan tidak memakai setting ini.
 
 ## HRD
 
