@@ -1,7 +1,8 @@
 <?php
 /**
  * Cetak invoice / rincian pembayaran kunjungan.
- * GET ?no=<visit_ID>[&format=a4|80mm][&cetak=0]
+ * GET ?no=<visit_ID>[&format=a4|struk][&cetak=0]
+ * Struk thermal (format=struk, juga link lama 75mm / 80mm) selalu memakai lebar kertas di Setting > Faskes.
  *
  * Rincian & total memakai controller/visit/_tagihan.php (sama dengan module/admin/kasir_detail & daftar kasir).
  * Perbaikan dari versi lama: SQL injection (no ditempel ke query), data pasien tidak dibatasi faskes,
@@ -11,12 +12,14 @@
  */
 require '../../database/connect.php';
 require __DIR__ . '/../../controller/visit/_tagihan.php';
+require_once __DIR__ . '/../../utility/cetakThermal.php';
 
 $idc = (string) ($_SESSION['id_customer'] ?? '');
 $petugas = (string) ($_SESSION['fullname'] ?? '');
 session_write_close();
 $no = trim((string) ($_GET['no'] ?? ''));
-$format = ($_GET['format'] ?? '') === '80mm' ? '80mm' : 'a4';
+$format = in_array($_GET['format'] ?? '', ['struk', '75mm', '80mm'], true) ? 'struk' : 'a4';
+$lebar = thermalLebar($koneksi, (int) $idc);
 $autoCetak = ($_GET['cetak'] ?? '1') !== '0';
 
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -133,8 +136,8 @@ $urlFormat = fn($f) => '?' . http_build_query(['no' => $no, 'rm' => $_GET['rm'] 
       .a4 .ttd .garis { margin-top: 56px; border-top: 1px solid #111; padding-top: 4px; font-weight: 700; }
       .a4 .catatan { margin-top: 18px; font-size: 10px; color: #444; border-top: 1px solid #e5e7eb; padding-top: 6px; display: flex; justify-content: space-between; }
 
-      /* ============ STRUK 80mm ============ */
-      .s80 .kertas { width: 80mm; padding: 4mm 4mm 6mm; font-family: "Courier New", monospace; font-size: 11px; line-height: 1.35; }
+      /* ============ STRUK THERMAL (75 / 80mm) ============ */
+      .s80 .kertas { width: <?= $lebar ?>mm; padding: 4mm 4mm 6mm; font-family: "Courier New", monospace; font-size: 11px; line-height: 1.35; }
       .s80 .tengah { text-align: center; }
       .s80 .klinik b { font-size: 13px; text-transform: uppercase; display: block; }
       .s80 .logo80 { display: block; width: 22mm; max-height: 22mm; object-fit: contain; margin: 0 auto 3px; filter: grayscale(1) contrast(1.2); }
@@ -150,9 +153,10 @@ $urlFormat = fn($f) => '?' . http_build_query(['no' => $no, 'rm' => $_GET['rm'] 
          .toolbar { display: none !important; }
          .kertas { margin: 0; box-shadow: none; }
          .a4 .kertas { width: auto; min-height: 0; padding: 0; }
-         .s80 .kertas { width: 100%; padding: 0 1mm; }
+         /* max-width: kertas di driver printer lebih sempit (mis. area cetak 72mm) -> isi menyesuaikan, tidak terpotong */
+         .s80 .kertas { width: <?= $lebar ?>mm; max-width: 100%; padding: 0 1mm; }
       }
-      @page { margin: <?= $format === 'a4' ? '12mm' : '2mm 0' ?>; size: <?= $format === 'a4' ? 'A4 portrait' : '80mm auto' ?>; }
+      @page { margin: <?= $format === 'a4' ? '12mm' : '2mm 0' ?>; size: <?= $format === 'a4' ? 'A4 portrait' : $lebar . 'mm auto' ?>; }
    </style>
 </head>
 
@@ -161,7 +165,7 @@ $urlFormat = fn($f) => '?' . http_build_query(['no' => $no, 'rm' => $_GET['rm'] 
       <button type="button" class="utama" onclick="window.print()">🖨️ Cetak</button>
       <span>Format:</span>
       <a href="<?= $h($urlFormat('a4')) ?>" class="<?= $format === 'a4' ? 'aktif' : '' ?>" data-format="a4">A4</a>
-      <a href="<?= $h($urlFormat('80mm')) ?>" class="<?= $format === '80mm' ? 'aktif' : '' ?>" data-format="80mm">Struk 80mm</a>
+      <a href="<?= $h($urlFormat('struk')) ?>" class="<?= $format === 'struk' ? 'aktif' : '' ?>" data-format="struk" title="Lebar kertas diatur di Setting &gt; Faskes">Struk <?= $lebar ?>mm</a>
       <button type="button" onclick="window.close()">Tutup</button>
    </div>
 

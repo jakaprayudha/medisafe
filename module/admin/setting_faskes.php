@@ -215,6 +215,28 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
                 </div>
               </div>
 
+              <!-- KERTAS STRUK THERMAL -->
+              <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body p-4">
+                  <h5 class="fw-bold mb-1 text-center">🧾 Kertas Struk Thermal</h5>
+                  <small class="text-muted d-block mb-3 text-center">Berlaku untuk struk pembayaran & struk obat</small>
+
+                  <label class="mc-opsi mb-2" data-lebar="75">
+                    <input type="radio" name="ct_lebar" value="75" disabled>
+                    <div class="mc-judul">75 mm</div>
+                    <div class="mc-ket">Untuk printer dengan kertas 75 mm.</div>
+                  </label>
+
+                  <label class="mc-opsi" data-lebar="80">
+                    <input type="radio" name="ct_lebar" value="80" disabled>
+                    <div class="mc-judul">80 mm</div>
+                    <div class="mc-ket">Untuk printer dengan kertas 80 mm (bawaan).</div>
+                  </label>
+
+                  <small class="d-block mt-3 text-muted" id="ctStatus"></small>
+                </div>
+              </div>
+
               <!-- LOGO PEMDA (kop formulir cetak) -->
               <div class="card shadow-sm border-0 text-center mb-3">
                 <div class="card-body p-4">
@@ -556,6 +578,51 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
           Swal.fire('Gagal menyimpan model cetakan', e.message, 'error');
         })
         .finally(() => { sibuk = false; $('input[name="mc_model"]').prop('disabled', false); });
+    });
+  })();
+
+  // ================= KERTAS STRUK THERMAL =================
+  (function() {
+    const API = 'controller/master/cetakThermalController';
+    const $radio = $('input[name="ct_lebar"]');
+    let lebar = null;
+
+    function tandai(mm) {
+      lebar = mm;
+      $radio.prop('checked', false).filter(`[value="${mm}"]`).prop('checked', true);
+      $('.mc-opsi[data-lebar]').removeClass('aktif').filter(`[data-lebar="${mm}"]`).addClass('aktif');
+    }
+    const status = (teks, kelas) => $('#ctStatus').attr('class', 'd-block mt-3 ' + (kelas || 'text-muted')).text(teks);
+
+    function minta(opsi) {
+      return fetch(API, Object.assign({ cache: 'no-store' }, opsi || {})).then(r => r.json().catch(() => null).then(j => {
+        if (!r.ok || !j || j.status !== 'success') throw new Error((j && j.message) || `Respons server tidak valid (HTTP ${r.status})`);
+        return +j.lebar;
+      }));
+    }
+
+    minta().then(mm => {
+      tandai(mm);
+      $radio.prop('disabled', false);
+      status(`Tersimpan otomatis saat dipilih. Aktif sekarang: ${mm} mm`);
+    }).catch(e => status('Gagal memuat lebar kertas: ' + e.message, 'text-danger'));
+
+    $radio.on('change', function() {
+      const baru = +this.value, lama = lebar;
+      if (baru === lama) return;
+      tandai(baru);
+      $radio.prop('disabled', true);
+      status('Menyimpan…');
+      const fd = new FormData();
+      fd.append('lebar', baru);
+      minta({ method: 'POST', body: fd }).then(mm => {
+        tandai(mm);
+        status(`Berhasil disimpan. Aktif sekarang: ${mm} mm`, 'text-success');
+      }).catch(e => {
+        tandai(lama);
+        status('Gagal menyimpan: ' + e.message, 'text-danger');
+        Swal.fire('Gagal menyimpan lebar kertas', e.message, 'error');
+      }).finally(() => $radio.prop('disabled', false));
     });
   })();
 
