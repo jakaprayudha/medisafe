@@ -7,6 +7,8 @@ $rm = $_GET['rm'];
 $id = $_GET['id'];
 
 require '../admin/getdataclinic.php';
+require_once __DIR__ . '/../../utility/cetakThermal.php';
+$lebar = thermalLebar($koneksi, (int) ($_SESSION['id_customer'] ?? 0)); // Setting > Faskes
 
 $checkpasien = mysqli_query($koneksi, "SELECT * FROM pasien_visit 
    LEFT JOIN ms_patient ON ms_patient.id_patient = pasien_visit.id_patient
@@ -29,7 +31,8 @@ foreach ($checkobat as $obat) {
    <style>
       @media print {
          body {
-            width: 80mm;
+            width: <?= $lebar ?>mm;
+            max-width: 100%;
             margin: 0;
             font-family: 'Courier New', monospace;
             font-size: 10px;
@@ -88,7 +91,7 @@ foreach ($checkobat as $obat) {
          }
 
          @page {
-            size: 80mm auto;
+            size: <?= $lebar ?>mm auto;
             margin: 0;
          }
       }
