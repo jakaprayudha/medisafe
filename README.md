@@ -41,6 +41,7 @@ Halaman yang bisa dibuka tanpa login diatur oleh `$public_pages` di `database/co
 - **Migrasi:** tambah file baru di `migrations/`, jangan ubah file lama. Controller baru boleh membuat tabelnya sendiri (`CREATE TABLE IF NOT EXISTS`) sebagai pengaman.
 - **Line ending:** banyak file PHP memakai CRLF. Pertahankan line ending file yang diedit agar diff tidak berubah satu file penuh.
 - **Formulir cetak di Bundle Klaim** (`formulir_*.php`): baris pertama `require_once` `cetakModel2.php`; tanpa `exit` dan tanpa deklarasi fungsi (file di-include berulang); kop pakai `include 'kopsurat.php'`; dompdf hanya punya font inti, jadi hindari simbol seperti ≥ ≤ ☐ →.
+- **Query cetakan dengan JOIN**: jangan mengandalkan `SELECT *` untuk kolom yang namanya ada di beberapa tabel; tabel yang di-join belakangan menimpa yang sebelumnya (termasuk dengan NULL). Beri alias, seperti di `module/cetak2/formulir_resume_v2.php`: `pasien_visit.diagnosa AS diagnosa_masuk` (`resume_medis.diagnosa` berisi ringkasan diagnosa utama + sekunder) dan `ms_patient.nomor_rm AS nomor_rm_pasien` (`pasien_triase` juga punya `nomor_rm`).
 - **Cetakan hanya data yang diisi:** formulir tanpa data tidak ikut bundle; butir kosong tidak dicetak.
 
 ## Engine catatan RME
