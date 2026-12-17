@@ -49,6 +49,13 @@ session_write_close();
     .pr-tunggu.lama { background: #fee2e2; color: #991b1b; }
     .badge.bg-warning, .badge.bg-warning-subtle { color: #1f2937 !important; }
     .badge.bg-warning-subtle { background-color: #fef3c7 !important; }
+    /* baris pasien rawat inap */
+    #tblResep tbody tr.pr-ranap > td { background-color: #f3e8ff; }
+    #tblResep tbody tr.pr-ranap > td:first-child { box-shadow: inset 4px 0 0 #7e22ce; }
+    .pr-badge-ranap { background: #7e22ce; color: #fff; }
+    .pr-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: .8rem; color: #334155; }
+    .pr-legenda .kotak { display: inline-block; width: 22px; height: 14px; border-radius: 3px; border: 1px solid #cbd5e1; background: #fff; vertical-align: -2px; margin-right: 6px; }
+    .pr-legenda .kotak.ranap { background: #f3e8ff; border-color: #d8b4fe; border-left: 4px solid #7e22ce; }
     .pr-kosong { padding: 36px 12px; text-align: center; color: #475569; }
   </style>
 </head>
@@ -171,6 +178,11 @@ session_write_close();
                 <button type="button" class="pr-chip" data-st="draf">Draf dokter<span class="n" id="cDraf"></span></button>
               </div>
 
+              <div class="pr-legenda mb-2">
+                <span><span class="kotak ranap"></span>Pasien rawat inap (<b id="lRanap">0</b>)</span>
+                <span><span class="kotak"></span>Pasien rawat jalan / UGD (<b id="lJalan">0</b>)</span>
+              </div>
+
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0 w-100" id="tblResep">
                   <thead>
@@ -246,6 +258,7 @@ session_write_close();
       const table = $('#tblResep').DataTable({
         data: [],
         deferRender: true,
+        createdRow: (tr, r) => tr.classList.toggle('pr-ranap', !!r.ranap),
         order: [],
         pageLength: 25,
         lengthMenu: [5, 10, 25, 50, 100, 250],
@@ -273,7 +286,7 @@ session_write_close();
               const info = [r.nomor_rm ? 'RM ' + esc(r.nomor_rm) : '', [esc(r.patient_gender || ''), umur].filter(Boolean).join(', ')].filter(Boolean).join('<span class="sep">|</span>');
               const bpjs = String(r.id_provider) === '1';
               return `<div class="pr-nama">${esc(r.patient_name || '(tanpa nama)')}</div><div class="pr-sub">${info || '-'}</div>` +
-                `<div class="pr-sub mt-1"><span class="badge ${bpjs ? 'bg-success-subtle text-success' : 'bg-light text-dark border'}" title="${esc(r.provider_name || '')}">${esc(bpjs ? 'BPJS' : (r.provider_name || '-'))}</span></div>`;
+                `<div class="pr-sub mt-1"><span class="badge ${bpjs ? 'bg-success-subtle text-success' : 'bg-light text-dark border'}" title="${esc(r.provider_name || '')}">${esc(bpjs ? 'BPJS' : (r.provider_name || '-'))}</span>${r.ranap ? ' <span class="badge pr-badge-ranap"><i class="ti ti-bed me-1"></i>Rawat Inap</span>' : ''}</div>`;
             }
           },
           {
@@ -341,6 +354,14 @@ session_write_close();
         $(sel).html('<option value="">Semua</option>' + daftar.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')).val(nilai);
       }
 
+      // jumlah mengikuti baris yang sedang tampil (tab, status, filter, pencarian)
+      function hitungLegenda() {
+        const baris = table.rows({ search: 'applied' }).data().toArray();
+        const n = baris.filter(r => r.ranap).length;
+        $('#lRanap').text(n);
+        $('#lJalan').text(baris.length - n);
+      }
+
       function tampil() {
         const lolos = semua.filter(cocok);
         const minta = lolos.filter(r => r.status !== 'selesai');
@@ -359,6 +380,7 @@ session_write_close();
         $('#prTabs .nav-link').removeClass('active').filter(`[data-tab="${f.tab}"]`).addClass('active');
         $('#prChips .pr-chip').removeClass('active').filter(`[data-st="${f.st}"]`).addClass('active');
         table.clear().rows.add(f.tab === 'selesai' ? selesai : minta).draw(false);
+        hitungLegenda();
       }
 
       function tandaiCepat() {
@@ -414,7 +436,7 @@ session_write_close();
       let tCari;
       $('#prCari').on('input', function() {
         clearTimeout(tCari);
-        tCari = setTimeout(() => { f.cari = this.value; simpan(); table.search(this.value).draw(); }, 200);
+        tCari = setTimeout(() => { f.cari = this.value; simpan(); table.search(this.value).draw(); hitungLegenda(); }, 200);
       });
       $('#btnReset').on('click', () => {
         f = { tab: f.tab, st: 'semua', dari: HARI_INI, sampai: HARI_INI, bayar: '', asal: '', poli: '', dokter: '', jenis: '', cari: '' };
