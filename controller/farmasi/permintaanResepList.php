@@ -41,7 +41,7 @@ if ($sampai < $dari) [$dari, $sampai] = [$sampai, $dari];
 if ((new DateTime($dari))->diff(new DateTime($sampai))->days > 62) balas(422, ['status' => 'error', 'message' => 'Rentang tanggal maksimal 62 hari.']);
 $akhir = (new DateTime($sampai))->modify('+1 day')->format('Y-m-d');
 
-$sql = "SELECT t.*, pv.visit_date, pv.visit_time, pv.source_hub, pv.id_provider, pv.id_doctor, pv.id_poli,
+$sql = "SELECT t.*, pv.visit_date, pv.visit_time, pv.source_hub, pv.status_rawatinap, pv.id_provider, pv.id_doctor, pv.id_poli,
       COALESCE(mp.patient_name, pv.patient_name_pcare) AS patient_name, mp.nomor_rm, mp.patient_gender, mp.patient_datebirth,
       prv.provider_name
    FROM (
@@ -83,6 +83,9 @@ foreach ($rows as &$r) {
    foreach (['jumlah', 's0', 's1', 's2', 's3', 'racikan', 'bmhp', 'obat_pulang'] as $f) $r[$f] = (int) $r[$f];
    // status kunjungan dari semua tiket
    $r['status'] = $r['s3'] === $r['jumlah'] ? 'selesai' : ($r['s1'] > 0 ? 'menunggu' : ($r['s2'] > 0 ? 'diproses' : 'draf'));
+   // aturan sama dengan controller/visit/historyLabels.php & laporan pemakaian obat
+   $r['ranap'] = (int) $r['status_rawatinap'] === 1 || strcasecmp(trim((string) $r['source_hub']), 'Rawat Inap') === 0;
+   unset($r['status_rawatinap']);
    $r['umur'] = null;
    if (!empty($r['patient_datebirth']) && ($lahir = DateTime::createFromFormat('!Y-m-d', substr((string) $r['patient_datebirth'], 0, 10)))) {
       $r['umur'] = $lahir->diff($acuan)->y;
