@@ -87,18 +87,21 @@ function petaDokter(array $dokter): callable
 /**
  * total kunjungan pasien (semua waktu, termasuk batal) per id_doctor, untuk kunci hapus.
  * Dokter dengan nama sama (mis. terdaftar di 2 poli) sama-sama dianggap punya kunjungan.
+ * Nama kunjungan yang tidak dikenal (nama dokter pernah diubah) dicocokkan lewat kode dokter.
  */
 function kunjunganPerDokter(mysqli $k, int $idc): array
 {
-   $exact = $norm = [];
-   foreach (dokterFaskes($k, $idc) as $d) {
+   $exact = $norm = $perKode = [];
+   foreach (semua($k, "SELECT id_doctor, doctor_name, doctor_code FROM ms_doctor WHERE id_customer = ?", 'i', [$idc]) as $d) {
+      $kode = strtoupper(trim((string) $d['doctor_code']));
+      if ($kode !== '') $perKode[$kode][] = (int) $d['id_doctor'];
       $exact[strtoupper(trim((string) $d['doctor_name']))][] = (int) $d['id_doctor'];
       $kunci = kunciDokter($d['doctor_name']);
       if ($kunci !== '') $norm[$kunci][] = (int) $d['id_doctor'];
    }
    $out = [];
-   foreach (semua($k, "SELECT id_doctor AS nama, COUNT(*) n FROM pasien_visit WHERE id_customer = ? GROUP BY id_doctor", 'i', [$idc]) as $r) {
-      $ids = $exact[strtoupper(trim((string) $r['nama']))] ?? ($norm[kunciDokter($r['nama'])] ?? []);
+   foreach (semua($k, "SELECT id_doctor AS nama, code_doctor AS kode, COUNT(*) n FROM pasien_visit WHERE id_customer = ? GROUP BY id_doctor, code_doctor", 'i', [$idc]) as $r) {
+      $ids = $exact[strtoupper(trim((string) $r['nama']))] ?? ($norm[kunciDokter($r['nama'])] ?? ($perKode[strtoupper(trim((string) $r['kode']))] ?? []));
       foreach ($ids as $id) $out[$id] = ($out[$id] ?? 0) + (int) $r['n'];
    }
    return $out;
@@ -303,8 +306,18 @@ if ($method === 'DELETE') {
    if ($jml > 0) {
       jawab(['status' => 'error', 'message' => "{$dokter['doctor_name']} sudah memiliki " . number_format($jml, 0, ',', '.') . " data kunjungan pasien sehingga tidak dapat dihapus. Nonaktifkan saja bila tidak bertugas."], 409);
    }
+   $kode = trim((string) $dokter['doctor_code']);
+   $koneksi->begin_transaction(); // gagal di tengah: jawab() mengakhiri request, transaksi otomatis batal
    eksekusi($koneksi, "DELETE FROM ms_doctor WHERE id_doctor = ? AND id_customer = ?", 'ii', [$id, $idc]);
-   dokterLog($koneksi, $id, $dokter, 'Dokter dihapus');
+   $jadwal = 0;
+   // klinik umum: jadwal manual ikut dihapus supaya tidak diwarisi dokter baru yang mendapat kode yang sama.
+   // Klinik rekanan BPJS: jadwal mengikuti data BPJS, tidak disentuh.
+   if ($kode !== '' && !bpjsAktif($koneksi, $idc)
+      && !semua($koneksi, "SELECT 1 FROM ms_doctor WHERE id_customer = ? AND doctor_code = ? AND id_poli = ? LIMIT 1", 'iss', [$idc, $kode, (string) $dokter['id_poli']])) {
+      $jadwal = eksekusi($koneksi, "DELETE FROM ms_doctor_schedule WHERE id_customer = ? AND id_doctor = ? AND id_poli = ?", 'iss', [$idc, $kode, (string) $dokter['id_poli']]);
+   }
+   $koneksi->commit();
+   dokterLog($koneksi, $id, $dokter, 'Dokter dihapus' . ($jadwal > 0 ? " beserta $jadwal jadwal praktik" : ''));
    jawab(['status' => 'success', 'message' => 'Dokter berhasil dihapus.']);
 }
 
