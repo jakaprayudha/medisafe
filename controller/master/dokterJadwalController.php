@@ -7,7 +7,7 @@
  *   POST aksi=hapus id
  *
  * Format baris sama dengan jadwal BPJS (controller/master/bpjsSetting.php) karena dibaca pendaftaran & kiosk lewat
- * controller/admisi/services/getDokterlocal.php: id_doctor = ms_doctor.doctor_code, id_poli = master_poli.kdPoli, id_customer terisi.
+ * controller/admisi/services/getDokterlocal.php: id_doctor = ms_doctor.doctor_code, id_poli = kode poli (master_poli.kdPoli / ms_poli.poli_code), id_customer terisi.
  * Klinik rekanan BPJS mengatur jadwal di Integrasi BPJS, jadi di sini ditolak.
  */
 require_once __DIR__ . '/../../database/connect.php';
@@ -96,10 +96,12 @@ function jdMilik(mysqli $k, int $idc, int $id): array
 try {
    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       $dokter = jdSemua($koneksi, "SELECT d.id_doctor, d.doctor_number, d.doctor_code AS kode, d.doctor_name AS nama, d.id_poli AS poli, d.doctor_status AS status,
-            d.doctor_antrean AS antrean, (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = d.id_poli LIMIT 1) AS nmPoli
+            d.doctor_antrean AS antrean, COALESCE((SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = d.id_customer AND mp.poli_code = d.id_poli LIMIT 1),
+               (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = d.id_poli LIMIT 1)) AS nmPoli
          FROM ms_doctor d WHERE d.id_customer = ? ORDER BY d.doctor_name, nmPoli", 'i', [$idc]);
       $jadwal = jdSemua($koneksi, "SELECT s.id_schedule AS id, s.id_doctor AS kode, s.id_poli AS poli, s.day_of_week AS hari, s.start_time AS mulai, s.end_time AS selesai,
-            s.sch_status AS status, (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = s.id_poli LIMIT 1) AS nmPoli
+            s.sch_status AS status, COALESCE((SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = s.id_customer AND mp.poli_code = s.id_poli LIMIT 1),
+               (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = s.id_poli LIMIT 1)) AS nmPoli
          FROM ms_doctor_schedule s WHERE s.id_customer = ? ORDER BY s.start_time", 'i', [$idc]);
       foreach ($jadwal as &$j) {
          $j['hari'] = ucfirst(strtolower((string) $j['hari'])); // sinkron BPJS menyimpan huruf kecil
@@ -142,7 +144,8 @@ try {
             jdJalankan($koneksi, "UPDATE ms_doctor SET doctor_code = ? WHERE id_doctor = ? AND id_customer = ?", 'sii', [$kode, $dok['id_doctor'], $idc]);
          }
          foreach ($hari as $h) {
-            $b = jdSemua($koneksi, "SELECT s.start_time, s.end_time, (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = s.id_poli LIMIT 1) AS nmPoli
+            $b = jdSemua($koneksi, "SELECT s.start_time, s.end_time, COALESCE((SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = s.id_customer AND mp.poli_code = s.id_poli LIMIT 1),
+               (SELECT p.nmPoli FROM master_poli p WHERE p.kdPoli = s.id_poli LIMIT 1)) AS nmPoli
                FROM ms_doctor_schedule s WHERE s.id_customer = ? AND s.id_doctor = ? AND s.day_of_week = ? AND s.id_schedule <> ? AND s.start_time < ? AND s.end_time > ? LIMIT 1",
                'ississ', [$idc, $kode, $h, $id, $selesai, $mulai])[0] ?? null;
             if ($b) {

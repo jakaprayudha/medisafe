@@ -2,11 +2,11 @@
 require_once __DIR__ . '/view.php';
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/servicebpjs.php';
+require_once __DIR__ . '/../../../utility/poliKlinik.php';
 header('Content-Type: application/json');
-$sql = mysqli_query($koneksi, "SELECT * FROM master_poli WHERE status_poli = 1");
 $data = [];
 
-while ($row = mysqli_fetch_assoc($sql)){
+foreach (poliDaftar($koneksi, (int) $idcustomer) as $row) {
     $data[] = [
         "kdPoli" => $row['kdPoli'],
         "nmPoli" => $row['nmPoli'],
