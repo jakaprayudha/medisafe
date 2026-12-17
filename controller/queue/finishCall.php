@@ -27,7 +27,7 @@ if ($ok) {
    }
    trigger([
       "rs_id" => $kdRumahSakit,
-      "target_role" => "display-admisi",
+      "target_role" => "display-admisi_DISPLAY",
    ]);
 
    echo json_encode(['status' => 'success']);

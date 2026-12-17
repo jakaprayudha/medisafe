@@ -89,6 +89,11 @@ if ($hasil1 and $hasil2) {
     require_once __DIR__ . '/../../../utility/visitLog.php';
     logKunjungan($koneksi, 'batal', $kunj, 'Alasan: ' . $alasan . ($hasilBpjs !== '' ? ' · BPJS: ' . $hasilBpjs : '') . ($klinis['rincian'] ? ' · data klinis: ' . implode('; ', $klinis['rincian']) : ''),
         ['visit_status' => (int) $kunj['visit_status']], ['visit_status' => 99]);
+    require_once __DIR__ . '/../../socket/sendSocket.php';
+    trigger([
+        'rs_id' => $idcKunj,
+        'target_role' => 'display-admisi_DISPLAY',
+    ]);
 } else {
     $response = [
         'success' => false,

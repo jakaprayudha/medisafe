@@ -148,6 +148,13 @@ if ($viaJkn) {
 } elseif ($data) {
     logKunjungan($koneksi, 'checkin', (string) $visit_id, 'Ditandai hadir dari daftar pemeriksaan (antrean dipanggil)', null, null, (string) ($data['created_user'] ?? ''));
 }
+if ($ckOk) {
+    require_once __DIR__ . '/../../socket/sendSocket.php';
+    trigger([
+        'rs_id' => $idcustomer,
+        'target_role' => 'display-admisi_DISPLAY',
+    ]);
+}
 echo json_encode($response);
 
 

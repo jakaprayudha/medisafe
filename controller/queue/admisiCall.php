@@ -42,7 +42,7 @@ if ($type === 'call') {
    }
    callAntrian([
       "rs_id" => $kdRumahSakit,
-      "target_role" => "display-admisi",
+      "target_role" => "display-admisi_DISPLAY",
       "idantrian" => $idAntri,
       "type" => $name,
       "nomor"  => $nomor,

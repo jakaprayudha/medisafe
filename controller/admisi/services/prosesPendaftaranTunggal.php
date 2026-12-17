@@ -3,6 +3,7 @@ require_once __DIR__ . '/view.php';
 require_once __DIR__ . '/../../../vendor/autoload.php';
 require_once __DIR__ . '/servicebpjs.php';
 require_once __DIR__ . '/../../wsbpjs/serviceantrian.php';
+require_once __DIR__ . '/../../socket/sendSocket.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -193,6 +194,10 @@ try {
         }
         $koneksi->commit();
         logKunjungan($koneksi, 'daftar', (string) $visit_ID, 'Poli ' . $namapoli . ' · ' . $namadokter . ' · UMUM', null, null, $created_user);
+        trigger([
+            'rs_id' => $safe_idcustomer,
+            'target_role' => 'display-admisi_DISPLAY',
+        ]);
         echo json_encode(['success' => true, 'message' => 'Berhasil Mendaftar Pasien UMUM', 'type' => 'UMUM', 'visitID' => $visit_ID, 'antian' => $nomorantrean]);
         exit;
     }
@@ -330,6 +335,10 @@ try {
 
     $koneksi->commit();
     logKunjungan($koneksi, 'daftar', (string) $visit_ID, 'Poli ' . $namapoli . ' · ' . $namadokter . ' · BPJS', null, null, $created_user);
+    trigger([
+        'rs_id' => $safe_idcustomer,
+        'target_role' => 'display-admisi_DISPLAY',
+    ]);
     echo json_encode([
         'success' => true,
         'message' => "Berhasil Mendaftar Pasien BPJS",
