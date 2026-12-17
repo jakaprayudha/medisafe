@@ -184,9 +184,11 @@ if ($method === 'GET') {
       jawab(['status' => 'success', 'data' => dokterMilik($koneksi, (int) $_GET['id'], $idc)]);
    }
 
+   // klinik umum: nama poli milik klinik didahulukan
+   $poliSendiri = "(SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = d.id_customer AND mp.poli_code = d.id_poli LIMIT 1)";
    $data = semua(
       $koneksi,
-      "SELECT d.*, COALESCE(p.nmPoli, (SELECT mp.poli_name FROM ms_poli mp WHERE mp.id_customer = d.id_customer AND mp.poli_code = d.id_poli LIMIT 1)) AS nmPoli
+      "SELECT d.*, COALESCE(" . (bpjsAktif($koneksi, $idc) ? "p.nmPoli, $poliSendiri" : "$poliSendiri, p.nmPoli") . ") AS nmPoli
        FROM ms_doctor d
        LEFT JOIN master_poli p ON p.kdPoli = d.id_poli
        WHERE d.id_customer = ?

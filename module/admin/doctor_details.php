@@ -1,6 +1,7 @@
 <?php
 $title = 'Dokter Details';
 require '../../controller/view.php';
+require_once __DIR__ . '/../../utility/poliKlinik.php';
 $no = $_GET['no'];
 ?>
 <!doctype html>
@@ -103,7 +104,7 @@ $no = $_GET['no'];
                               <select class="form-select" name="doctor_category">
                                 <option value="">PILIH</option>
                                 <?php
-                                $getpoli = tampildata("SELECT * FROM master_poli WHERE status_poli='1'");
+                                $getpoli = poliDaftar($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
                                 ?>
                                 <?php foreach ($getpoli as $poli) : ?>
                                   <option value="<?= $poli['kdPoli'] ?>"><?= $poli['nmPoli'] ?></option>
@@ -117,7 +118,7 @@ $no = $_GET['no'];
                               <select name="id_poli" id="id_poli" class="form-select" required>
                                 <option value="">PILIH</option>
                                 <?php
-                                $getpoli = tampildata("SELECT * FROM master_poli WHERE status_poli='1'");
+                                $getpoli = poliDaftar($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
                                 ?>
                                 <?php foreach ($getpoli as $poli) : ?>
                                   <option value="<?= $poli['kdPoli'] ?>"><?= $poli['nmPoli'] ?></option>

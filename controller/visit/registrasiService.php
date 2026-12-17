@@ -98,8 +98,15 @@ function rgDaftar(mysqli $db, int $idc, array $in): array
 /** Pilihan filter (dokter, penjamin, poli) - disisipkan ke halaman, dulu 3 request terpisah. */
 function rgOpsi(mysqli $db, int $idc): array
 {
+   require_once __DIR__ . '/../../utility/poliKlinik.php';
    $dok = array_column(rgQ($db, "SELECT DISTINCT doctor_name FROM ms_doctor WHERE id_customer = ? AND doctor_name <> '' ORDER BY doctor_name", 'i', [$idc]), 'doctor_name');
    $prov = rgQ($db, "SELECT id_provider, provider_name FROM ms_provider ORDER BY id_provider");
+   // semua nama master (kunjungan lama tetap bisa disaring) + poli milik klinik umum
    $poli = array_column(rgQ($db, "SELECT DISTINCT nmPoli FROM master_poli WHERE nmPoli <> '' ORDER BY nmPoli"), 'nmPoli');
+   $tambahan = array_diff(array_column(poliDaftar($db, $idc, false), 'nmPoli'), $poli, ['']);
+   if ($tambahan) {
+      $poli = array_merge($poli, $tambahan);
+      sort($poli, SORT_NATURAL | SORT_FLAG_CASE);
+   }
    return ['dokter' => $dok, 'penjamin' => $prov, 'poli' => $poli];
 }
