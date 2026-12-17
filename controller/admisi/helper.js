@@ -227,39 +227,68 @@ APP.initDiagnosaSearch = function (selector, showTacc = true) {
         }, 0);
     });
 }
+APP.isAnyDiagnosaTacc = function () {
+    const checks = [
+        { sel: '#diag1', flag: '#kdnonSpesialis1' },
+        { sel: '#diag2', flag: '#kdnonSpesialis2' },
+        { sel: '#diag3', flag: '#kdnonSpesialis3' },
+    ];
+    return checks.some(({ sel, flag }) => {
+        const hasDiag = Boolean($(sel).val());
+        const isTacc = String($(flag).val() || '').toLowerCase() === 'true';
+        return hasDiag && isTacc;
+    });
+};
+
+APP.syncDiagnosaRujukStatus = function () {
+    const $status = $('#kdStatusPulang');
+    if (!$status.length) return;
+    const hasTacc = APP.isAnyDiagnosaTacc();
+
+    if (hasTacc) {
+        const cur = String($status.val() || '');
+        $status.find("option[value='4'], option[value='6']").remove();
+        if (cur === '4' || cur === '6') {
+            $status.val('3').trigger('change');
+        } else {
+            $status.trigger('change.select2');
+        }
+    } else {
+        $('#formTacc').addClass('d-none');
+        const $anchor = $status.find("option[value='3']");
+        if ($status.find("option[value='4']").length === 0) {
+            const opt4 = new Option("Rujuk Vertikal", "4", false, false);
+            if ($anchor.length) {
+                $anchor.after(opt4);
+            } else {
+                $status.append(opt4);
+            }
+        }
+        if ($status.find("option[value='6']").length === 0) {
+            const opt6 = new Option("Rujuk Horizontal", "6", false, false);
+            const $opt4 = $status.find("option[value='4']");
+            if ($opt4.length) {
+                $opt4.after(opt6);
+            } else {
+                $status.append(opt6);
+            }
+        }
+        $status.trigger('change.select2');
+    }
+};
+
 APP.initDiagnosa = function (selector, hiddenNameSelector, idkdspesialis) {
     APP.initDiagnosaSearch(selector);
     $(selector).on('select2:select', function (e) {
         let data = e.params.data;
         $(hiddenNameSelector).val(data.nmDiag);
-        $(idkdspesialis).val(data.idspesialis);
-        console.log($('#kdStatusPulang').val() + data.idspesialis);
-        // if (data.idspesialis == true && $('#kdStatusPulang').val() == '4') {
-        if (data.idspesialis == true) {
-            // $('#formTacc').removeClass('d-none');
-            $("#kdStatusPulang option[value='4']").remove();
-            $("#kdStatusPulang option[value='6']").remove();
-            console.log('tacc');
-        } else {
-            $('#formTacc').addClass('d-none');
-            if ($("#kdStatusPulang option[value='4']").length === 0) {
-                $("#kdStatusPulang").append(
-                    new Option("Rujuk Vertikal", "4", false, false)
-                );
-            }
-            if ($("#kdStatusPulang option[value='6']").length === 0) {
-                $("#kdStatusPulang").append(
-                    new Option("Rujuk Horizontal", "6", false, false)
-                );
-            }
-            $("#kdStatusPulang").trigger("change");
-            // console.log('non tacc');
-        }
+        $(idkdspesialis).val(String(Boolean(data.idspesialis)));
+        APP.syncDiagnosaRujukStatus();
     });
     $(selector).on('select2:clear', function () {
         $(hiddenNameSelector).val('');
         $(idkdspesialis).val('');
-        $('#formTacc').addClass('d-none');
+        APP.syncDiagnosaRujukStatus();
     });
 }
 APP.hideSmoot = function (selector, duration = 300) {
