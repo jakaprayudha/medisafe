@@ -1,12 +1,15 @@
 <?php
-include '../../database/connect.php';
-if (session_status() === PHP_SESSION_NONE) {
+if (!isset($koneksi)) {
+    require_once __DIR__ . '/../../database/connect.php';
+}
+if (!isset($_SESSION['id_customer']) && session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
-$kdRumahSakit = $_SESSION['id_customer'];
+$kdRumahSakit = $_SESSION['id_customer'] ?? null;
 
 // $urlsocket = "http://localhost:3001";
-$urlsocket = "https://websocketservermedicine.online";
+$GLOBALS['urlsocket'] = "https://websocketservermedicine.online";
+$urlsocket = $GLOBALS['urlsocket'];
 
 function trigger($data)
 {
@@ -18,13 +21,14 @@ function trigger($data)
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ["Content-Type: application/json"],
         CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_CONNECTTIMEOUT => 2,
         CURLOPT_TIMEOUT => 3
     ]);
 
     $res = curl_exec($ch);
     curl_close($ch);
 
-    return json_decode($res, true);
+    return $res === false ? null : json_decode($res, true);
 }
 
 function callAntrian($data)
@@ -37,13 +41,14 @@ function callAntrian($data)
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ["Content-Type: application/json"],
         CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_CONNECTTIMEOUT => 2,
         CURLOPT_TIMEOUT => 3
     ]);
 
     $res = curl_exec($ch);
     curl_close($ch);
 
-    return json_decode($res, true);
+    return $res === false ? null : json_decode($res, true);
 }
 function pemanggilanAntrian($data)
 {

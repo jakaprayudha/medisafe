@@ -1,9 +1,16 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+  session_start();
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
 
 <head>
   <meta charset="UTF-8">
   <title>Display Antrian Farmasi</title>
+  <link rel="shortcut icon" type="image/png" href="../../assets/images/logos/icon_medisafe.png" />
+  <link rel="icon" type="image/png" href="../../assets/images/logos/icon_medisafe.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <style>
@@ -76,8 +83,7 @@
 
     /* --- SISI KIRI (PANGGILAN UTAMA) --- */
     .left-panel {
-      flex: 5;
-      /* Sedikit dikecilkan agar tabel kanan lebih lega */
+      flex: 6;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -105,7 +111,7 @@
     }
 
     .call-number {
-      font-size: 90px;
+      font-size: 100px;
       font-weight: 900;
       color: #1e40af;
       line-height: 1.2;
@@ -125,8 +131,8 @@
 
     /* --- SISI KANAN (LIST DAFTAR ANTRIAN) --- */
     .right-panel {
-      flex: 7;
-      /* Dilebarkan untuk memuat 4 kolom */
+      flex: 4;
+      min-width: 0;
       background: #ffffff;
       border-radius: 12px;
       border-top: 6px solid #10b981;
@@ -151,7 +157,7 @@
       color: #065f46;
       text-align: center;
       padding: 15px;
-      font-size: 20px;
+      font-size: 22px;
       font-weight: bold;
       border-bottom: 2px solid #d1fae5;
     }
@@ -250,6 +256,80 @@
       flex: 1;
       overflow: hidden;
     }
+
+    /* Tambahan ruang video di kiri bawah */
+    .container {
+      min-height: 0;
+    }
+
+    .left-panel {
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .left-panel .card-call {
+      min-height: 0;
+      padding: 15px;
+      overflow: auto;
+    }
+
+    .left-panel .call-label {
+      font-size: clamp(18px, 2.6vh, 28px);
+      margin-bottom: 10px;
+    }
+
+    .left-panel .call-number {
+      font-size: clamp(28px, 6vh, 70px);
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .left-panel .call-counter {
+      font-size: clamp(18px, 3vh, 32px);
+      padding: 10px 20px;
+    }
+
+    .farmasi-video-panel {
+      flex: 0 0 50%;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #000;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, .1);
+    }
+
+    .farmasi-video-panel video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .farmasi-video-message {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: white;
+      text-align: center;
+    }
+
+    .farmasi-video-message[hidden] {
+      display: none;
+    }
+
+    .farmasi-video-start {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
   </style>
 </head>
 
@@ -273,6 +353,15 @@
           <div class="call-counter" id="callQueue">Menunggu...</div>
         </div>
       </div>
+      <?php
+      require_once dirname(__DIR__, 2) . '/controller/display/videoDisplay.php';
+      $farmasiVideoPlaylist = vdPlaylist((int) ($_SESSION['id_customer'] ?? 0), '../../')['urls'];
+      ?>
+      <div class="farmasi-video-panel">
+        <video id="farmasiVideo" autoplay playsinline preload="auto"></video>
+        <div id="farmasiVideoMessage" class="farmasi-video-message" hidden></div>
+        <button id="farmasiVideoStart" class="farmasi-video-start" type="button" hidden>Putar video</button>
+      </div>
     </div>
     <div class="right-panel">
       <div class="right-header">
@@ -283,9 +372,9 @@
         <table class="table">
           <thead>
             <tr>
-              <th width="40%">Nama Pasien</th>
-              <th width="25%">Poli</th>
-              <th width="20%">Status</th>
+              <th width="45%">Nama Pasien</th>
+              <th width="30%">Poli</th>
+              <th width="25%">Status</th>
             </tr>
           </thead>
           <tbody id="tableBody">
@@ -303,6 +392,12 @@
   </div>
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+  <script>
+    window.APP = window.APP || {};
+    window.APP.rsConfig = {
+      id_customer: <?= json_encode((string) ($_SESSION['id_customer'] ?? '')) ?>
+    };
+  </script>
   <script src="../../controller/socket/socket.js"></script>
   <script>
     APP.window = APP.window || {};
@@ -310,6 +405,112 @@
     let currentPageIndex = 0;
     let itemsPerPage = 10;
     let rotationInterval;
+
+    const NORMAL_VOLUME = 0.8;
+    const DUCKED_VOLUME = 0.1;
+    const FALLBACK_DURATION = 8000;
+
+    let restoreTimer = null;
+    let fadeInterval = null;
+    let activeAudios = new Set();
+
+    function fadeVideoVolume(targetVolume, duration = 300) {
+      const video = document.getElementById('farmasiVideo');
+      if (!video) return;
+
+      clearInterval(fadeInterval);
+      const startVolume = video.volume;
+      const diff = targetVolume - startVolume;
+      if (Math.abs(diff) < 0.01) {
+        video.volume = targetVolume;
+        return;
+      }
+
+      const steps = 15;
+      const stepTime = duration / steps;
+      let currentStep = 0;
+
+      fadeInterval = setInterval(() => {
+        currentStep++;
+        const nextVol = startVolume + (diff * (currentStep / steps));
+        video.volume = Math.max(0, Math.min(1, nextVol));
+        if (currentStep >= steps) {
+          video.volume = targetVolume;
+          clearInterval(fadeInterval);
+        }
+      }, stepTime);
+    }
+
+    function isVoicePlaying() {
+      const ttsActive = ('speechSynthesis' in window) &&
+        (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+      return activeAudios.size > 0 || ttsActive;
+    }
+
+    function duckVideoVolume(useFallbackTimer = false) {
+      clearTimeout(restoreTimer);
+      fadeVideoVolume(DUCKED_VOLUME);
+
+      if (useFallbackTimer) {
+        restoreTimer = setTimeout(() => {
+          if (!isVoicePlaying()) {
+            fadeVideoVolume(NORMAL_VOLUME);
+          }
+        }, FALLBACK_DURATION);
+      }
+    }
+
+    function scheduleRestoreVolume() {
+      clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(() => {
+        if (!isVoicePlaying()) {
+          fadeVideoVolume(NORMAL_VOLUME);
+        } else {
+          scheduleRestoreVolume();
+        }
+      }, 700);
+    }
+
+    const origAudioPlay = HTMLAudioElement.prototype.play;
+    HTMLAudioElement.prototype.play = function() {
+      const audioEl = this;
+      activeAudios.add(audioEl);
+      duckVideoVolume(false);
+
+      const onFinish = () => {
+        activeAudios.delete(audioEl);
+        scheduleRestoreVolume();
+      };
+
+      audioEl.addEventListener('ended', onFinish, {
+        once: true
+      });
+      audioEl.addEventListener('pause', onFinish, {
+        once: true
+      });
+      audioEl.addEventListener('error', onFinish, {
+        once: true
+      });
+
+      return origAudioPlay.apply(this, arguments);
+    };
+
+    if ('speechSynthesis' in window) {
+      const origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+      window.speechSynthesis.speak = function(utterance) {
+        duckVideoVolume(false);
+        utterance.addEventListener('end', scheduleRestoreVolume, {
+          once: true
+        });
+        utterance.addEventListener('error', scheduleRestoreVolume, {
+          once: true
+        });
+        return origSpeak(utterance);
+      };
+    }
+
+    APP.duckVideoVolume = duckVideoVolume;
+    APP.restoreVideoVolume = scheduleRestoreVolume;
 
     $(function() {
       function updateClock() {
@@ -460,6 +661,8 @@
 
         // Update tampilan kartu panggilan di sebelah kiri
         if (payload.is_panggilan) {
+          duckVideoVolume(true);
+
           // Ambil nama pasien langsung dari array lokal berdasarkan visit_id yang sedang dipanggil
           let currentItem = queueData.find(item => item.visit_id === payload.visit_id);
           let namaTampil = currentItem ? currentItem.nama_pasien : (payload.nama_pasien || 'PASIEN');
@@ -481,6 +684,110 @@
       }
 
     });
+  </script>
+  <script>
+    (function() {
+      let playlist = <?= json_encode($farmasiVideoPlaylist, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+      const video = document.getElementById('farmasiVideo');
+      const message = document.getElementById('farmasiVideoMessage');
+      const startButton = document.getElementById('farmasiVideoStart');
+      let index = 0,
+        failures = 0,
+        retryTimer;
+
+      function showMessage(text) {
+        message.textContent = text;
+        message.hidden = false;
+      }
+
+      function playVideo() {
+        const attempt = video.play();
+        if (attempt) attempt.catch(function(error) {
+          if (error.name === 'NotAllowedError') startButton.hidden = false;
+        });
+      }
+
+      function loadVideo() {
+        clearTimeout(retryTimer);
+        message.hidden = true;
+        startButton.hidden = true;
+        video.src = playlist[index];
+        video.load();
+        playVideo();
+      }
+
+      video.muted = false;
+      video.volume = 1.0;
+
+      video.addEventListener('playing', function() {
+        failures = 0;
+        message.hidden = true;
+        startButton.hidden = true;
+      });
+
+      const PLAYLIST_API = '../../controller/display/videoPlaylist.php';
+      async function segarkanPlaylist() {
+        try {
+          const r = await fetch(PLAYLIST_API, {
+            cache: 'no-store',
+            credentials: 'same-origin'
+          });
+          const j = await r.json();
+          if (j.status !== 'success' || !Array.isArray(j.urls)) return false;
+          const berubah = JSON.stringify(j.urls) !== JSON.stringify(playlist);
+          playlist = j.urls;
+          return berubah;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      video.addEventListener('ended', async function() {
+        const sekarang = playlist[index];
+        index = index + 1;
+        if (index >= playlist.length) {
+          index = 0;
+          await segarkanPlaylist();
+        } else if (await segarkanPlaylist()) {
+          const i = playlist.indexOf(sekarang);
+          index = i >= 0 ? i + 1 : 0;
+          if (index >= playlist.length) index = 0;
+        }
+        if (!playlist.length) {
+          video.removeAttribute('src');
+          video.load();
+          showMessage('Belum ada video di folder video.');
+          return;
+        }
+        loadVideo();
+      });
+
+      video.addEventListener('error', function() {
+        if (!playlist.length) return;
+        failures++;
+        if (failures >= playlist.length) {
+          showMessage('Video tidak dapat diputar. Periksa file dan alamat folder video.');
+          return;
+        }
+        index = (index + 1) % playlist.length;
+        retryTimer = setTimeout(loadVideo, 500);
+      });
+
+      startButton.addEventListener('click', playVideo);
+
+      if (playlist.length) loadVideo();
+      else showMessage('Belum ada video di folder video.');
+
+      setInterval(async function() {
+        if (playlist.length) return;
+        await segarkanPlaylist();
+        if (playlist.length) {
+          index = 0;
+          failures = 0;
+          loadVideo();
+        }
+      }, 60000);
+    })();
   </script>
 </body>
 

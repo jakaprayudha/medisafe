@@ -83,4 +83,9 @@ $_SESSION['username'] = $uname;
 batalCatat($koneksi, $kunj, $klinis, '[DIAKTIFKAN KEMBALI] ' . $alasan, (string) $v['id_provider'], 'Status dipulihkan ke ' . $baru);
 require_once __DIR__ . '/../../../utility/visitLog.php';
 logKunjungan($koneksi, 'aktif_kembali', $kunj, 'Alasan: ' . $alasan, ['visit_status' => 99], ['visit_status' => (int) $baru]);
+require_once __DIR__ . '/../../socket/sendSocket.php';
+trigger([
+    'rs_id' => $idc,
+    'target_role' => 'display-admisi_DISPLAY',
+]);
 echo json_encode(['success' => true, 'message' => 'Kunjungan diaktifkan kembali.', 'status' => $baru, 'peringatan' => $peringatan], JSON_UNESCAPED_UNICODE);

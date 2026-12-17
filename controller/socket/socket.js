@@ -22,16 +22,28 @@
 
     function startApp() {
         let enableSocket = false;
-        const data = JSON.parse(localStorage.getItem("rs_config"));
+        let storedConfig = null;
+        try {
+            storedConfig = JSON.parse(localStorage.getItem("rs_config") || "null");
+        } catch (e) {
+            storedConfig = null;
+        }
+        const data = (storedConfig && storedConfig.id_customer)
+            ? storedConfig
+            : (window.APP && window.APP.rsConfig ? window.APP.rsConfig : null);
         let path_url = window.location.pathname;
         let parts = path_url.split("/");
         let moduleIndex = parts.indexOf("module");
-        let moduleName = moduleIndex !== -1 ? parts[moduleIndex + 1].toUpperCase() : null;
-        let pageName = moduleIndex !== -1 ? parts[moduleIndex + 2] : null;
+        let moduleName = moduleIndex !== -1 && parts[moduleIndex + 1]
+            ? parts[moduleIndex + 1].toUpperCase()
+            : null;
+        let pageName = moduleIndex !== -1 && parts[moduleIndex + 2]
+            ? parts[moduleIndex + 2].replace(/\.php$/i, "")
+            : null;
         let target = moduleName;
         let pages = ["pemeriksaan", "farmasi_order_detail", "display-admisi", "display-farmasi"];
         // let pages = ["counter-call", "display-admisi"];
-        if (pages.includes(pageName)) {
+        if (pages.includes(pageName) && data && data.id_customer) {
             enableSocket = true;
         }
         if (enableSocket) {

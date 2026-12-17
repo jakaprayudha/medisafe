@@ -9,6 +9,8 @@ if (session_status() === PHP_SESSION_NONE) {
 <head>
   <meta charset="UTF-8">
   <title>Display Admisi Poliklinik</title>
+  <link rel="shortcut icon" type="image/png" href="../../assets/images/logos/icon_medisafe.png" />
+  <link rel="icon" type="image/png" href="../../assets/images/logos/icon_medisafe.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <style>
@@ -370,6 +372,12 @@ if (session_status() === PHP_SESSION_NONE) {
     </div>
   </div>
   <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+  <script>
+    window.APP = window.APP || {};
+    window.APP.rsConfig = {
+      id_customer: <?= json_encode((string) ($_SESSION['id_customer'] ?? '')) ?>
+    };
+  </script>
   <script src="../../controller/socket/socket.js"></script>
   <script>
     APP.window = APP.window || {};
@@ -508,6 +516,7 @@ if (session_status() === PHP_SESSION_NONE) {
         $.ajax({
           url: '../../controller/queue/listAntriAdmisiDisplay',
           type: 'GET',
+          cache: false,
           dataType: 'json',
           success: function(res) {
             if (res == null || !res.data || res.data.length === 0) {
