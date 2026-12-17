@@ -5,17 +5,27 @@ on:
     branches:
       - pkfi_deli_serdang
 
+# Push yang lebih baru membatalkan pemantauan yang lama.
+concurrency:
+  group: deploy-pkfi-deli-serdang
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: SSH deploy
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: 76.13.21.22
-          username: root
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: deploy
+      - name: Tunggu server memakai commit ini
+        run: |
+          for i in $(seq 60); do
+            live=$(curl -fsS -m 10 https://app.medisafe.id/deployed-version.txt || true)
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              echo "Server sudah memakai $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Server belum memakai $GITHUB_SHA setelah batas waktu"
+          exit 1
 
       - name: Email on success
         if: success()
@@ -45,6 +55,6 @@ jobs:
           to: jakaprayudha3@gmail.com
           subject: "❌ [medisafe] Deploy ke server GAGAL"
           body: |
-            Deploy pkfi_deli_serdang ke server GAGAL.
-            Perlu dicek manual, kemungkinan SSH/composer error di server.
+            Server belum memakai commit terbaru pkfi_deli_serdang.
+            Cek /var/log/medisafe_autodeploy.log di server.
             Detail: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
