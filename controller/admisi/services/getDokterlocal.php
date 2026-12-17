@@ -2,6 +2,7 @@
 /**
  * Dokter praktik per poli & tanggal (jadwal ms_doctor_schedule) untuk pendaftaran poliklinik.
  * GET kdpoli, tanggal (Y-m-d) -> {success, data:[{namadokter, kodedokter, jampraktek, nmDokterBpjs, bpjs, exp}]}
+ * Jadwal nonaktif (sch_status = 0) tidak ditampilkan; jadwal klinik umum diisi di module/admin/jadwal_dokter.
  * Dokter tanpa pemetaan master_doctor_bpjs tetap tampil (bpjs=false) untuk pasien umum / klinik umum.
  * Dulu: kdpoli & tanggal disisipkan langsung ke SQL (SQL injection) dan tanggal tidak valid membuat error 500.
  */
@@ -23,7 +24,7 @@ if ($kdpoli !== '' && $idc > 0) {
         FROM ms_doctor AS d
         INNER JOIN ms_doctor_schedule AS j ON j.id_doctor = d.doctor_code AND j.id_customer = d.id_customer
         LEFT JOIN master_doctor_bpjs AS db ON db.kdDokter = d.doctor_code AND db.id_customer = d.id_customer
-        WHERE d.id_customer = ? AND j.day_of_week = ? AND j.id_poli = ? AND d.id_poli = ?
+        WHERE d.id_customer = ? AND j.day_of_week = ? AND j.id_poli = ? AND d.id_poli = ? AND COALESCE(j.sch_status, '1') <> '0'
         ORDER BY j.start_time, d.doctor_name");
     $st->bind_param('isss', $idc, $hari, $kdpoli, $kdpoli);
     $st->execute();
