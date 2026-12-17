@@ -363,7 +363,7 @@
     $(document).on('click', '#pdDokterUlang', muatDokter);
     function renderDokter() {
         if (!dokterList.length) { $id('pdDokter').innerHTML = '<div class="small text-warning-emphasis"><i class="fas fa-calendar-xmark me-1"></i>Tidak ada dokter dengan jadwal di poli ini pada tanggal tersebut.</div>'; return; }
-        $id('pdDokter').innerHTML = dokterList.map(d => `<button type="button" class="pd-dk ${d.kode === $id('kodedokter').value ? 'pilih' : ''}" data-kode="${esc(d.kode)}" ${d.tutup ? 'title="Jam praktik sudah lewat"' : ''}>
+        $id('pdDokter').innerHTML = dokterList.map(d => `<button type="button" class="pd-dk ${d.kode === $id('kodedokter').value && d.jam === $id('jampraktek').value ? 'pilih' : ''}" data-kode="${esc(d.kode)}" data-jam="${esc(d.jam)}" ${d.tutup ? 'title="Jam praktik sudah lewat"' : ''}>
             <span class="pd-ava">${esc(inisial(d.nama))}</span>
             <span class="min-w-0"><span class="d-block fw-semibold small text-truncate">${esc(d.nama)}</span>
               <span class="d-block small ${d.tutup ? 'text-warning-emphasis' : 'text-muted'}">${d.jam ? esc(d.jam) : 'Jadwal PCare'}${d.tutup ? ' · jam lewat' : ''}</span>
@@ -382,13 +382,13 @@
         $id('namadokter').value = d ? d.nama : '';
         $id('namadokterPcare').value = d ? d.pcare : '';
         $id('jampraktek').value = d ? d.jam : '';
-        $id('pdDokter').querySelectorAll('.pd-dk').forEach(b => b.classList.toggle('pilih', !!d && b.dataset.kode === d.kode));
+        $id('pdDokter').querySelectorAll('.pd-dk').forEach(b => b.classList.toggle('pilih', !!d && b.dataset.kode === d.kode && b.dataset.jam === d.jam));
         $id('pdDokter').classList.remove('border', 'border-danger', 'rounded');
         ringkas();
     }
     $id('pdDokter').addEventListener('click', e => {
         const b = e.target.closest('.pd-dk');
-        if (b) pilihDokter(dokterList.find(d => d.kode === b.dataset.kode));
+        if (b) pilihDokter(dokterList.find(d => d.kode === b.dataset.kode && d.jam === b.dataset.jam));
     });
 
     /* penjamin: BPJS hanya bila peserta aktif; tipe pasien mengikuti penjamin (seperti sebelumnya) */

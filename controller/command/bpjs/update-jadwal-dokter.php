@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../../../database/connect.php';
 require_once __DIR__ . '/../../../controller/wsbpjs/serviceantrian.php';
 require_once __DIR__ . '/../../../utility/activityLog.php';
+require_once __DIR__ . '/../../../utility/layananBpjs.php';
 
 function tampildata($query)
 {
@@ -72,6 +73,9 @@ function getOrCreateDoctorId($koneksi, $idCustomer, $idPoli, $kodeDokter, $namaD
 
 
 foreach ($clinics as $clinic) {
+    // klinik umum (layanan BPJS nonaktif): jadwal diisi manual di Jadwal Dokter, jangan dihapus / ditimpa
+    if (!bpjsAktif($koneksi, (int) $clinic['id_customer'])) continue;
+
     $config = getConfigBPJS($clinic['id_customer'], $koneksi);
 
     $deleteSchedule = $koneksi->prepare("DELETE FROM ms_doctor_schedule WHERE id_customer = ?");

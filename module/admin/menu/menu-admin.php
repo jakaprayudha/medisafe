@@ -25,6 +25,7 @@
             <li><a href="module/admin/provider">Jenis Bayar</a></li>
             <li><a href="module/admin/room">Kamar Rawat Inap</a></li>
             <li><a href="module/admin/doctor">Dokter</a></li>
+            <?php if (!($layananBpjs ?? true)): ?><li><a href="module/admin/jadwal_dokter">Jadwal Dokter</a></li><?php endif; ?>
             <li><a href="module/admin/nurse">Tenaga Kesehatan</a></li>
             <li><a href="module/admin/patient">Pasien</a></li>
             <li><a href="module/admin/pharmacy">Farmasi</a></li>
