@@ -1104,6 +1104,8 @@ $(function () {
           true,
           "#nmSubSpesialis1"
         ).then(() => {
+          // isi otomatis sub spesialis yang sama dengan spesialisnya (mis. ANAK -> ANAK); dokter tetap bisa mengganti
+          if (!isRestoringEdit && $("#kdKategori").val() === val) pilihSubSpesialisOtomatis();
           updateCariFaskesHint();
         });
       } else {
@@ -1116,6 +1118,22 @@ $(function () {
     }
     updateCariFaskesHint();
   });
+
+  /**
+   * Sub spesialis default = yang namanya sama dengan spesialis terpilih; bila daftar hanya berisi satu, pilih itu.
+   * Tidak menimpa pilihan dokter dan tidak berjalan saat memuat ulang rujukan yang sudah tersimpan.
+   */
+  function pilihSubSpesialisOtomatis() {
+    const $sub = $("#kdsubspesialis");
+    if ($sub.val()) return;
+    const kunci = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const sp = kunci($("#kdKategori option:selected").data("nama") || $("#kdKategori option:selected").text());
+    const opsi = $sub.find("option").filter(function () { return this.value !== ""; });
+    let cocok = opsi.filter(function () { return kunci($(this).data("nama") || $(this).text()) === sp; }).first();
+    if (!cocok.length && opsi.length === 1) cocok = opsi.first();
+    if (cocok.length) $sub.val(cocok.val()).trigger("change");
+    else $("#nmSubSpesialis1").val(""); // daftar baru tanpa pilihan: jangan simpan nama sub spesialis sebelumnya
+  }
 
   $("#kdsubspesialis, #tglRujukan").on("change", function () {
     if (!isRestoringEdit) {
