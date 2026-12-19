@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), daftar poli (`poliKlinik.php`), lebar struk thermal (`cetakThermal.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), daftar poli (`poliKlinik.php`), lebar struk thermal (`cetakThermal.php`), hitungan racikan anak (`racikanAnak.php`), hak akses menu (`aksesMenu.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -145,6 +145,46 @@ Alurnya berbeda menurut `bpjsAktif($koneksi, $idc)` (`utility/layananBpjs.php`):
 - `pasien_visit.id_doctor` dan `id_poli` menyimpan **nama**; kode dokter ada di `code_doctor`.
 - Dua master poli: `master_poli` (global, kode PCare) dan `ms_poli` (milik klinik). Pakai `poliDaftar()`, jangan query langsung: rekanan BPJS hanya mendapat `master_poli`, klinik umum mendapat gabungan keduanya.
 - ID Satu Sehat dokter ada di `ms_doctor.idsh`, diisi oleh `controller/master/settingSatusehatController.php` dan `controller/command/fill-id-dokter-satusehat.php`. Jangan menerima nilainya dari form, dan kosongkan bila `doctor_nik` berubah. `doctor_his` adalah isian manual lama yang tidak dipakai lagi.
+
+## Racikan Anak
+
+Racikan untuk pasien di bawah 18 tahun dari umur dan berat badan, di `module/admin/permintaan_farmasi`. Nonaktif sampai admin klinik mengaktifkannya di Pengaturan > Faskes.
+
+| Bagian | File |
+|---|---|
+| Hitungan & validasi | `utility/racikanAnak.php`: `raHitung()`, `raPasien()`, `raAktif()` |
+| Form (modal) | `module/admin/racikan_anak.php` |
+| Pratinjau & simpan | `controller/farmasi/racikan.php` (`hitung=1` untuk pratinjau) |
+| Setting per klinik | `controller/master/racikanAnakController.php`, kolom `setting_clinic.racikan_anak` (bawaan 0) |
+| Migrasi | `20261219_racikan_anak.sql`, `20261219b_racikan_anak_setting.sql` |
+
+- Rumus hanya ada di server. Jangan membuat hitungan kedua di JS, dan jangan memakai jumlah obat kiriman browser.
+- 1 bungkus = 1 kali minum; jumlah bungkus = kali per hari × lama hari.
+- Isian dosis disimpan sebagai JSON di `rck_anak` (`permintaan_pharmacy` dan `ms_racikan_template`); template tidak menyimpan umur dan berat badan.
+- `raSiapkan()` menjalankan `ALTER`, jadi jangan dipanggil di dalam transaksi.
+
+## Menu & tab
+
+### Hak akses menu per user
+
+`ms_users.akses_menu`: `NULL` = menu bawaan peran (`module/admin/menu/menu-*.php`), selain itu JSON daftar halaman yang dipilih admin, mis. `["nurse/pemeriksaan","admin/kasir"]`.
+
+| Bagian | File |
+|---|---|
+| Katalog, bawaan peran, penjaga halaman | `utility/aksesMenu.php` (`AM_KATALOG`, `amBawaan()`, `amJagaHalaman()`) |
+| Sidebar user yang menunya dipilih | `module/admin/menu/menu-akses.php`, dipanggil `module/admin/sidebar.php` |
+| Penjaga URL | `controller/view.php`, sebelum ada output |
+| Form & simpan | `module/admin/user.php`, `controller/master/userController.php` (`?menu=1` = katalog per peran) |
+| Migrasi | `20261219c_akses_menu_user.sql` |
+
+- Menu baru untuk peran non-admin: tambahkan di `menu/menu-*.php` **dan** `AM_KATALOG`. Bila termasuk bawaan peran, cocokkan juga `amBawaan()`.
+- Jangan memasukkan halaman yang endpoint-nya dikunci `requireRole()` khusus admin; menunya akan tampil tetapi datanya ditolak.
+- Penjaga ini hanya untuk halaman menu yang memakai `controller/view.php`. Ini bukan pengganti `requireRole()`: API dan halaman turunan tidak ikut dibatasi.
+
+### Tab
+
+- Menu atas RME (poli, poli B, rawat inap, persalinan) memakai `module/admin/menu_rme_tab.php`. Menu baru cukup ditambahkan di `$mtKelompok` pada `menu_rme*.php` / `menu_persalinan.php`.
+- Tab satu baris di halaman lain: sertakan `module/admin/gaya_tab.php` dan pakai kelas `mt-tabs`.
 
 ## HRD
 

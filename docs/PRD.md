@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 15 Desember 2026
+Terakhir diperbarui: 19 Desember 2026
 
 ## Prinsip
 
@@ -78,6 +78,35 @@ Lihat [README](../README.md#dokter-poli--jadwal-praktik).
 |---|---|---|
 | Penanda pasien rawat inap | Farmasi > Permintaan Resep | Baris ungu dan badge "Rawat Inap" di tab Permintaan dan Selesai, dengan keterangan warna dan jumlah sesuai filter |
 | Sub spesialis otomatis | Form rujukan PCare (rawat jalan) | Setelah spesialis dipilih, sub spesialis dengan nama yang sama (atau satu-satunya pilihan) terisi otomatis. Dokter tetap bisa mengubahnya; rujukan yang sudah tersimpan tidak ditimpa |
+| Racikan Anak | RME > Permintaan Farmasi | Untuk pasien di bawah 18 tahun dengan tanggal lahir terisi. Dokter mengisi berat badan, berapa kali minum per hari, lama pemberian, dan dosis tiap obat; sistem menghitung jumlah bungkus, mg per bungkus, dan jumlah obat yang diambil. Bisa disimpan sebagai template (tanpa umur dan berat badan) |
+| Aktif/nonaktif Racikan Anak | Pengaturan > Faskes | Per klinik, **bawaan nonaktif**. Selama nonaktif, klinik memakai Form Racikan biasa |
+
+Cara hitung dosis racikan anak: mg/kgBB/kali, mg/kgBB/hari, dosis dewasa disesuaikan umur (Fried, Young, Dilling), dosis dewasa disesuaikan berat badan (Clark), atau dosis tetap. Sistem tidak menyarankan dosis obat; dosis selalu diisi dokter. Peringatan muncul bila berat badan jauh dari perkiraan umur atau berbeda dengan vital sign, dan bila dosis melewati batas maksimal yang diisi. Racikan yang jumlah obatnya terlalu kecil untuk dibulatkan dengan aman ditolak.
+
+Lihat [README](../README.md#racikan-anak).
+
+### Hak akses menu per user
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Pilih menu per user | Master Data > User > Hak Akses Menu | "Ikuti menu bawaan peran" (awal, semua user lama) atau "Pilih menu sendiri". Menu peran lain bisa diberikan, mis. perawat diberi Kasir |
+| Sidebar sesuai pilihan | Semua halaman | Hanya Dashboard dan menu yang dicentang. Berlaku di halaman berikutnya yang dibuka, tanpa login ulang |
+| Tolak buka lewat URL | Halaman menu | Menu yang tidak dicentang dialihkan ke beranda dengan pesan "Akses ditolak" |
+
+Batasan:
+- Tidak berlaku untuk akun admin (agar tidak terkunci) dan Console Antrean.
+- Menu khusus admin (User, Pengaturan, Log, Monitoring) tidak bisa diberikan ke peran lain. RME Dokter hanya untuk dokter; Surat Sakit untuk dokter, perawat, dan bidan; pengelolaan HRD untuk peran HRD. Menu BPJS hanya ditawarkan di faskes rekanan BPJS.
+- Tetap bisa dibuka semua user: Status Koneksi BPJS dan Absensi & Cuti Saya (ada di navbar), serta halaman Display antrean.
+- Halaman turunan (mis. detail pasien) dan API masih mengikuti peran, bukan pilihan menu ini.
+
+Lihat [README](../README.md#hak-akses-menu-per-user).
+
+### Tampilan tab
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Menu RME berkelompok | RME Poliklinik, Rawat Inap, Persalinan | Dua baris: kelompok di atas (Pemeriksaan, Obat, Penunjang, Tindakan, dst.), isi kelompok di bawah. Tujuan tiap menu tidak berubah |
+| Gaya tab seragam | Menu Farmasi, detail dokter, detail tenaga kesehatan, daftar pemeriksaan perawat (poli & rawat inap) | Satu baris, senada dengan menu RME |
 
 ### HRD (versi web)
 
@@ -188,7 +217,9 @@ Urutan sesuai prioritas yang disarankan.
 - Potongan otomatis (alpa, telat), PPh 21, BPJS Kesehatan & Ketenagakerjaan, lembur dari jam kerja, ekspor transfer bank.
 
 #### 11. Kunci halaman per role
-- Saat ini halaman di `module/admin` tidak dibatasi per role (role mana pun bisa membuka lewat URL; pembatasan ada di API). Role `hrd` sebaiknya hanya bisa membuka halaman HRD.
+- Sebagian selesai: user yang menunya dipilih admin tidak bisa membuka halaman menu lain lewat URL (lihat [Hak akses menu per user](#hak-akses-menu-per-user)).
+- Belum: user dengan menu bawaan peran masih bisa membuka halaman `module/admin` mana pun lewat URL (pembatasan ada di sebagian API). Role `hrd` sebaiknya hanya bisa membuka halaman HRD.
+- Belum: halaman turunan dan API mengikuti pilihan menu user.
 
 ### BPJS — tahap berikutnya
 
@@ -204,6 +235,9 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Hak akses menu per user (19 Desember 2026): migrasi `20261219c_akses_menu_user.sql` (kolom `ms_users.akses_menu`) sudah ada di produksi. Semua user lama tetap memakai menu bawaan peran. Diuji secara lokal: simpan, sidebar, dan penolakan URL. Belum diuji: transaksi lintas peran (mis. perawat memproses pembayaran); coba dulu dengan satu akun.
+- Racikan Anak (19 Desember 2026): migrasi `20261219_racikan_anak.sql` (kolom `rck_anak`) dan `20261219b_racikan_anak_setting.sql` (`setting_clinic.racikan_anak`) sudah dijalankan di produksi; semua klinik nonaktif sampai admin mengaktifkannya. Sebelum dipakai ke pasien, hasil hitung sebaiknya dicocokkan dulu oleh dokter atau apoteker. Belum diuji: pengiriman ke PCare, dan membuka racikan anak lama saat fitur dinonaktifkan.
+- Tampilan tab RME dan tab lain (19 Desember 2026): tanpa migrasi. Belum dicek di semua halaman dengan data pasien nyata.
 - Jadwal dokter & poli klinik umum, aturan hapus dokter, penanda rawat inap di farmasi, sub spesialis otomatis, dan Satu Sehat ID dokter (17–19 Desember 2026), semuanya tanpa migrasi:
   - Klinik umum: isi poli dan data dokter dulu, baru buat jadwalnya. Dokter tanpa jadwal tidak tampil di registrasi poliklinik.
   - Satu Sehat ID yang dulu diketik manual tidak tampil lagi (datanya tidak dihapus); ambil ID lewat Integrasi Satu Sehat.
