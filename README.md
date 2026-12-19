@@ -17,7 +17,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
-| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), lebar struk thermal (`cetakThermal.php`) |
+| `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), daftar poli (`poliKlinik.php`), lebar struk thermal (`cetakThermal.php`) |
 | `assets/` | CSS, JS, gambar, template |
 | `migrations/` | Skrip SQL berurutan menurut tanggal (`YYYYMMDD[x]_nama.sql`) |
 | `database/` | Konfigurasi koneksi (tidak di-commit, kecuali `connect.example.php`) |
@@ -129,6 +129,23 @@ Lebar kertas struk per faskes: 75 atau 80 mm (`setting_clinic.lebar_struk`, bawa
 - `@page { size: 80mm auto }` diabaikan Chrome, jadi ukuran kertas tetap ditentukan driver printer / dialog cetak.
 - Tiket antrean (`e-ticket-admisi`) tetap 58 mm dan tidak memakai setting ini.
 
+## Dokter, poli & jadwal praktik
+
+Alurnya berbeda menurut `bpjsAktif($koneksi, $idc)` (`utility/layananBpjs.php`): rekanan BPJS memakai data PCare/Antrean, klinik umum mengelola sendiri.
+
+| Bagian | File |
+|---|---|
+| Jadwal klinik umum | `module/admin/jadwal_dokter`, `controller/master/dokterJadwalController.php` (menolak rekanan BPJS) |
+| Jadwal rekanan BPJS | `module/admin/setting_bpjs`, `controller/command/bpjs/update-jadwal-dokter.php` (melewati klinik umum agar jadwal manual tidak terhapus) |
+| Daftar poli | `utility/poliKlinik.php`: `poliDaftar($koneksi, $idc)` |
+| Dokter di pendaftaran | `controller/admisi/services/getDokterlocal.php` (hanya jadwal aktif) |
+| Data & hapus dokter | `controller/master/dokterController.php`, `controller/master/dokterDetailsController.php` |
+
+- `ms_doctor_schedule.id_doctor` berisi **`ms_doctor.doctor_code`**, bukan `ms_doctor.id_doctor`; `id_poli` berisi kode poli. Keduanya dan `id_customer` wajib terisi agar dokter muncul di pendaftaran.
+- `pasien_visit.id_doctor` dan `id_poli` menyimpan **nama**; kode dokter ada di `code_doctor`.
+- Dua master poli: `master_poli` (global, kode PCare) dan `ms_poli` (milik klinik). Pakai `poliDaftar()`, jangan query langsung: rekanan BPJS hanya mendapat `master_poli`, klinik umum mendapat gabungan keduanya.
+- ID Satu Sehat dokter ada di `ms_doctor.idsh`, diisi oleh `controller/master/settingSatusehatController.php` dan `controller/command/fill-id-dokter-satusehat.php`. Jangan menerima nilainya dari form, dan kosongkan bila `doctor_nik` berubah. `doctor_his` adalah isian manual lama yang tidak dipakai lagi.
+
 ## HRD
 
 Modul kepegawaian versi web: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
@@ -232,3 +249,4 @@ Uji hanya bisa dijalankan dari CLI dan tidak memakai data pasien nyata atau requ
 
 - `main`: rilis
 - `bpjs_pcare`: pengembangan aktif
+- `pkfi_deli_serdang`: yang berjalan di server. Push ke `bpjs_pcare` otomatis di-merge ke sini oleh GitHub Actions, lalu server menarik versi terbaru sendiri. Versi yang sedang live bisa dicek di `/deployed-version.txt`.

@@ -60,6 +60,25 @@ Lihat [README](../README.md#surat--verifikasi-qr).
 
 Batasan: setting mengatur lebar isi struk; ukuran kertas di driver printer / dialog cetak tetap dipilih sesuai kertasnya. Tiket antrean tetap 58 mm. Lihat [README](../README.md#cetakan-struk-thermal).
 
+### Dokter, poli & jadwal praktik
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Jadwal praktik klinik umum | Master Data > Jadwal Dokter | Hanya untuk faskes non-rekanan BPJS: tambah (bisa beberapa hari sekaligus), ubah, aktif/nonaktif, hapus. Jam yang bentrok untuk dokter yang sama ditolak. Dokter berjadwal tampil di registrasi poliklinik. Rekanan BPJS tetap memakai jadwal dari Integrasi BPJS |
+| Jadwal nonaktif | Registrasi poliklinik | Jadwal yang dinonaktifkan tidak lagi tampil (semua faskes) |
+| Poli milik klinik | Master Data > Poliklinik | Di faskes non-rekanan BPJS, poli yang ditambah sendiri (mis. Poli Anak) bisa dipilih di data dokter dan registrasi. Daftar poli rekanan BPJS tidak berubah |
+| Hapus dokter | Master Data > Dokter | Hanya bila belum pernah melayani pasien, termasuk kunjungan batal dan dokter yang namanya pernah diubah; selain itu nonaktifkan. Di klinik umum, jadwalnya ikut terhapus |
+| Satu Sehat ID dokter | Master Data > Dokter > Detail > Profil | Hanya baca dan tidak wajib; menampilkan ID hasil layanan Satu Sehat. Bila Nomor KTP diganti, ID dikosongkan dan perlu diambil ulang di Integrasi Satu Sehat |
+
+Lihat [README](../README.md#dokter-poli--jadwal-praktik).
+
+### Farmasi & rujukan
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Penanda pasien rawat inap | Farmasi > Permintaan Resep | Baris ungu dan badge "Rawat Inap" di tab Permintaan dan Selesai, dengan keterangan warna dan jumlah sesuai filter |
+| Sub spesialis otomatis | Form rujukan PCare (rawat jalan) | Setelah spesialis dipilih, sub spesialis dengan nama yang sama (atau satu-satunya pilihan) terisi otomatis. Dokter tetap bisa mengubahnya; rujukan yang sudah tersimpan tidak ditimpa |
+
 ### HRD (versi web)
 
 Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Semua role bisa membuka **Absensi & Cuti Saya** dari menu profil bila akunnya ditautkan ke data pegawai.
@@ -185,6 +204,10 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Jadwal dokter & poli klinik umum, aturan hapus dokter, penanda rawat inap di farmasi, sub spesialis otomatis, dan Satu Sehat ID dokter (17–19 Desember 2026), semuanya tanpa migrasi:
+  - Klinik umum: isi poli dan data dokter dulu, baru buat jadwalnya. Dokter tanpa jadwal tidak tampil di registrasi poliklinik.
+  - Satu Sehat ID yang dulu diketik manual tidak tampil lagi (datanya tidak dihapus); ambil ID lewat Integrasi Satu Sehat.
+  - Diuji secara lokal dengan data contoh. Belum diuji: jadwal klinik umum di kiosk, sinkron jadwal BPJS, dan sub spesialis dengan data PCare asli.
 - Lebar kertas struk thermal (15 Desember 2026): migrasi `20261216_lebar_struk.sql` (kolom `setting_clinic.lebar_struk`) sudah dijalankan di produksi; semua faskes terisi 80 mm sampai admin memilih 75 mm. Belum diuji di printer thermal asli.
 - Diagnosa di surat rawat inap (15 Desember 2026), tanpa migrasi:
   - Surat Perintah Rawat Inap (juga di Bundle Klaim) memakai **diagnosa masuk** kunjungan. Sebelumnya mendahulukan diagnosa kiriman PCare, yang bisa berbeda.
