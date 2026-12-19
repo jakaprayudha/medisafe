@@ -5,11 +5,12 @@ $rme = (string) ($_GET['rme'] ?? '');
 $noVisit = (string) ($_GET['no'] ?? '');
 $noRm = (string) ($_GET['rm'] ?? '');
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-// tombol Racikan Anak hanya untuk pasien di bawah 18 tahun
+// tombol Racikan Anak hanya untuk pasien di bawah 18 tahun, bila fiturnya aktif di Pengaturan > Faskes
 require_once '../../utility/racikanAnak.php';
 $raAnak = null;
 try {
-  $raAnak = raPasien($koneksi, $noVisit, (string) ($_SESSION['id_customer'] ?? ''));
+  $raIdc = (int) ($_SESSION['id_customer'] ?? 0);
+  if (raAktif($koneksi, $raIdc)) $raAnak = raPasien($koneksi, $noVisit, (string) $raIdc);
 } catch (Throwable $e) {
   error_log('[permintaan_farmasi] ' . $e->getMessage());
 }

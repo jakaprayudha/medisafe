@@ -260,6 +260,7 @@ function angkaPositif($nilai): ?float
 /** Racikan anak: hitung dari umur & berat badan, lalu isi field form racikan biasa dengan hasilnya. */
 function racikanAnakIsi(mysqli $koneksi, string $idCustomer, array $in): array
 {
+   if (!raAktif($koneksi, (int) $idCustomer)) gagal('Fitur Racikan Anak belum diaktifkan. Admin klinik dapat mengaktifkannya di Pengaturan > Faskes.', 403);
    $pratinjau = !empty($in['hitung']);
    $bahan = array_values(array_filter(is_array($in['bahan'] ?? null) ? $in['bahan'] : [], 'is_array'));
    if ($pratinjau) {

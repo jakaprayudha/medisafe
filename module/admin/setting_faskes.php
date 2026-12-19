@@ -237,6 +237,20 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
                 </div>
               </div>
 
+              <!-- RACIKAN ANAK -->
+              <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body p-4">
+                  <div class="d-flex justify-content-between align-items-center gap-3">
+                    <label class="fw-bold fs-5 mb-0" for="raAktif">Racikan Anak</label>
+                    <div class="form-check form-switch mb-0">
+                      <input class="form-check-input" type="checkbox" role="switch" id="raAktif" style="width:3em;height:1.5em" aria-describedby="raKet raStatus" disabled>
+                    </div>
+                  </div>
+                  <small class="text-muted d-block mt-2" id="raKet">Tombol Racikan Anak di Permintaan Farmasi untuk pasien di bawah 18 tahun, dengan hitungan dosis dari umur dan berat badan. Bawaan nonaktif: klinik memakai Form Racikan biasa.</small>
+                  <small class="d-block mt-2 text-muted" id="raStatus" role="status"></small>
+                </div>
+              </div>
+
               <!-- LOGO PEMDA (kop formulir cetak) -->
               <div class="card shadow-sm border-0 text-center mb-3">
                 <div class="card-body p-4">
@@ -623,6 +637,38 @@ $logoPath = $imgClinic !== '' ? 'uploads/' . rawurlencode($imgClinic) : 'assets/
         status('Gagal menyimpan: ' + e.message, 'text-danger');
         Swal.fire('Gagal menyimpan lebar kertas', e.message, 'error');
       }).finally(() => $radio.prop('disabled', false));
+    });
+  })();
+
+  // ================= RACIKAN ANAK =================
+  (function() {
+    const API = 'controller/master/racikanAnakController';
+    const $aktif = $('#raAktif');
+    const status = (teks, kelas) => $('#raStatus').attr('class', 'd-block mt-2 ' + (kelas || 'text-muted')).text(teks);
+    const minta = opsi => fetch(API, Object.assign({ cache: 'no-store' }, opsi || {})).then(r => r.json().catch(() => null).then(j => {
+      if (!r.ok || !j || j.status !== 'success') throw new Error((j && j.message) || `Respons server tidak valid (HTTP ${r.status})`);
+      return j.aktif;
+    }));
+
+    minta().then(aktif => {
+      $aktif.prop({ checked: aktif, disabled: false });
+      status(`Tersimpan otomatis saat diubah. Sekarang: ${aktif ? 'aktif' : 'nonaktif'}`);
+    }).catch(e => status('Gagal memuat pengaturan: ' + e.message, 'text-danger'));
+
+    $aktif.on('change', function() {
+      const baru = this.checked;
+      const fd = new FormData();
+      fd.append('aktif', baru ? 1 : 0);
+      $aktif.prop('disabled', true);
+      status('Menyimpan…');
+      minta({ method: 'POST', body: fd }).then(aktif => {
+        $aktif.prop('checked', aktif);
+        status(`Berhasil disimpan. Sekarang: ${aktif ? 'aktif' : 'nonaktif'}`, 'text-success');
+      }).catch(e => {
+        $aktif.prop('checked', !baru);
+        status('Gagal menyimpan: ' + e.message, 'text-danger');
+        Swal.fire('Gagal menyimpan', e.message, 'error');
+      }).finally(() => $aktif.prop('disabled', false));
     });
   })();
 

@@ -44,6 +44,33 @@ function raSiapkan(mysqli $db): void
    }
 }
 
+/** Kolom setting_clinic.racikan_anak (migrations/20261219b_racikan_anak_setting.sql). */
+function raSiapkanSetting(mysqli $db): void
+{
+   try {
+      $r = $db->query("SHOW COLUMNS FROM setting_clinic LIKE 'racikan_anak'");
+      if ($r && $r->num_rows === 0) $db->query("ALTER TABLE setting_clinic ADD COLUMN racikan_anak TINYINT(1) NOT NULL DEFAULT 0");
+   } catch (Throwable $e) {
+      if ((int) $e->getCode() !== 1060) error_log('[racikanAnak] ' . $e->getMessage());
+   }
+}
+
+/** Fitur Racikan Anak dipakai faskes ini? Nonaktif sampai diaktifkan admin klinik. Tidak pernah mengubah tabel. */
+function raAktif(mysqli $db, int $idc): bool
+{
+   try {
+      $st = $db->prepare("SELECT racikan_anak FROM setting_clinic WHERE id_customer = ? LIMIT 1");
+      if (!$st) return false;
+      $st->bind_param('i', $idc);
+      $st->execute();
+      $r = $st->get_result()->fetch_row();
+      $st->close();
+      return $r && (int) $r[0] === 1;
+   } catch (Throwable $e) {
+      return false; // kolom belum ada
+   }
+}
+
 function raAngka($v): ?float
 {
    $v = str_replace(',', '.', trim((string) $v));
