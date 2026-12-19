@@ -66,7 +66,6 @@ switch ($method) {
          'doctor_str',
          'doctor_nik',
          'doctor_expaired',
-         'doctor_his',
          'str_lembaga',
          'str_number',
          'str_date_expaired',
@@ -92,6 +91,12 @@ switch ($method) {
       }
       if ($strLifetime) $updates[] = "str_date_expaired = NULL";
 
+      // idsh (ID Satu Sehat) hanya diisi layanan Satu Sehat; ID milik NIK lama tidak berlaku bila NIK diganti
+      // (aturan sama dengan settingSatusehatController aksi=nik)
+      $angka = fn($v) => preg_replace('/\D/', '', (string) $v);
+      $resetIdsh = isset($_POST['doctor_nik']) && trim((string) ($lama['idsh'] ?? '')) !== '' && $angka($_POST['doctor_nik']) !== $angka($lama['doctor_nik']);
+      if ($resetIdsh) $updates[] = "idsh = NULL";
+
       if (!$updates) ddBalas(["success" => false, "message" => "Tidak ada field yang dikirim"]);
       $updates[] = "updated_at = NOW()";
       $vals[] = $doctorNo;
@@ -103,7 +108,7 @@ switch ($method) {
       $st->close();
 
       logBaris($koneksi, 'master', 'ms_doctor', 'id_doctor', $lama['id_doctor'], $lama, ['tipe' => 'dokter', 'label' => $lama['doctor_name']], 'Detail dokter diubah');
-      ddBalas(["success" => true, "message" => "Data dokter berhasil diperbarui"]);
+      ddBalas(["success" => true, "message" => "Data dokter berhasil diperbarui", "idsh_direset" => $resetIdsh]);
       break;
 
    default:
