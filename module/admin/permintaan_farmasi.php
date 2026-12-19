@@ -5,6 +5,15 @@ $rme = (string) ($_GET['rme'] ?? '');
 $noVisit = (string) ($_GET['no'] ?? '');
 $noRm = (string) ($_GET['rm'] ?? '');
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+// tombol Racikan Anak hanya untuk pasien di bawah 18 tahun
+require_once '../../utility/racikanAnak.php';
+$raAnak = null;
+try {
+  $raAnak = raPasien($koneksi, $noVisit, (string) ($_SESSION['id_customer'] ?? ''));
+} catch (Throwable $e) {
+  error_log('[permintaan_farmasi] ' . $e->getMessage());
+}
+if (!($raAnak['anak'] ?? false)) $raAnak = null;
 ?>
 <!doctype html>
 <html lang="id">
@@ -104,6 +113,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
                 <div class="d-flex flex-wrap gap-2">
                   <a class="btn btn-outline-dark" target="_blank" href="module/admin/print/print_all_resep?no=<?= $h(urlencode($noVisit)) ?>&rm=<?= $h(urlencode($noRm)) ?>"><i class="ti ti-printer me-1"></i>Cetak Resep</a>
                   <button type="button" class="btn btn-success d-none" id="btnKirimObat"><i class="ti ti-send me-1"></i>Kirim Semua <span class="badge bg-white text-success ms-1" id="btnKirimObatCount">0</span></button>
+                  <?php if ($raAnak): ?><button type="button" class="btn btn-warning" id="btnRacikanAnak" title="Hitung dosis dari umur dan berat badan"><i class="ti ti-mood-kid me-1"></i>Racikan Anak</button><?php endif; ?>
                   <button type="button" class="btn btn-primary" id="btnTambah"><i class="ti ti-plus me-1"></i>Tambah Tiket</button>
                 </div>
               </div>
@@ -540,6 +550,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
   </div>
 </div>
   <?php require 'library.php'; ?>
+  <?php if ($raAnak) include 'racikan_anak.php'; ?>
 <script>
   $(function() {
     const rckApi = 'controller/farmasi/racikan.php';
@@ -846,6 +857,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
   (function() {
     const NO_VISIT = <?= json_encode($noVisit) ?>;
     const NO_RM = <?= json_encode($noRm) ?>;
+    const ANAK = <?= json_encode($raAnak !== null) ?>;
     const RME = <?= json_encode($rme !== '' ? $rme : 'c') ?>;
     const apiUrl = 'controller/visit/permintaanFarmasi?no=' + encodeURIComponent(NO_VISIT);
     const STATUS = {
@@ -889,7 +901,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
           tiket = (res.data || []).map(t => ({ ...t, items: t.items || [], jumlah_item: +t.jumlah_item || 0 }));
           kunjunganBatal = !!(res.kunjungan && +res.kunjungan.visit_status === 99);
           $('#alertBatal').toggleClass('d-none', !kunjunganBatal);
-          $('#btnTambah').prop('disabled', kunjunganBatal);
+          $('#btnTambah, #btnRacikanAnak').prop('disabled', kunjunganBatal);
           render();
         })
         .catch(err => {
@@ -901,6 +913,15 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     }
     window.muatTiket = muatTiket;
 
+    function dataAnak(t) {
+      try {
+        const a = JSON.parse(t.rck_anak || 'null');
+        return a ? `Anak ${angka(a.bb)} kg, ${esc(a.hari)} hari` : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function kartu(t) {
       const st = +t.status_permintaan || 0;
       const id = +t.id_permintaan_farmasi;
@@ -910,7 +931,9 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
       let aksi = '';
       if (rck && st !== 3) {
-        aksi += `<button type="button" class="btn btn-warning btn-sm racikan-btn" data-id="${id}"><i class="ti ti-flask me-1"></i>Form Racikan</button>`;
+        if (ANAK) aksi += `<button type="button" class="btn btn-warning btn-sm racikan-anak-btn" data-id="${id}"><i class="ti ti-mood-kid me-1"></i>Racikan Anak</button>`;
+        // isian dosis anak hanya diubah lewat Racikan Anak agar hitungannya tetap sesuai
+        if (!ANAK || !t.rck_anak) aksi += `<button type="button" class="btn btn-warning btn-sm racikan-btn" data-id="${id}"><i class="ti ti-flask me-1"></i>Form Racikan</button>`;
       }
       aksi += `<a class="btn btn-primary btn-sm" href="${urlDetail}"><i class="ti ti-${st === 3 ? 'list-details' : 'pencil'} me-1"></i>${st === 3 ? 'Lihat Obat' : (t.jumlah_item ? 'Ubah Obat' : 'Isi Obat')}</a>`;
       if (st === 0) {
@@ -933,7 +956,8 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
           t.rck_nama ? `<b>${esc(t.rck_nama)}</b>` : '<b>Racikan</b>',
           t.rck_jumlah ? `${esc(t.rck_jumlah)} ${esc(t.rck_satuan || '')}` : '',
           t.rck_tipe ? (t.rck_tipe === 'DTD' ? 'DTD' : 'Non DTD') : '',
-          t.rck_signa ? `Signa: ${esc(t.rck_signa)}` : ''
+          t.rck_signa ? `Signa: ${esc(t.rck_signa)}` : '',
+          dataAnak(t)
         ].filter(Boolean);
         racik = `<div class="racik"><i class="ti ti-flask me-1"></i>${bagian.join(' &nbsp;•&nbsp; ')}</div>`;
       }

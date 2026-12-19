@@ -4,11 +4,15 @@
 //   GET  ?obat=1&q=<cari>             -> daftar obat untuk select2
 //   GET  ?templates=1&q=<cari>        -> daftar template racikan klinik
 //   GET  ?template=<id_template>      -> isi template
+//   GET  ?pasien=1&no=<visit_ID>      -> umur & berat badan pasien (racikan anak)
 //   POST (JSON)                       -> simpan racikan (+ template opsional)
+//        anak: {bb, kali, hari, ket}  -> racikan anak: jumlah, qty, dan signa dihitung server (utility/racikanAnak.php)
+//        hitung: 1, no, anak, bahan   -> pratinjau hitungan racikan anak, tidak menyimpan
 include __DIR__ . '/../../database/connect.php';
 if (session_status() === PHP_SESSION_NONE) {
    session_start();
 }
+require_once __DIR__ . '/../../utility/racikanAnak.php';
 header('Content-Type: application/json');
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -76,6 +80,9 @@ try {
       case 'GET':
          if (isset($_GET['obat'])) {
             cariObat($koneksi, $idCustomer);
+         } elseif (isset($_GET['pasien'])) {
+            $p = raPasien($koneksi, trim((string) ($_GET['no'] ?? '')), $idCustomer);
+            $p ? jsonKeluar(['status' => 'success', 'data' => $p]) : gagal('Kunjungan tidak ditemukan.', 404);
          } elseif (isset($_GET['templates'])) {
             daftarTemplate($koneksi, $idCustomer);
          } elseif (isset($_GET['template'])) {
@@ -101,7 +108,7 @@ try {
 function cariObat(mysqli $koneksi, string $idCustomer): void
 {
    $q = '%' . trim((string) ($_GET['q'] ?? '')) . '%';
-   $stmt = $koneksi->prepare("SELECT p.id_pharmacy, p.pharmacy_name_generic, p.pharmacy_name_trade
+   $stmt = $koneksi->prepare("SELECT p.id_pharmacy, p.pharmacy_name_generic, p.pharmacy_name_trade, p.pharmacy_dosis
       FROM ms_pharmacy p
       WHERE " . obatAksesSql() . "
         AND (p.pharmacy_name_generic LIKE ? OR p.pharmacy_name_trade LIKE ?)
@@ -111,7 +118,8 @@ function cariObat(mysqli $koneksi, string $idCustomer): void
    $stmt->execute();
    $hasil = [];
    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $o) {
-      $hasil[] = ['id' => (int) $o['id_pharmacy'], 'text' => namaObat($o)];
+      $hasil[] = ['id' => (int) $o['id_pharmacy'], 'text' => namaObat($o),
+         'mg' => raKekuatan((string) $o['pharmacy_name_generic'], (string) $o['pharmacy_name_trade'], (string) $o['pharmacy_dosis'])];
    }
    jsonKeluar(['results' => $hasil]);
 }
@@ -155,10 +163,13 @@ function ambilRacikan(mysqli $koneksi, string $idCustomer, int $id): void
       ];
    }
    $stmt->close();
+   $anak = json_decode((string) ($tiket['rck_anak'] ?? ''), true) ?: null;
+   if ($anak) $bahan = raPasangkan($bahan, $anak);
 
    jsonKeluar([
       'status' => 'success',
       'data' => [
+         'anak' => $anak,
          'id' => (int) $tiket['id_permintaan_farmasi'],
          'status_permintaan' => (int) $tiket['status_permintaan'],
          'nama' => (string) ($tiket['rck_nama'] ?? ''),
@@ -177,8 +188,10 @@ function ambilRacikan(mysqli $koneksi, string $idCustomer, int $id): void
 function daftarTemplate(mysqli $koneksi, string $idCustomer): void
 {
    $q = '%' . trim((string) ($_GET['q'] ?? '')) . '%';
+   // template racikan anak berisi jumlah untuk anak lain, jadi hanya ditawarkan di Form Racikan Anak (dihitung ulang)
+   $saring = empty($_GET['anak']) && raKolomAda($koneksi) ? 'AND rck_anak IS NULL' : '';
    $stmt = $koneksi->prepare("SELECT id_template, nama_racikan FROM ms_racikan_template
-      WHERE id_customer = ? AND nama_racikan LIKE ?
+      WHERE id_customer = ? AND nama_racikan LIKE ? $saring
       ORDER BY nama_racikan ASC LIMIT 30");
    $stmt->bind_param('ss', $idCustomer, $q);
    $stmt->execute();
@@ -218,10 +231,13 @@ function ambilTemplate(mysqli $koneksi, string $idCustomer, int $idTemplate): vo
       ];
    }
    $stmt->close();
+   $anak = json_decode((string) ($t['rck_anak'] ?? ''), true) ?: null;
+   if ($anak) $bahan = raPasangkan($bahan, $anak);
 
    jsonKeluar([
       'status' => 'success',
       'data' => [
+         'anak' => $anak,
          'nama' => $t['nama_racikan'],
          'tipe' => $t['tipe_racik'],
          'jumlah' => (string) ($t['rck_jumlah'] ?? ''),
@@ -241,11 +257,68 @@ function angkaPositif($nilai): ?float
    return is_numeric($nilai) && (float) $nilai > 0 ? (float) $nilai : null;
 }
 
+/** Racikan anak: hitung dari umur & berat badan, lalu isi field form racikan biasa dengan hasilnya. */
+function racikanAnakIsi(mysqli $koneksi, string $idCustomer, array $in): array
+{
+   $pratinjau = !empty($in['hitung']);
+   $bahan = array_values(array_filter(is_array($in['bahan'] ?? null) ? $in['bahan'] : [], 'is_array'));
+   if ($pratinjau) {
+      $visit = trim((string) ($in['no'] ?? ''));
+   } else {
+      $tiket = ambilTiket($koneksi, (int) ($in['id'] ?? 0), $idCustomer);
+      if (!$tiket) gagal('Tiket tidak ditemukan.', 404);
+      $visit = (string) $tiket['id_visit'];
+      if (!$bahan) gagal('Minimal 1 bahan racikan.');
+   }
+   if (count($bahan) > 50) gagal('Bahan racikan maksimal 50 item.');
+   $pasien = raPasien($koneksi, $visit, $idCustomer);
+   if (!$pasien) gagal('Kunjungan tidak ditemukan.', 404);
+
+   $isi = ['bahan' => $bahan] + $in['anak'];
+   try {
+      $h = raHitung($isi, $pasien, !$pratinjau);
+   } catch (InvalidArgumentException $e) {
+      gagal($e->getMessage());
+   }
+   if ($pratinjau) jsonKeluar(['status' => 'success', 'data' => $h]);
+
+   raSiapkan($koneksi);
+   $ket = mb_substr(trim((string) ($in['anak']['ket'] ?? '')), 0, 150);
+   $in['tipe'] = 'NON_DTD'; // qty = total semua bungkus, lebih teliti daripada pecahan tablet per bungkus
+   $in['jumlah'] = $h['bungkus'];
+   $in['frek_kali'] = (string) $h['kali'];
+   $in['frek_dosis'] = '1';
+   $in['frek_periode'] = 'Hari';
+   $in['signa'] = trim($h['kali'] . 'x1 ' . $ket);
+   foreach ($bahan as $i => $b) {
+      $catatan = trim((string) ($b['catatan'] ?? ''));
+      $in['bahan'][$i] = ['qty' => $h['bahan'][$i]['total'], 'catatan' => $h['bahan'][$i]['catatan'] . ($catatan !== '' ? '. ' . $catatan : '')] + $b;
+   }
+   $in['bahan'] = array_slice($in['bahan'], 0, count($bahan));
+   return [$in, raSimpanan($isi, $h, $ket, false), raSimpanan($isi, $h, $ket, true)];
+}
+
+/** Nama template yang sama sudah dipakai jenis racikan lain (anak / biasa)? */
+function templateBedaJenis(mysqli $koneksi, string $idCustomer, string $nama, bool $anak): bool
+{
+   if (!raKolomAda($koneksi)) return false;
+   $stmt = $koneksi->prepare("SELECT rck_anak IS NOT NULL FROM ms_racikan_template WHERE id_customer = ? AND nama_racikan = ? LIMIT 1");
+   $stmt->bind_param('ss', $idCustomer, $nama);
+   $stmt->execute();
+   $r = $stmt->get_result()->fetch_row();
+   $stmt->close();
+   return $r !== null && $r !== false && (bool) $r[0] !== $anak;
+}
+
 function simpanRacikan(mysqli $koneksi, string $idCustomer): void
 {
    $in = json_decode(file_get_contents('php://input'), true);
    if (!is_array($in)) {
       gagal('Data tidak valid.');
+   }
+   $anakJson = null;
+   if (is_array($in['anak'] ?? null)) {
+      [$in, $anakJson, $templateJson] = racikanAnakIsi($koneksi, $idCustomer, $in);
    }
 
    // ================== VALIDASI INPUT ==================
@@ -337,6 +410,11 @@ function simpanRacikan(mysqli $koneksi, string $idCustomer): void
       }
    }
 
+   if ($simpanTemplate && templateBedaJenis($koneksi, $idCustomer, $nama, $anakJson !== null)) {
+      gagal('Nama ini sudah dipakai template racikan ' . ($anakJson !== null ? 'biasa' : 'anak') . '. Pakai nama lain agar template tersebut tidak tertimpa.');
+   }
+   $kolomAnak = raKolomAda($koneksi); // dicek sebelum transaksi
+
    // ================== SIMPAN (TRANSAKSI) ==================
    $koneksi->begin_transaction();
    $GLOBALS['racikanTrx'] = true;
@@ -367,6 +445,13 @@ function simpanRacikan(mysqli $koneksi, string $idCustomer): void
    $stmt->bind_param('ssssssssis', $nama, $tipe, $jumlahStr, $satuan, $signa, $frekKali, $frekDosis, $frekPeriode, $id, $idCustomer);
    $stmt->execute();
    $stmt->close();
+
+   if ($kolomAnak) { // racikan biasa mengosongkan isian dosis anak sebelumnya
+      $stmt = $koneksi->prepare("UPDATE permintaan_pharmacy SET rck_anak = ? WHERE id_permintaan_farmasi = ? AND id_customer = ?");
+      $stmt->bind_param('sis', $anakJson, $id, $idCustomer);
+      $stmt->execute();
+      $stmt->close();
+   }
 
    // detail lama milik tiket ini
    $stmt = $koneksi->prepare("SELECT id_pharmacy_details FROM permintaan_pharmacy_details WHERE id_permintaan_farmasi = ?");
@@ -422,6 +507,12 @@ function simpanRacikan(mysqli $koneksi, string $idCustomer): void
 
    if ($simpanTemplate) {
       simpanTemplate($koneksi, $idCustomer, $user, $nama, $tipe, $jumlahStr, $satuan, $signa, $frekKali, $frekDosis, $frekPeriode, $bahan);
+      if ($anakJson !== null) {
+         $stmt = $koneksi->prepare("UPDATE ms_racikan_template SET rck_anak = ? WHERE id_customer = ? AND nama_racikan = ?");
+         $stmt->bind_param('sss', $templateJson, $idCustomer, $nama);
+         $stmt->execute();
+         $stmt->close();
+      }
    }
 
    $koneksi->commit();
@@ -433,6 +524,10 @@ function simpanRacikan(mysqli $koneksi, string $idCustomer): void
    $stmt->close();
    $rckLama = ['rck_nama' => $tiket['rck_nama'] ?? null, 'rck_jumlah' => $tiket['rck_jumlah'] ?? null, 'rck_satuan' => $tiket['rck_satuan'] ?? null, 'rck_signa' => $tiket['rck_signa'] ?? null, 'bahan' => $bahanLama];
    $rckBaru = ['rck_nama' => $nama, 'rck_jumlah' => $jumlahStr, 'rck_satuan' => $satuan, 'rck_signa' => $signa, 'bahan' => $bahanBaru];
+   if ($kolomAnak) {
+      $rckLama['rck_anak'] = $tiket['rck_anak'] ?? null;
+      $rckBaru['rck_anak'] = $anakJson;
+   }
    logTiketResep($koneksi, $detailLama ? 'ubah' : 'tambah', $id, (string) ($tiket['id_visit'] ?? ''), 'Racikan "' . $nama . '" ' . $jumlahStr . ' ' . $satuan . ' · ' . count($bahanBaru) . ' bahan',
       $detailLama ? $rckLama : null, $rckBaru);
 
