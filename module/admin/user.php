@@ -241,6 +241,18 @@ require '../../controller/view.php';
       letter-spacing: .4px;
       margin-bottom: .6rem;
     }
+
+    .am-grup {
+      border: 1px solid #e5eaef;
+      border-radius: 10px;
+      padding: .6rem .75rem;
+      height: 100%;
+    }
+
+    .am-grup .form-check {
+      margin-bottom: .15rem;
+      font-size: .85rem;
+    }
   </style>
 </head>
 
@@ -450,6 +462,31 @@ require '../../controller/view.php';
             </div>
           </div>
 
+          <!-- hak akses menu -->
+          <div class="mt-4 d-none" id="grpAkses">
+            <div class="us-sec">Hak Akses Menu</div>
+            <div class="d-flex flex-wrap gap-3 mb-1">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="am_mode" id="am_bawaan" value="bawaan" checked>
+                <label class="form-check-label" for="am_bawaan">Ikuti menu bawaan peran</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="am_mode" id="am_pilih" value="pilih">
+                <label class="form-check-label" for="am_pilih">Pilih menu sendiri</label>
+              </div>
+            </div>
+            <div class="form-text mt-0 mb-2" id="amInfo"></div>
+            <div class="d-none" id="amPilihan">
+              <div class="d-flex gap-2 mb-2 align-items-center">
+                <span class="small text-muted me-auto" id="amJumlah"></span>
+                <button type="button" class="btn btn-sm btn-light" id="amReset">Sesuai bawaan</button>
+                <button type="button" class="btn btn-sm btn-light" id="amKosong">Kosongkan</button>
+              </div>
+              <div class="row g-2" id="amDaftar"></div>
+              <div class="form-text">Dashboard selalu tampil. Menu khusus admin (User, Pengaturan, Log, Monitoring) tidak bisa diberikan ke peran lain.</div>
+            </div>
+          </div>
+
           <div class="alert alert-secondary small py-2 d-none" id="consoleInfo"><i class="fas fa-desktop me-1"></i>Akun <b>Console Antrean</b> untuk perangkat kiosk: cukup username dan password. Setelah login langsung membuka halaman Ambil Antrean.</div>
           <div class="us-sec mt-4">Akun Login</div>
           <div class="mb-3">
@@ -551,6 +588,7 @@ require '../../controller/view.php';
       if (r.username_dobel > 0) {
         b.push(`<span class="us-badge" style="color:#c2410c;background:#fff4e5" title="Username sama dipakai ${r.username_dobel} akun lain. Saat login hanya salah satu akun yang terbaca. Ganti username agar unik."><i class="fas fa-clone"></i>Username dobel</span>`);
       }
+      if (r.akses_menu) b.push(`<span class="us-badge" style="color:#5d87ff;background:#ecf2ff" title="Menu user ini dipilih admin, tidak mengikuti bawaan peran"><i class="fas fa-list-check"></i>${uraiMenu(r.akses_menu).length} menu dipilih</span>`);
       b.push(r.ttd ?
         `<span class="us-badge" style="color:#5a6a85;background:#eef2f7"><i class="fas fa-signature"></i>TTD</span>` :
         `<span class="us-badge" style="color:#a0aec0;background:#f6f9fc" title="Belum upload tanda tangan (menu Tanda Tangan Digital)"><i class="fas fa-signature"></i>Belum TTD</span>`);
@@ -824,6 +862,71 @@ require '../../controller/view.php';
       if (!EDIT && nama && !$('#f_username').val()) $('#f_username').val(saranUsername(nama));
     });
 
+    // ===== HAK AKSES MENU =====
+    let KATALOG = null; // per peran: { grup: [{grup, menu: [{hal, label}]}], bawaan: [], wajib: [] }
+    function uraiMenu(s) {
+      try {
+        const a = JSON.parse(s);
+        return Array.isArray(a) ? a : [];
+      } catch (_) {
+        return [];
+      }
+    }
+    const roleForm = () => EDIT ? EDIT.roles : (MODE === 'dokter' ? 'dokter' : $('input[name="roles"]:checked').val() || '');
+    const menuDicentang = () => $('#amDaftar input:checked').map((_, el) => el.value).get();
+
+    function muatKatalog() {
+      if (KATALOG) return Promise.resolve();
+      return fetch(apiUrl + '?menu=1').then(r => r.json()).then(res => {
+        if (res.status !== 'success') throw new Error(res.message);
+        KATALOG = res.data;
+      });
+    }
+
+    function centangMenu(daftar) {
+      $('#amDaftar input').each((_, el) => {
+        el.checked = el.disabled || daftar.includes(el.value); // tanpa return: false menghentikan each()
+      });
+      hitungMenu();
+    }
+
+    function hitungMenu() {
+      $('#amJumlah').text(menuDicentang().length + ' menu dipilih');
+    }
+
+    // pilihan = daftar halaman tersimpan, null = bawaan peran
+    function aturAkses(pilihan) {
+      const role = roleForm();
+      $('#amDaftar').empty();
+      $('#grpAkses').addClass('d-none');
+      $('#am_bawaan').prop('checked', true);
+      muatKatalog().then(() => {
+        const K = KATALOG[role];
+        if (role !== roleForm() || !K) return; // peran sudah diganti / peran tanpa pengaturan menu (admin, console)
+        $('#grpAkses').removeClass('d-none');
+        $('#amDaftar').html(K.grup.map((g, i) => `<div class="col-md-6"><div class="am-grup">
+          <div class="fw-semibold small mb-1">${esc(g.grup)}</div>
+          ${g.menu.map((m, j) => `<div class="form-check">
+            <input class="form-check-input" type="checkbox" id="am_${i}_${j}" value="${esc(m.hal)}" ${K.wajib.includes(m.hal) ? 'disabled' : ''}>
+            <label class="form-check-label" for="am_${i}_${j}">${esc(m.label)}</label>
+          </div>`).join('')}
+        </div></div>`).join(''));
+        const label = {};
+        K.grup.forEach(g => g.menu.forEach(m => label[m.hal] = m.label));
+        $('#amInfo').text('Bawaan ' + roleInfo(role)[0] + ': ' + K.bawaan.filter(h => label[h]).map(h => label[h]).join(', ') + '.');
+        $('#am_pilih').prop('checked', !!pilihan);
+        $('#amPilihan').toggleClass('d-none', !pilihan);
+        centangMenu(pilihan || K.bawaan);
+      }).catch(e => {
+        KATALOG = null;
+        console.error('katalog menu', e);
+      });
+    }
+    $('input[name="am_mode"]').on('change', () => $('#amPilihan').toggleClass('d-none', !$('#am_pilih').prop('checked')));
+    $('#amDaftar').on('change', 'input', hitungMenu);
+    $('#amReset').on('click', () => centangMenu(KATALOG[roleForm()].bawaan));
+    $('#amKosong').on('click', () => centangMenu([]));
+
     function bukaForm(mode, d) {
       MODE = mode;
       EDIT = d || null;
@@ -866,6 +969,7 @@ require '../../controller/view.php';
         if (!dokter) $('#role_perawat').prop('checked', true);
       }
       aturConsole();
+      aturAkses(d && d.akses_menu ? uraiMenu(d.akses_menu) : null);
       cekPw();
       if (dokter) muatDokter(d && d.dokter ? d.dokter.id_doctor : '', d && d.dokter ? d.dokter.id_doctor : '');
       bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
@@ -880,7 +984,10 @@ require '../../controller/view.php';
       $('#grpTambahan').toggleClass('d-none', kon);
       $('#consoleInfo').toggleClass('d-none', !kon);
     }
-    $(document).on('change', 'input[name="roles"]', aturConsole);
+    $(document).on('change', 'input[name="roles"]', () => {
+      aturConsole();
+      aturAkses(null);
+    });
 
     $('#userModal').on('shown.bs.modal', () => {
       (MODE === 'dokter' && !EDIT ? $('#f_doctor') : (EDIT ? $('#f_username') : $('#f_fullname'))).trigger('focus');
@@ -928,7 +1035,16 @@ require '../../controller/view.php';
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { Swal.fire('Email tidak valid', 'Contoh: nama@contoh.com', 'warning'); return bukaEkstra('#f_email'); }
       if (nik && !/^[0-9]{16}$/.test(nik)) { Swal.fire('NIK tidak valid', 'NIK harus 16 digit angka.', 'warning'); return bukaEkstra('#f_nik'); }
 
+      // bagian hak akses tidak tampil (admin/console/katalog gagal dimuat) -> tidak dikirim, pilihan lama tidak berubah
+      const aturMenu = !$('#grpAkses').hasClass('d-none');
+      const pilihMenu = $('#am_pilih').prop('checked');
+      if (aturMenu && pilihMenu && !menuDicentang().length) {
+        Swal.fire('Belum ada menu dipilih', 'Centang minimal satu menu, atau pilih "Ikuti menu bawaan peran".', 'warning');
+        return false;
+      }
+
       const body = new URLSearchParams();
+      if (aturMenu) body.set('akses_menu', pilihMenu ? JSON.stringify(menuDicentang()) : '');
       if (EDIT) body.set('id_user', EDIT.id_user);
       if (!kon) EKSTRA.forEach(k => body.set(k, ($('#f_' + k).val() || '').trim()));
       body.set('username', user);
