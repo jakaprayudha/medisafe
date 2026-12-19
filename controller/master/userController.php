@@ -3,6 +3,8 @@ include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/kioskSesi.php';
+require_once __DIR__ . '/../../utility/layananBpjs.php';
+require_once __DIR__ . '/../../utility/aksesMenu.php';
 
 header('Content-Type: application/json');
 
@@ -39,6 +41,7 @@ const USER_KOLOM_EKSTRA = [
    'jabatan' => 'VARCHAR(100) NULL',
    'no_str' => 'VARCHAR(50) NULL',
    'no_sip' => 'VARCHAR(50) NULL',
+   'akses_menu' => 'TEXT NULL', // pilihan menu (migrations/20261219c_akses_menu_user.sql)
 ];
 
 $GLOBALS['USER_EKSTRA'] = userSiapkanKolom($koneksi);
@@ -57,6 +60,8 @@ switch ($_SERVER['REQUEST_METHOD']) {
    case 'GET':
       if (isset($_GET['dokter'])) {
          getDokter($id_customer);
+      } elseif (isset($_GET['menu'])) {
+         getMenu($id_customer);
       } elseif (isset($_GET['id'])) {
          getID((int) $_GET['id'], $id_customer);
       } else {
@@ -101,11 +106,12 @@ function userKolomSelect(): string
  * Validasi data tambahan dari form. Hanya field yang dikirim yang diproses.
  * Mengembalikan [kolom => nilai|null]; nilai kosong disimpan NULL. Gagal -> jawab 422.
  */
-function userDataTambahan(array $in): array
+function userDataTambahan(array $in, string $role): array
 {
    $out = [];
    foreach ($GLOBALS['USER_EKSTRA'] as $kol) {
       if (!array_key_exists($kol, $in)) continue;
+      if ($kol === 'akses_menu') { $out[$kol] = userAksesMenu((string) $in[$kol], $role); continue; }
       $v = trim(preg_replace('/\s+/u', ' ', (string) $in[$kol]));
       if ($v === '') { $out[$kol] = null; continue; }
       $salah = null;
@@ -151,6 +157,43 @@ function userDataTambahan(array $in): array
    }
    return $out;
 }
+
+/** Validasi pilihan menu (JSON daftar halaman) terhadap katalog peran. Kosong = null = menu bawaan peran. */
+function userAksesMenu(string $json, string $role): ?string
+{
+   global $koneksi, $id_customer;
+   if (trim($json) === '' || !in_array($role, AM_ROLE, true)) return null;
+   $gagal = fn(string $p) => jawab(['status' => 'error', 'message' => $p, 'field' => 'akses_menu'], 422);
+   $pilih = json_decode($json, true);
+   if (!is_array($pilih)) $gagal('Pilihan menu tidak valid.');
+   $ada = array_merge([], ...array_map('array_keys', array_values(amKatalog($role, bpjsAktif($koneksi, $id_customer)))));
+   foreach ($pilih as $p) if (!is_string($p) || !in_array($p, $ada, true)) $gagal('Ada menu yang tidak tersedia untuk peran ini.');
+   if (!$pilih) $gagal('Pilih minimal satu menu, atau gunakan menu bawaan peran.');
+   // urutan katalog, supaya simpan ulang tanpa perubahan tidak dianggap berubah
+   return json_encode(array_values(array_intersect($ada, $pilih)), JSON_UNESCAPED_SLASHES);
+}
+
+/** Katalog menu tiap peran untuk form hak akses. */
+function getMenu(int $id_customer): void
+{
+   global $koneksi;
+   $st = $koneksi->prepare("SELECT status_farmasi_kasir FROM setting_clinic LEFT JOIN ms_faskes ON ms_faskes.id_clinic = setting_clinic.id WHERE setting_clinic.id_customer = ? LIMIT 1");
+   $st->bind_param('i', $id_customer);
+   $st->execute();
+   $gabung = (int) ($st->get_result()->fetch_row()[0] ?? 0) === 1;
+   $st->close();
+   $bpjs = bpjsAktif($koneksi, $id_customer);
+   $out = [];
+   foreach (AM_ROLE as $role) {
+      $grup = [];
+      foreach (amKatalog($role, $bpjs) as $nama => $isi) {
+         $grup[] = ['grup' => $nama, 'menu' => array_map(fn($h, $m) => ['hal' => $h, 'label' => $m[0]], array_keys($isi), array_values($isi))];
+      }
+      $out[$role] = ['grup' => $grup, 'bawaan' => amBawaan($role, $gabung), 'wajib' => amWajib($role)];
+   }
+   jawab(['status' => 'success', 'data' => $out]);
+}
+
 function kunciNamaDokter(?string $nama): string
 {
    $s = strtoupper(trim((string) $nama));
@@ -292,7 +335,7 @@ function createData($id_customer)
    if ($err = passwordPolicyError($password)) {
       jawab(['status' => 'error', 'message' => $err], 422);
    }
-   $ekstra = $roles === 'console' ? [] : userDataTambahan($_POST);
+   $ekstra = $roles === 'console' ? [] : userDataTambahan($_POST, $roles);
 
    $uid = generateUserUID($koneksi);
    $hash = hashPassword($password);
@@ -535,7 +578,7 @@ function updateData($id_customer)
    }
 
    // data tambahan (opsional): hanya kolom yang nilainya berubah
-   foreach (userDataTambahan($_PUT) as $kol => $v) {
+   foreach (userDataTambahan($_PUT, (string) $lama['roles']) as $kol => $v) {
       if ((string) ($lama[$kol] ?? '') === (string) ($v ?? '')) continue;
       $set[] = "$kol=?";
       $vals[] = $v;

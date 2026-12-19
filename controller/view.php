@@ -9,6 +9,9 @@ if (($_SESSION['roles'] ?? '') === 'console' && basename($_SERVER['PHP_SELF']) !
 // audit halaman yang dibuka superadmin/administrator (termasuk saat "masuk sebagai" user klinik)
 require_once __DIR__ . '/../utility/auditAkses.php';
 auditHalaman();
+// user yang menunya dibatasi admin tidak bisa membuka halaman menu lain lewat URL
+require_once __DIR__ . '/../utility/aksesMenu.php';
+amJagaHalaman($koneksi);
 function tampildata($query)
 {
    global $koneksi;

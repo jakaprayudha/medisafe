@@ -12,6 +12,9 @@ $statusfarmasikasir = $datafaskes['status_farmasi_kasir'] ?? null;
 // klinik umum (layanan BPJS nonaktif): menu khusus BPJS (Integrasi BPJS, Antrean Online, MobileJKN) disembunyikan
 require_once __DIR__ . '/../../utility/layananBpjs.php';
 $layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
+// menu yang dipilih admin untuk user ini (null = menu bawaan peran)
+require_once __DIR__ . '/../../utility/aksesMenu.php';
+$aksesMenu = amUserLogin($koneksi);
 ?>
 <!-- Sidebar Start -->
 <aside class="left-sidebar">
@@ -26,7 +29,9 @@ $layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
          </div>
       </div>
       <?php
-      if ($role == 'admin') {
+      if ($aksesMenu !== null) {
+         require 'menu/menu-akses.php';
+      } else if ($role == 'admin') {
          require 'menu/menu-admin.php';
       } else if ($role == 'receptionis') {
          require 'menu/menu-admisi.php';
@@ -59,3 +64,12 @@ $layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
    </div>
    <!-- End Sidebar scroll-->
 </aside>
+<?php if (($_GET['akses'] ?? '') === 'ditolak'): ?>
+<script>
+   window.addEventListener('load', function() {
+      const pesan = 'Menu tersebut tidak termasuk hak akses akun Anda. Hubungi admin klinik bila memerlukannya.';
+      window.Swal ? Swal.fire('Akses ditolak', pesan, 'info') : alert(pesan);
+      history.replaceState(null, '', location.pathname);
+   });
+</script>
+<?php endif; ?>
