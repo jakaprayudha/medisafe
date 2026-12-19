@@ -45,7 +45,8 @@ $no = $_GET['no'];
                     </div>
                   </div>
                   <nav>
-                    <div class="nav nav-tabs" id="nav-tab" role="tablist">
+                    <?php require __DIR__ . '/gaya_tab.php'; ?>
+                    <div class="nav mt-tabs" id="nav-tab" role="tablist">
                       <button class="nav-link active" id="nav-home-tab" data-bs-toggle="tab"
                         data-bs-target="#nav-home" type="button" role="tab" aria-controls="nav-home"
                         aria-selected="true">Data Umum</button>

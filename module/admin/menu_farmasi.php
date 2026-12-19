@@ -2,7 +2,8 @@
 $current = basename($_SERVER['PHP_SELF']);
 ?>
 <nav>
-   <div class="nav nav-tabs" id="nav-tab" role="tablist">
+   <?php require __DIR__ . '/gaya_tab.php'; ?>
+   <div class="nav mt-tabs" id="nav-tab" role="tablist">
       <a class="nav-link <?= ($current == 'farmasi_order.php' ? 'active' : '') ?>"
          href="module/admin/farmasi_order"
          role="tab">
