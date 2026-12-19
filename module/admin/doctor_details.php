@@ -179,8 +179,10 @@ $no = $_GET['no'];
                           </div>
                           <div class="col-6">
                             <div class="mb-3">
-                              <label class="form-label">Satu Sehat ID</label>
-                              <input type="text" class="form-control" name="doctor_his" required id="doctor_his">
+                              <label class="form-label" for="idsh">Satu Sehat ID</label>
+                              <!-- hasil layanan Satu Sehat (ms_doctor.idsh), tidak ikut disimpan dari form ini -->
+                              <input type="text" class="form-control bg-light" id="idsh" readonly placeholder="Belum ada ID">
+                              <div class="form-text">Terisi otomatis dari Satu Sehat berdasarkan Nomor KTP. Ambil di <a href="module/admin/setting_satusehat">Integrasi Satu Sehat</a>.</div>
                             </div>
                           </div>
                           <div class="col-6">
@@ -416,10 +418,11 @@ $no = $_GET['no'];
         .then(res => res.json())
         .then(data => {
           if (data.success) {
+            if (data.idsh_direset) document.getElementById("idsh").value = "";
             Swal.fire({
               icon: "success",
               title: "Berhasil",
-              text: "Data berhasil diperbarui!"
+              text: data.idsh_direset ? "Data berhasil diperbarui. Nomor KTP berubah, jadi Satu Sehat ID perlu diambil ulang." : "Data berhasil diperbarui!"
             });
           } else {
             Swal.fire({
