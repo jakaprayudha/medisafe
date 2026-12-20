@@ -155,94 +155,92 @@ if ($action === 'dashboard' || $action === 'summary') {
       $res = array_values($res);
       usort($res, fn($x, $y) => ($y['ok'] + $y['error']) <=> ($x['ok'] + $x['error']));
 
-      // antrean data: kunjungan pada periode (index tanggal) & master pasien/dokter (index faskes)
+      // antrean data. Tiap resource dihitung sendiri-sendiri (satu query gagal, mis. migrasi belum jalan, tidak mematikan yang lain).
+      // ok/error dari kolom id_/error_ resource; pending = SIAP KIRIM (persis syarat query di controller/command/fill-*.php),
+      // menunggu = belum terkirim tapi belum memenuhi syarat (encounter/IHS pasien/IHS dokter/kode, dst).
       $awal = date('Y-m-d', strtotime('-' . ($hari - 1) . ' days'));
       $wv = $idc ? ' AND id_customer = ?' : '';
       $pv = $idc ? ['si', [$awal, $idc]] : ['s', [$awal]];
-      // resource tingkat kunjungan lain: kolom id_<x> / error_<x> di pasien_visit
-      $visitRes = ['Allergy' => ['allergy', 'AllergyIntolerance'], 'ClinicalImpression' => ['clinical_impression', 'Penilaian klinis'], 'CarePlan' => ['careplan', 'Rencana perawatan'], 'Composition' => ['composition', 'Ringkasan klinis'], 'Procedure' => ['procedure', 'Tindakan']];
-      $extraSel = '';
-      foreach ($visitRes as $r => [$c]) {
-         $extraSel .= ", SUM(id_$c IS NOT NULL AND id_$c <> '') {$c}_ok, SUM((id_$c IS NULL OR id_$c = '') AND error_$c IS NOT NULL AND error_$c <> '') {$c}_err";
-      }
-      $kv = rows($koneksi, "SELECT COUNT(*) total,
-                     SUM(id_encounter IS NOT NULL AND id_encounter <> '') enc_ok,
-                     SUM((id_encounter IS NULL OR id_encounter = '') AND error_encounter IS NOT NULL AND error_encounter <> '') enc_err,
-                     SUM(id_condition IS NOT NULL AND id_condition <> '') cond_ok,
-                     SUM((id_condition IS NULL OR id_condition = '') AND error_condition IS NOT NULL AND error_condition <> '') cond_err" . $extraSel . "
-                   FROM pasien_visit WHERE visit_date >= ?$wv AND (visit_status IS NULL OR visit_status <> 99)", $pv[0], $pv[1])[0] ?? [];
-      $total = (int) ($kv['total'] ?? 0);
-      $antrean = [
-         ['resource' => 'Encounter', 'label' => 'Kunjungan', 'total' => $total, 'ok' => (int) $kv['enc_ok'], 'error' => (int) $kv['enc_err'], 'pending' => $total - (int) $kv['enc_ok'] - (int) $kv['enc_err']],
-         ['resource' => 'Condition', 'label' => 'Diagnosis', 'total' => $total, 'ok' => (int) $kv['cond_ok'], 'error' => (int) $kv['cond_err'], 'pending' => $total - (int) $kv['cond_ok'] - (int) $kv['cond_err']],
-      ];
-      foreach ($visitRes as $r => [$c, $lbl]) {
-         $ok = (int) ($kv[$c . '_ok'] ?? 0);
-         $er = (int) ($kv[$c . '_err'] ?? 0);
-         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $total, 'ok' => $ok, 'error' => $er, 'pending' => $total - $ok - $er];
-      }
-      // Medication*: obat non-racikan per baris resep (permintaan_pharmacy_details) + racikan per header (permintaan_pharmacy)
-      $med = [
-         'MedicationRequest' => ['medication_request', 'Permintaan obat'],
-         'MedicationDispense' => ['medication_dispense', 'Penyerahan obat'],
-         'MedicationStatement' => ['medication_statement', 'Pernyataan obat'],
-      ];
-      $sel = '';
-      foreach ($med as [$c]) {
-         $sel .= ", SUM(x.{$c}_id IS NOT NULL AND x.{$c}_id <> '') {$c}_ok, SUM((x.{$c}_id IS NULL OR x.{$c}_id = '') AND x.error_{$c} IS NOT NULL AND x.error_{$c} <> '') {$c}_err";
-      }
-      $mt = ['total' => 0];
-      foreach (
-         [
-            ["permintaan_pharmacy_details x JOIN permintaan_pharmacy r ON r.id_permintaan_farmasi = x.id_permintaan_farmasi", " AND (r.tipe_obat IS NULL OR r.tipe_obat <> 'Racikan')"],
-            ["permintaan_pharmacy x JOIN permintaan_pharmacy r ON r.id_permintaan_farmasi = x.id_permintaan_farmasi", " AND r.tipe_obat = 'Racikan'"],
-         ] as [$from, $cond]
-      ) {
-         $m = rows($koneksi, "SELECT COUNT(*) total$sel FROM $from JOIN pasien_visit pv ON pv.visit_ID = r.id_visit
-                              WHERE pv.visit_date >= ?$cond" . ($idc ? ' AND r.id_customer = ?' : ''), $idc ? 'si' : 's', $idc ? [$awal, $idc] : [$awal])[0] ?? [];
-         foreach ($m as $k => $v) $mt[$k] = ($mt[$k] ?? 0) + (int) $v;
-      }
-      // Medication: master obat berkode KFA (semua periode) + racikan
-      $mm = rows($koneksi, "SELECT COUNT(*) total, SUM(medication_id IS NOT NULL AND medication_id <> '') ok, SUM((medication_id IS NULL OR medication_id = '') AND error_medication IS NOT NULL AND error_medication <> '') err
-                            FROM ms_pharmacy WHERE kfa_code IS NOT NULL AND kfa_code <> 'NA'" . ($idc ? ' AND id_customer = ?' : ''), $idc ? 'i' : '', $idc ? [$idc] : [])[0] ?? [];
-      $antrean[] = ['resource' => 'Medication', 'label' => 'Obat master KFA (semua)', 'total' => (int) $mm['total'], 'ok' => (int) $mm['ok'], 'error' => (int) $mm['err'], 'pending' => (int) $mm['total'] - (int) $mm['ok'] - (int) $mm['err']];
-      foreach ($med as $r => [$c, $lbl]) {
-         $ok = $mt[$c . '_ok'] ?? 0;
-         $er = $mt[$c . '_err'] ?? 0;
-         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $mt['total'], 'ok' => $ok, 'error' => $er, 'pending' => $mt['total'] - $ok - $er];
-      }
-      // resource baru (fill-observation-vitals/lab/immunization/questionnaire-response/episode-of-care):
-      // [resource, label, FROM..WHERE (tanpa filter faskes), kolom id, kolom error, alias faskes]
-      $okE = fn($i, $e) => "COUNT(*) total, SUM($i IS NOT NULL AND $i <> '') ok, SUM(($i IS NULL OR $i = '') AND $e IS NOT NULL AND $e <> '') err";
-      $pvJoin = "JOIN pasien_visit pv ON pv.visit_ID = vi.id_visit AND pv.id_customer = vi.id_customer WHERE pv.visit_date >= ?";
-      $baru = [
-         ['Observation', 'Observasi tanda vital', "satusehat_observation_vital t JOIN pasien_visit pv ON pv.id_visit = t.id_visit WHERE pv.visit_date >= ?", 't.id_observation', 't.error_observation', 't.id_customer'],
-         ['ServiceRequest', 'Permintaan lab', "visit_inspection vi $pvJoin", 'vi.id_service_request', 'vi.error_service_request', 'vi.id_customer'],
-         ['Specimen', 'Spesimen lab', "visit_inspection vi $pvJoin AND vi.id_service_request IS NOT NULL", 'vi.id_specimen', 'vi.error_specimen', 'vi.id_customer'],
-         ['Observation', 'Observasi hasil lab', "visit_inspection vi $pvJoin AND vi.id_specimen IS NOT NULL", 'vi.id_observation', 'vi.error_observation', 'vi.id_customer'],
-         ['DiagnosticReport', 'Laporan hasil lab', "visit_inspection vi $pvJoin AND vi.id_observation IS NOT NULL", 'vi.id_diagnostic_report', 'vi.error_diagnostic_report', 'vi.id_customer'],
-         ['QuestionnaireResponse', 'Pengkajian resep', "permintaan_pharmacy r JOIN pasien_visit pv ON pv.visit_ID = r.id_visit WHERE pv.visit_date >= ? AND r.id_permintaan_farmasi = (SELECT MIN(x.id_permintaan_farmasi) FROM permintaan_pharmacy x WHERE x.id_visit = r.id_visit)", 'r.id_questionnaire_response', 'r.error_questionnaire_response', 'r.id_customer'],
-         ['Immunization', 'Vaksinasi', "pasien_vaksin v JOIN pasien_visit pv ON pv.visit_ID = v.id_visit WHERE pv.visit_date >= ?", "IF(v.ss_status='terkirim', v.ss_id, NULL)", "IF(v.ss_status='gagal', v.ss_error, NULL)", 'pv.id_customer'],
-      ];
-      foreach ($baru as [$r, $lbl, $from, $ci, $ce, $fk]) {
-         try {
-            $b = rows($koneksi, "SELECT " . $okE($ci, $ce) . " FROM $from" . ($idc ? " AND $fk = ?" : ''), $idc ? 'si' : 's', $idc ? [$awal, $idc] : [$awal])[0] ?? [];
-         } catch (Throwable $e) {
-            continue; // migrasi belum dijalankan
-         }
-         $t = (int) ($b['total'] ?? 0);
-         if (!$t) continue;
-         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $t, 'ok' => (int) $b['ok'], 'error' => (int) $b['err'], 'pending' => $t - (int) $b['ok'] - (int) $b['err']];
-      }
-      try {
-         $eoc = rows($koneksi, "SELECT " . $okE('id_episode_of_care', 'error_episode_of_care') . " FROM satusehat_episode_of_care" . ($idc ? ' WHERE id_customer = ?' : ''), $idc ? 'i' : '', $idc ? [$idc] : [])[0] ?? [];
-         if (!empty($eoc['total'])) $antrean[] = ['resource' => 'EpisodeOfCare', 'label' => 'Episode perawatan (semua)', 'total' => (int) $eoc['total'], 'ok' => (int) $eoc['ok'], 'error' => (int) $eoc['err'], 'pending' => (int) $eoc['total'] - (int) $eoc['ok'] - (int) $eoc['err']];
-      } catch (Throwable $e) {
-      }
       $wm = $idc ? ' WHERE id_customer = ?' : '';
       $pm = $idc ? ['i', [$idc]] : ['', []];
+
+      $pasienIhs = "EXISTS (SELECT 1 FROM ms_patient mp WHERE mp.id_patient = pv.id_patient AND mp.idsh IS NOT NULL AND mp.idsh <> '')";
+      // nama dokter disusun sebagai daftar IN (cron memakai LIKE '%nama%' yang, bila di-join ke ribuan kunjungan, 40 detik; id_doctor = nama dokter persis)
+      $nm = fn(array $l) => $l ? implode(',', array_map(fn($x) => "'" . $koneksi->real_escape_string(trim((string) $x['doctor_name'])) . "'", $l)) : "''";
+      $dokAll = rows($koneksi, "SELECT doctor_name, idsh FROM ms_doctor$wm", ...$pm);
+      $dokterAda = "TRIM(pv.id_doctor) IN (" . $nm($dokAll) . ")";
+      $dokterIhs = "TRIM(pv.id_doctor) IN (" . $nm(array_filter($dokAll, fn($x) => (string) $x['idsh'] !== '')) . ")";
+      $icd10 = "EXISTS (SELECT 1 FROM icd_10 i WHERE i.code = pv.diagnosa)";
+      $enc = "pv.id_encounter IS NOT NULL AND $pasienIhs AND $dokterIhs";
+      $ringkas = "pv.is_masuk_ruangan = 1 AND pv.id_encounter IS NOT NULL AND pv.id_condition IS NOT NULL AND $pasienIhs AND $dokterIhs AND $icd10"; // visitRows() fill-clinical-summary
+      $loinc = "EXISTS (SELECT 1 FROM laboratorium_detail ld WHERE ld.assemen = vi.inspection_name AND ld.loinc_code IS NOT NULL AND ld.loinc_code <> '')";
+      $kunj = "FROM pasien_visit pv WHERE pv.visit_date >= ? AND (pv.visit_status IS NULL OR pv.visit_status <> 99)";
+      $resep = "FROM permintaan_pharmacy_details x JOIN permintaan_pharmacy r ON r.id_permintaan_farmasi = x.id_permintaan_farmasi JOIN pasien_visit pv ON pv.visit_ID = r.id_visit WHERE pv.visit_date >= ? AND r.tipe_obat = 'Non Racikan'";
+      $rck = "FROM permintaan_pharmacy r JOIN pasien_visit pv ON pv.visit_ID = r.id_visit WHERE pv.visit_date >= ? AND r.tipe_obat = 'Racikan'";
+      $obatOk = "EXISTS (SELECT 1 FROM ms_pharmacy m WHERE m.id_pharmacy = x.id_pharmacy AND m.medication_id IS NOT NULL)";
+      $rckOk = "$enc AND EXISTS (SELECT 1 FROM permintaan_pharmacy_details d WHERE d.id_permintaan_farmasi = r.id_permintaan_farmasi)
+                AND NOT EXISTS (SELECT 1 FROM permintaan_pharmacy_details d JOIN ms_pharmacy m ON m.id_pharmacy = d.id_pharmacy WHERE d.id_permintaan_farmasi = r.id_permintaan_farmasi AND m.medication_id IS NULL)";
+      $lab = "FROM visit_inspection vi JOIN pasien_visit pv ON pv.visit_ID = vi.id_visit AND pv.id_customer = vi.id_customer WHERE pv.visit_date >= ?";
+
+      // [resource, label, FROM..WHERE (tanpa filter faskes), kolom id, kolom error, kolom faskes, syarat siap kirim, tampil walau kosong]
+      $spec = [
+         ['Encounter', 'Kunjungan', $kunj, 'pv.id_encounter', 'pv.error_encounter', 'pv.id_customer', "pv.diagnosa IS NOT NULL AND $pasienIhs AND $dokterIhs", 1],
+         ['Condition', 'Diagnosis', $kunj, 'pv.id_condition', 'pv.error_condition', 'pv.id_customer', "pv.is_masuk_ruangan = 1 AND $icd10 AND $dokterAda", 1],
+         ['Allergy', 'AllergyIntolerance', "FROM satusehat_allergy_intolerance t JOIN pasien_visit pv ON pv.id_visit = t.id_visit WHERE pv.visit_date >= ?", 't.id_allergy_intolerance', 't.error_allergy_intolerance', 't.id_customer', $enc, 0],
+         ['ClinicalImpression', 'Penilaian klinis', $kunj, 'pv.id_clinical_impression', 'pv.error_clinical_impression', 'pv.id_customer', $ringkas, 1],
+         ['CarePlan', 'Rencana perawatan', $kunj, 'pv.id_careplan', 'pv.error_careplan', 'pv.id_customer', "$ringkas AND (TRIM(IFNULL(pv.rencana_tindak_lanjut,'')) <> '' OR TRIM(IFNULL(pv.edukasi,'')) <> '')", 1],
+         ['Composition', 'Ringkasan klinis', $kunj, 'pv.id_composition', 'pv.error_composition', 'pv.id_customer', $ringkas, 1],
+         ['Procedure', 'Tindakan', $kunj, 'pv.id_procedure', 'pv.error_procedure', 'pv.id_customer', "$ringkas AND EXISTS (SELECT 1 FROM icd_09 i9 WHERE LOWER(TRIM(i9.nama)) = LOWER(TRIM(pv.tindakan)))", 1],
+         ['Medication', 'Obat master KFA (semua)', "FROM ms_pharmacy m WHERE m.kfa_code IS NOT NULL AND m.kfa_code <> 'NA'", 'm.medication_id', 'm.error_medication', 'm.id_customer', '1', 1],
+         ['MedicationRequest', 'Permintaan obat', $resep, 'x.medication_request_id', 'x.error_medication_request', 'r.id_customer', "$obatOk AND $enc", 1],
+         ['MedicationDispense', 'Penyerahan obat', $resep, 'x.medication_dispense_id', 'x.error_medication_dispense', 'r.id_customer', "x.medication_request_id IS NOT NULL AND $obatOk AND $enc", 1],
+         ['MedicationStatement', 'Pernyataan obat', $resep, 'x.medication_statement_id', 'x.error_medication_statement', 'r.id_customer', "x.medication_request_id IS NOT NULL AND $obatOk AND pv.id_encounter IS NOT NULL AND $pasienIhs", 1],
+         ['Medication', 'Obat racikan', $rck, 'r.medication_id', 'r.error_medication', 'r.id_customer', $rckOk, 0],
+         ['MedicationRequest', 'Permintaan obat racikan', $rck, 'r.medication_request_id', 'r.error_medication_request', 'r.id_customer', $rckOk, 0],
+         ['MedicationDispense', 'Penyerahan obat racikan', $rck, 'r.medication_dispense_id', 'r.error_medication_dispense', 'r.id_customer', "r.medication_request_id IS NOT NULL AND $rckOk", 0],
+         ['MedicationStatement', 'Pernyataan obat racikan', $rck, 'r.medication_statement_id', 'r.error_medication_statement', 'r.id_customer', "r.medication_request_id IS NOT NULL AND $rckOk", 0],
+         ['Observation', 'Observasi tanda vital', "FROM satusehat_observation_vital t JOIN pasien_visit pv ON pv.id_visit = t.id_visit WHERE pv.visit_date >= ?", 't.id_observation', 't.error_observation', 't.id_customer', $enc, 0],
+         ['ServiceRequest', 'Permintaan lab', $lab, 'vi.id_service_request', 'vi.error_service_request', 'vi.id_customer', "$enc AND $loinc", 0],
+         ['Specimen', 'Spesimen lab', "$lab AND vi.id_service_request IS NOT NULL", 'vi.id_specimen', 'vi.error_specimen', 'vi.id_customer', "$enc AND $loinc", 0],
+         ['Observation', 'Observasi hasil lab', "$lab AND vi.id_specimen IS NOT NULL", 'vi.id_observation', 'vi.error_observation', 'vi.id_customer', "$enc AND $loinc AND EXISTS (SELECT 1 FROM laboratorium_result lr WHERE lr.id_inspection = vi.id_inspection AND TRIM(IFNULL(lr.hasil,'')) <> '')", 0],
+         ['DiagnosticReport', 'Laporan hasil lab', "$lab AND vi.id_observation IS NOT NULL", 'vi.id_diagnostic_report', 'vi.error_diagnostic_report', 'vi.id_customer', "$enc AND $loinc", 0],
+         ['QuestionnaireResponse', 'Pengkajian resep', "FROM permintaan_pharmacy r JOIN pasien_visit pv ON pv.visit_ID = r.id_visit WHERE pv.visit_date >= ? AND r.id_permintaan_farmasi = (SELECT MIN(x.id_permintaan_farmasi) FROM permintaan_pharmacy x WHERE x.id_visit = r.id_visit)", 'r.id_questionnaire_response', 'r.error_questionnaire_response', 'r.id_customer', $enc, 0],
+         ['Immunization', 'Vaksinasi', "FROM pasien_vaksin v JOIN pasien_visit pv ON pv.visit_ID = v.id_visit WHERE pv.visit_date >= ?", "IF(v.ss_status='terkirim', v.ss_id, NULL)", "IF(v.ss_status='gagal', v.ss_error, NULL)", 'pv.id_customer', "v.ss_status = 'belum' AND v.ss_attempts < 5", 0],
+         ['EpisodeOfCare', 'Episode perawatan (semua)', "FROM satusehat_episode_of_care t WHERE 1 = 1", 't.id_episode_of_care', 't.error_episode_of_care', 't.id_customer', "EXISTS (SELECT 1 FROM ms_patient mp WHERE mp.id_patient = t.id_patient AND mp.idsh IS NOT NULL AND mp.idsh <> '')", 0],
+      ];
+      $antrean = [];
+      foreach ($spec as [$r, $lbl, $from, $ci, $ce, $fk, $siap, $tampil]) {
+         $okC = "($ci IS NOT NULL AND $ci <> '')";
+         $erC = "(COALESCE($ce, '') <> '')";
+         $prm = substr_count($from, '?') ? [$awal] : [];
+         $ty = $prm ? 's' : '';
+         if ($idc) {
+            $from .= " AND $fk = ?";
+            $ty .= 'i';
+            $prm[] = $idc;
+         }
+         try {
+         $b = rows($koneksi, "SELECT COUNT(*) total, COALESCE(SUM($okC),0) ok, COALESCE(SUM(NOT $okC AND $erC),0) err $from", $ty, $prm)[0] ?? null;
+         // syarat siap kirim di query terpisah (WHERE): sebagai ekspresi di dalam SUM() subquery EXISTS-nya jadi korelasi per baris dan 10x lebih lambat
+         $sk = $b ? (rows($koneksi, "SELECT COUNT(*) n $from AND NOT $okC AND NOT $erC AND ($siap)", $ty, $prm)[0] ?? null) : null;
+         if ($sk === null) $b = null;
+         else $b['siap'] = $sk['n'];
+         } catch (Throwable $e) { // kolom/tabel belum ada (migrasi belum jalan): mysqli melempar exception
+            error_log('[satuSehatMonitoring] ' . $r . ': ' . $e->getMessage());
+            $b = null;
+         }
+         if ($b === null) { // query gagal (kolom/tabel belum ada) -> tampilkan, jangan diam-diam jadi 0
+            $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => 0, 'ok' => 0, 'error' => 0, 'pending' => 0, 'menunggu' => 0, 'dilewati' => true];
+            continue;
+         }
+         $t = (int) $b['total'];
+         if (!$t && !$tampil) continue;
+         $ok = (int) $b['ok'];
+         $er = (int) $b['err'];
+         $antrean[] = ['resource' => $r, 'label' => $lbl, 'total' => $t, 'ok' => $ok, 'error' => $er, 'pending' => (int) $b['siap'], 'menunggu' => $t - $ok - $er - (int) $b['siap']];
+      }
       $pas = rows($koneksi, "SELECT COUNT(*) total, SUM(idsh IS NOT NULL AND idsh <> '') ok FROM ms_patient$wm", ...$pm)[0] ?? [];
-      $antrean[] = ['resource' => 'Patient', 'label' => 'Pasien (semua)', 'total' => (int) $pas['total'], 'ok' => (int) $pas['ok'], 'error' => 0, 'pending' => (int) $pas['total'] - (int) $pas['ok']];
+      $antrean[] = ['resource' => 'Patient', 'label' => 'Pasien (semua)', 'total' => (int) $pas['total'], 'ok' => (int) $pas['ok'], 'error' => 0, 'pending' => (int) $pas['total'] - (int) $pas['ok'], 'menunggu' => 0];
 
       // dokter tanpa ID IHS + jumlah kunjungannya di periode (penyebab "Practitioner/" kosong)
       $dok = rows($koneksi, "SELECT d.id_customer, d.doctor_name, d.doctor_nik, c.clinic_name FROM ms_doctor d
