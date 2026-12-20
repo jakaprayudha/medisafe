@@ -571,8 +571,8 @@ $isSuper = $roles === 'superadmin';
           error: 0,
           pending: 0
         };
-        $id('kPend').textContent = fmt(enc.pending + enc.error);
-        $id('kPendSub').textContent = enc.total ? 'dari ' + fmt(enc.total) + ' kunjungan (' + pc(Math.round((enc.pending + enc.error) / enc.total * 1000) / 10) + ')' : 'Tidak ada kunjungan';
+        $id('kPend').textContent = fmt(enc.pending + (enc.menunggu || 0) + enc.error);
+        $id('kPendSub').textContent = enc.total ? 'dari ' + fmt(enc.total) + ' kunjungan (' + pc(Math.round((enc.pending + (enc.menunggu || 0) + enc.error) / enc.total * 1000) / 10) + ')' : 'Tidak ada kunjungan';
         $id('kDok').textContent = fmt(d.dokter_tanpa_ihs.length);
         const kunjDok = d.dokter_tanpa_ihs.reduce((a, x) => a + x.kunjungan, 0);
         $id('kDokSub').textContent = d.dokter_tanpa_ihs.length ? fmt(kunjDok) + ' kunjungan terdampak' : 'Semua dokter lengkap';
@@ -786,7 +786,7 @@ $isSuper = $roles === 'superadmin';
         $id('ssAntrean').innerHTML = d.antrean.map(a => {
           const p = v => a.total ? v / a.total * 100 : 0;
           return `<div class="mb-2"><div class="d-flex justify-content-between small mb-1"><span><b>${esc(a.resource)}</b> <span class="text-muted">· ${esc(a.label)}${a.resource !== 'Patient' ? ' periode ini' : ''}</span></span>
-            <span class="text-muted">${fmt(a.ok)} / ${fmt(a.total)} terkirim${a.error ? ` · <span class="text-danger">${fmt(a.error)} gagal</span>` : ''}${a.pending ? ` · ${fmt(a.pending)} belum` : ''}</span></div>
+            <span class="text-muted">${fmt(a.ok)} / ${fmt(a.total)} terkirim${a.error ? ` · <span class="text-danger">${fmt(a.error)} gagal</span>` : ''}${a.dilewati ? ' · <span class="text-warning">kolom/tabel belum ada (jalankan migrasi)</span>' : ''}${a.pending ? ` · ${fmt(a.pending)} siap kirim` : ''}${a.menunggu ? ` · ${fmt(a.menunggu)} menunggu syarat (encounter/IHS/kode)` : ''}</span></div>
             <div class="ss-prog"><div class="bg-success" style="width:${p(a.ok)}%"></div><div class="bg-danger" style="width:${p(a.error)}%"></div></div></div>`;
         }).join('');
       }
