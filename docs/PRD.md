@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 19 Desember 2026
+Terakhir diperbarui: 21 Desember 2026
 
 ## Prinsip
 
@@ -65,6 +65,7 @@ Batasan: setting mengatur lebar isi struk; ukuran kertas di driver printer / dia
 | Fitur | Tempat | Catatan |
 |---|---|---|
 | Jadwal praktik klinik umum | Master Data > Jadwal Dokter | Hanya untuk faskes non-rekanan BPJS: tambah (bisa beberapa hari sekaligus), ubah, aktif/nonaktif, hapus. Jam yang bentrok untuk dokter yang sama ditolak. Dokter berjadwal tampil di registrasi poliklinik. Rekanan BPJS tetap memakai jadwal dari Integrasi BPJS |
+| Hapus semua jadwal satu baris | Master Data > Jadwal Dokter | Tombol "Hapus semua" di bawah nama dokter menghapus seluruh jadwal dokter itu di poli tersebut, termasuk yang nonaktif, setelah konfirmasi. Berlaku juga untuk baris merah (dokter pindah poli atau sudah tidak ada di master). Jadwal di poli lain dan data dokter tidak ikut terhapus |
 | Jadwal nonaktif | Registrasi poliklinik | Jadwal yang dinonaktifkan tidak lagi tampil (semua faskes) |
 | Poli milik klinik | Master Data > Poliklinik | Di faskes non-rekanan BPJS, poli yang ditambah sendiri (mis. Poli Anak) bisa dipilih di data dokter dan registrasi. Daftar poli rekanan BPJS tidak berubah |
 | Hapus dokter | Master Data > Dokter | Hanya bila belum pernah melayani pasien, termasuk kunjungan batal dan dokter yang namanya pernah diubah; selain itu nonaktifkan. Di klinik umum, jadwalnya ikut terhapus |
@@ -235,6 +236,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Hapus semua jadwal satu baris (21 Desember 2026): tanpa migrasi. Jadwal yang dihapus tidak bisa dikembalikan. Bila dokter pindah poli, hapus baris merah di poli lama lalu buat jadwal di poli baru; tanpa itu dokter tidak tampil di registrasi poliklinik.
 - Hak akses menu per user (19 Desember 2026): migrasi `20261219c_akses_menu_user.sql` (kolom `ms_users.akses_menu`) sudah ada di produksi. Semua user lama tetap memakai menu bawaan peran. Diuji secara lokal: simpan, sidebar, dan penolakan URL. Belum diuji: transaksi lintas peran (mis. perawat memproses pembayaran); coba dulu dengan satu akun.
 - Racikan Anak (19 Desember 2026): migrasi `20261219_racikan_anak.sql` (kolom `rck_anak`) dan `20261219b_racikan_anak_setting.sql` (`setting_clinic.racikan_anak`) sudah dijalankan di produksi; semua klinik nonaktif sampai admin mengaktifkannya. Sebelum dipakai ke pasien, hasil hitung sebaiknya dicocokkan dulu oleh dokter atau apoteker. Belum diuji: pengiriman ke PCare, dan membuka racikan anak lama saat fitur dinonaktifkan.
 - Tampilan tab RME dan tab lain (19 Desember 2026): tanpa migrasi. Belum dicek di semua halaman dengan data pasien nyata.
