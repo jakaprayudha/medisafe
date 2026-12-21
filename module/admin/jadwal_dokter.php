@@ -18,7 +18,7 @@ require '../../controller/view.php';
     .jd-tabel th { font-size: .8rem; color: #5a6a85; background: #f6f9fc; text-align: center; }
     .jd-tabel th.kini { color: #fff; background: #5d87ff; }
     .jd-tabel td { vertical-align: top; padding: 8px; }
-    .jd-tabel .kol-dokter { width: 230px; text-align: left; }
+    .jd-tabel .kol-dokter { width: 230px; text-align: left; overflow-wrap: anywhere; }
     .jd-slot { display: block; width: 100%; border: 1px solid #c9d7ff; background: #ecf2ff; color: #2a3547; border-radius: 8px; padding: 5px 6px; margin-bottom: 5px; font-size: .78rem; font-weight: 600; line-height: 1.25; text-align: center; }
     .jd-slot:hover, .jd-slot:focus-visible { border-color: #5d87ff; }
     .jd-slot.off { background: #f5f5f5; border: 1px dashed #c3cad4; color: #7c8fac; }
@@ -26,6 +26,8 @@ require '../../controller/view.php';
     .jd-slot small { display: block; font-weight: 500; font-size: .68rem; }
     .jd-plus { width: 100%; border: 1px dashed transparent; background: transparent; color: #a3b1c6; border-radius: 8px; font-size: .75rem; padding: 3px; }
     .jd-plus:hover, .jd-plus:focus-visible { border-color: #5d87ff; color: #5d87ff; }
+    .jd-hapus { border: 0; background: transparent; color: #dc3545; font-size: .75rem; padding: 4px 0 0; }
+    .jd-hapus:hover, .jd-hapus:focus-visible { text-decoration: underline; }
     .jd-kosong { padding: 40px 16px; text-align: center; color: #7c8fac; }
   </style>
 </head>
@@ -63,7 +65,7 @@ require '../../controller/view.php';
                 </table>
               </div>
             </div>
-            <div class="small text-muted mt-2">Klik jam untuk mengubah, menonaktifkan, atau menghapus. Dokter tanpa jadwal aktif di hari kunjungan tidak muncul di pendaftaran.</div>
+            <div class="small text-muted mt-2">Klik jam untuk mengubah, menonaktifkan, atau menghapus satu jadwal. "Hapus semua" di bawah nama dokter menghapus seluruh jadwal di baris itu. Dokter tanpa jadwal aktif di hari kunjungan tidak muncul di pendaftaran.</div>
           <?php endif; ?>
         </div>
       </div>
@@ -141,6 +143,8 @@ require '../../controller/view.php';
         const milik = (j, d) => d.kode && String(j.kode) === String(d.kode) && String(j.poli) === String(d.poli);
         const slot = (j, salah) => `<button type="button" class="jd-slot ${j.aktif ? '' : 'off'} ${salah ? 'salah' : ''}" data-id="${j.id}">${esc(j.mulai)}–${esc(j.selesai)}${j.aktif ? '' : '<small>nonaktif</small>'}</button>`;
 
+        const hapusBaris = (list, nama, poli) => list.length ? `<div><button type="button" class="jd-hapus" data-ids="${list.map(j => j.id).join(',')}" data-nama="${esc(nama)}" data-poli="${esc(poli)}"><i class="fas fa-trash me-1"></i>Hapus semua (${list.length})</button></div>` : '';
+
         function gambar() {
           $id('jdKepala').innerHTML = '<th class="kol-dokter">Dokter</th>' + HARI.map(h => `<th class="${h === KINI ? 'kini' : ''}">${h}</th>`).join('');
           const cari = $id('jdCari').value.trim().toLowerCase();
@@ -151,7 +155,7 @@ require '../../controller/view.php';
             const punya = jadwal.filter(j => milik(j, d));
             return `<tr><td class="kol-dokter"><div class="fw-semibold">${esc(d.nama)}</div><div class="small text-muted">${esc(d.nmPoli || d.poli || 'Belum ada poli')}</div>
               ${aktif(d) ? '' : '<div class="small text-danger">Dokter nonaktif. Nonaktifkan juga jadwalnya bila tidak praktik</div>'}
-              ${d.antrean ? '' : `<a class="small text-warning-emphasis" href="module/admin/doctor_details?no=${encodeURIComponent(d.doctor_number || '')}">Kode antrean belum diisi</a>`}</td>` +
+              ${d.antrean ? '' : `<a class="small text-warning-emphasis" href="module/admin/doctor_details?no=${encodeURIComponent(d.doctor_number || '')}">Kode antrean belum diisi</a>`}${hapusBaris(punya, d.nama, d.nmPoli || d.poli || 'Belum ada poli')}</td>` +
               HARI.map(h => `<td>${punya.filter(j => j.hari === h).map(j => slot(j)).join('')}${aktif(d) ? `<button type="button" class="jd-plus" data-dokter="${d.id_doctor}" data-hari="${h}" aria-label="Tambah jadwal ${esc(d.nama)} hari ${h}"><i class="fas fa-plus"></i></button>` : ''}</td>`).join('') + '</tr>';
           }).join('');
           // sisa jadwal yang poli / dokternya sudah berubah di master: tidak terbaca pendaftaran
@@ -162,7 +166,7 @@ require '../../controller/view.php';
             const nama = d ? d.nama : 'Kode ' + j0.kode;
             if (!cocok(`${nama} ${j0.nmPoli || ''}`)) return;
             html += `<tr><td class="kol-dokter"><div class="fw-semibold">${esc(nama)}</div><div class="small text-muted">${esc(j0.nmPoli || j0.poli || 'Tanpa poli')}</div>
-              <div class="small text-danger">${d ? 'Dokter tidak terdaftar di poli ini' : 'Dokter tidak ada di master'}, jadwal tidak tampil di pendaftaran</div></td>` +
+              <div class="small text-danger">${d ? 'Dokter tidak terdaftar di poli ini' : 'Dokter tidak ada di master'}, jadwal tidak tampil di pendaftaran</div>${hapusBaris(list, nama, j0.nmPoli || j0.poli || 'Tanpa poli')}</td>` +
               HARI.map(h => `<td>${list.filter(j => j.hari === h).map(j => slot(j, true)).join('')}</td>`).join('') + '</tr>';
           });
           $id('jdIsi').innerHTML = html || `<tr><td colspan="8" class="jd-kosong">${dokter.length ? 'Tidak ada dokter yang cocok.' : 'Belum ada dokter. <a href="module/admin/doctor">Tambah dokter</a> dulu.'}</td></tr>`;
@@ -230,9 +234,33 @@ require '../../controller/view.php';
               muat();
             });
         });
+        function hapusSemua({ ids, nama, poli }) {
+          const id = ids.split(',');
+          const list = HARI.flatMap(h => jadwal.filter(j => j.hari === h && id.includes(String(j.id))));
+          Swal.fire({
+            icon: 'warning',
+            title: `Hapus ${id.length} jadwal?`,
+            html: `<div class="fw-semibold">${esc(nama)} · ${esc(poli)}</div><div class="small text-muted mt-2" style="max-height:200px;overflow:auto">${list.map(j => `${esc(j.hari)} ${esc(j.mulai)}–${esc(j.selesai)}`).join('<br>')}</div><div class="small mt-2">Jadwal yang dihapus tidak bisa dikembalikan. Data dokter tidak ikut terhapus.</div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Hapus semua',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#dc3545'
+          }).then(async r => {
+            if (!r.isConfirmed) return;
+            const fd = new FormData();
+            fd.append('aksi', 'hapus_baris');
+            id.forEach(x => fd.append('ids[]', x));
+            const h = await api(fd);
+            if (h.success) toast(h.message);
+            else Swal.fire('Gagal', h.message, 'error');
+            muat();
+          });
+        }
         $id('jdTambah').addEventListener('click', () => bukaForm({}));
         $id('jdCari').addEventListener('input', gambar);
         $id('jdIsi').addEventListener('click', e => {
+          const h = e.target.closest('.jd-hapus');
+          if (h) return hapusSemua(h.dataset);
           const s = e.target.closest('.jd-slot'), p = e.target.closest('.jd-plus');
           if (s) bukaForm({ jdw: jadwal.find(j => String(j.id) === s.dataset.id) });
           else if (p) bukaForm({ idDokter: p.dataset.dokter, hari: [p.dataset.hari] });

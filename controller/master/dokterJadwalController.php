@@ -5,6 +5,7 @@
  *   POST aksi=simpan             -> tambah (hari[] boleh lebih dari satu) / ubah (id + satu hari)
  *   POST aksi=status id, status  -> aktif (1) / nonaktif (0)
  *   POST aksi=hapus id
+ *   POST aksi=hapus_baris ids[]  -> hapus semua jadwal di satu baris tabel; semua atau tidak sama sekali
  *
  * Format baris sama dengan jadwal BPJS (controller/master/bpjsSetting.php) karena dibaca pendaftaran & kiosk lewat
  * controller/admisi/services/getDokterlocal.php: id_doctor = ms_doctor.doctor_code, id_poli = kode poli (master_poli.kdPoli / ms_poli.poli_code), id_customer terisi.
@@ -182,6 +183,23 @@ try {
          jdJalankan($koneksi, "DELETE FROM ms_doctor_schedule WHERE id_schedule = ? AND id_customer = ?", 'ii', [$id, $idc]);
          jdLog($koneksi, $id, $lama, 'Jadwal dokter dihapus');
          jdJawab(['success' => true, 'message' => 'Jadwal dihapus.']);
+
+      case 'hapus_baris':
+         $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])), fn($x) => $x > 0)));
+         if (!$ids || count($ids) > 200) jdGagal('Tidak ada jadwal yang dipilih.');
+         $koneksi->begin_transaction();
+         $tanya = implode(',', array_fill(0, count($ids), '?'));
+         $lama = jdSemua($koneksi, "SELECT * FROM ms_doctor_schedule WHERE id_customer = ? AND id_schedule IN ($tanya) FOR UPDATE", str_repeat('i', count($ids) + 1), [$idc, ...$ids]);
+         // satu baris tabel = satu dokter di satu poli
+         $baris = array_unique(array_map(fn($r) => $r['id_doctor'] . '|' . $r['id_poli'], $lama));
+         if (count($lama) !== count($ids) || count($baris) !== 1) {
+            $koneksi->rollback();
+            jdGagal('Jadwal sudah berubah. Muat ulang halaman lalu coba lagi. Belum ada yang dihapus.', 409);
+         }
+         jdJalankan($koneksi, "DELETE FROM ms_doctor_schedule WHERE id_customer = ? AND id_schedule IN ($tanya)", str_repeat('i', count($ids) + 1), [$idc, ...$ids]);
+         $koneksi->commit();
+         foreach ($lama as $r) jdLog($koneksi, (int) $r['id_schedule'], $r, 'Jadwal dokter dihapus (semua jadwal satu baris)');
+         jdJawab(['success' => true, 'message' => count($lama) . ' jadwal dihapus.']);
 
       default:
          jdGagal('Aksi tidak dikenal.', 400);
