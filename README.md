@@ -142,6 +142,7 @@ Alurnya berbeda menurut `bpjsAktif($koneksi, $idc)` (`utility/layananBpjs.php`):
 | Data & hapus dokter | `controller/master/dokterController.php`, `controller/master/dokterDetailsController.php` |
 
 - `ms_doctor_schedule.id_doctor` berisi **`ms_doctor.doctor_code`**, bukan `ms_doctor.id_doctor`; `id_poli` berisi kode poli. Keduanya dan `id_customer` wajib terisi agar dokter muncul di pendaftaran.
+- Jadwal tidak ikut pindah saat poli dokter diganti di master: baris lama tampil merah di `jadwal_dokter` dan tidak terbaca pendaftaran. Hapus sekaligus lewat `aksi=hapus_baris` (`ids[]`), yang hanya menerima jadwal satu dokter di satu poli milik faskes session; bila ada yang tidak cocok, tidak ada yang dihapus.
 - `pasien_visit.id_doctor` dan `id_poli` menyimpan **nama**; kode dokter ada di `code_doctor`.
 - Dua master poli: `master_poli` (global, kode PCare) dan `ms_poli` (milik klinik). Pakai `poliDaftar()`, jangan query langsung: rekanan BPJS hanya mendapat `master_poli`, klinik umum mendapat gabungan keduanya.
 - ID Satu Sehat dokter ada di `ms_doctor.idsh`, diisi oleh `controller/master/settingSatusehatController.php` dan `controller/command/fill-id-dokter-satusehat.php`. Jangan menerima nilainya dari form, dan kosongkan bila `doctor_nik` berubah. `doctor_his` adalah isian manual lama yang tidak dipakai lagi.
