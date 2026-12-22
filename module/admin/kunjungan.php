@@ -1897,6 +1897,9 @@ $h = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
                         <button type="button" class="btn btn-outline-dark btn-printkunjungan d-none" id="btn-printkunjungan">
                           <i class="bi bi-printer-fill me-1" aria-hidden="true"></i> Print Kunjungan
                         </button>
+                        <button type="button" class="btn btn-outline-dark btn-printspp d-none" id="btn-printspp">
+                          <i class="bi bi-file-earmark-check-fill me-1" aria-hidden="true"></i> Print SPP
+                        </button>
                         <button type="button" class="btn btn-outline-dark btn-print d-none" id="btn-print">
                           <i class="bi bi-file-earmark-text-fill me-1" aria-hidden="true"></i> Print Rujukan
                         </button>

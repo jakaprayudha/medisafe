@@ -716,6 +716,7 @@ $(function () {
                 .removeClass("btn-primary")
                 .addClass("btn-danger");
               $(".btn-printkunjungan").removeClass("d-none");
+              $(".btn-printspp").removeClass("d-none");
 
               chackTacc();
               if (d.kdppk) {
@@ -850,6 +851,12 @@ $(function () {
   $("#btn-printkunjungan").on("click", function () {
     const nomor = $("#noKunjungan").val();
     window.open("controller/doctor/cetakan-kunjungan.php?id=" + nomor, "_blank");
+  });
+
+  $("#btn-printspp").on("click", function () {
+    const nomor = $("#noKunjungan").val();
+    if (!nomor) return;
+    window.open("controller/doctor/cetakan-spp.php?id=" + encodeURIComponent(nomor), "_blank");
   });
 
   /* ===== Simpan Pemeriksaan ===== */

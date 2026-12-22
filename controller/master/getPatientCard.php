@@ -31,6 +31,8 @@ $stmt = $koneksi->prepare("SELECT
       v.tinggi_badan,
       v.berat_badan,
       v.suhu,
+      p.patient_phone,
+      p.patient_address,
 v.noKartu AS patient_bpjs,
 p.patient_nik,
 p.idsh,
