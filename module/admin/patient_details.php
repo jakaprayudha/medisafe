@@ -42,8 +42,11 @@ $tglId = function (?string $t): string {
   return date('j', $ts) . ' ' . $bln[(int) date('n', $ts)] . ' ' . date('Y', $ts);
 };
 
-// ?tabs=1..5 (dipakai navbar): 1 data umum, 2 kontak, 3 darurat, 4 dokumen, 5 riwayat
-$tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', '5' => 'riwayat'][$_GET['tabs'] ?? ''] ?? 'riwayat';
+// ?tabs=1..6 (dipakai navbar): 1 data umum, 2 kontak, 3 darurat, 4 dokumen, 5 riwayat, 6 rujukan
+$tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', '5' => 'riwayat', '6' => 'rujukan'][$_GET['tabs'] ?? ''] ?? 'riwayat';
+// jumlah rujukan keluar untuk badge tab Rujukan (utility/rujukanPasien.php)
+require_once __DIR__ . '/../../utility/rujukanPasien.php';
+$jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
 ?>
 <!doctype html>
 <html lang="id">
@@ -684,6 +687,7 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
                   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-kontak" data-tab="kontak" type="button"><i class="fas fa-map-marker-alt me-1"></i>Kontak &amp; Alamat</button></li>
                   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-darurat" data-tab="darurat" type="button"><i class="fas fa-phone-volume me-1"></i>Kontak Darurat</button></li>
                   <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-dokumen" data-tab="dokumen" type="button"><i class="fas fa-folder-open me-1"></i>Dokumen</button></li>
+                  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-rujukan" data-tab="rujukan" type="button"><i class="fas fa-share-square me-1"></i>Rujukan <span class="badge bg-primary-subtle text-primary ms-1"><?= (int) $jmlRujukan ?></span></button></li>
                 </ul>
 
                 <div class="tab-content p-3 p-md-4">
@@ -933,6 +937,14 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
                     <div class="dt-judul"><i class="fas fa-signature me-1"></i>Dokumen bertanda tangan elektronik (QR TTE)</div>
                     <div id="dtTte" class="text-muted small">Memuat…</div>
                   </div>
+
+                  <!-- RUJUKAN -->
+                  <div class="tab-pane fade" id="tab-rujukan" role="tabpanel">
+                    <div class="small text-muted mb-3">
+                      <i class="fas fa-info-circle me-1"></i>Kunjungan yang berakhir dengan rujukan keluar: status pulang rujuk dari dokter (vertikal, horizontal, atas permintaan sendiri), RME "Rujuk", atau pulang rawat inap "Dirujuk Ke RS". Rujuk internal ke poli lain tidak termasuk.
+                    </div>
+                    <div id="rjIsi" class="text-muted small">Memuat…</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1005,13 +1017,15 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
           if (t === 'riwayat') muatRiwayat();
           if (t === 'kontak') muatWilayah();
           if (t === 'dokumen') muatTerbit();
+          if (t === 'rujukan') muatRujukan();
           const u = new URL(location.href);
           u.searchParams.set('tabs', {
             umum: 1,
             kontak: 2,
             darurat: 3,
             dokumen: 4,
-            riwayat: 5
+            riwayat: 5,
+            rujukan: 6
           } [t]);
           history.replaceState(null, '', u);
         }));
@@ -1274,6 +1288,35 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
             });
         }
         if (TAB_AWAL === 'dokumen') muatTerbit();
+
+        // ---------- rujukan keluar (controller/master/rujukanPasien.php) ----------
+        let rujukanDimuat = false;
+
+        function muatRujukan() {
+          if (rujukanDimuat) return;
+          rujukanDimuat = true;
+          fetch('controller/master/rujukanPasien?pt=' + encodeURIComponent(ID))
+            .then(r => r.json())
+            .then(j => {
+              if (!j.success) throw new Error(j.message);
+              const baris = (label, isi) => isi ? `<div><span class="text-muted">${label}:</span> ${esc(isi)}</div>` : '';
+              $('#rjIsi').removeClass('text-muted small').html(j.data.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
+                <thead><tr><th>Kunjungan</th><th>Jenis rujukan</th><th>Tujuan</th><th>Diagnosa</th><th class="text-end">Aksi</th></tr></thead><tbody>
+                ${j.data.map(r => `<tr>
+                  <td class="text-nowrap">${tglId(r.tanggal)}<div class="small text-muted">${esc(r.poli || '-')}</div>${r.dokter ? `<div class="small text-muted">${esc(r.dokter)}</div>` : ''}</td>
+                  <td><div class="fw-semibold">${esc(r.jenis)}</div>${r.no_kunjungan ? `<div class="small text-muted">No. kunjungan ${esc(r.no_kunjungan)}</div>` : ''}</td>
+                  <td class="small">${r.tujuan || r.spesialis || r.rencana ? baris('Faskes', r.tujuan) + baris('Spesialis', r.spesialis) + (r.rencana ? baris('Rencana berkunjung', tglId(r.rencana)) : '') : '<span class="text-muted">Tidak tercatat</span>'}${baris('Catatan', r.catatan)}</td>
+                  <td class="small">${esc(r.diagnosa || '-')}</td>
+                  <td class="text-end">${r.cetak ? `<a class="btn btn-sm btn-light text-primary" href="${esc(r.cetak)}" target="_blank" rel="noopener" title="Surat rujukan"><i class="fas fa-print"></i></a>` : ''}</td>
+                </tr>`).join('')}
+                </tbody></table></div>` : '<div class="text-muted small">Pasien ini belum pernah dirujuk keluar.</div>');
+            })
+            .catch(e => {
+              rujukanDimuat = false;
+              $('#rjIsi').addClass('text-muted small').html(`Gagal memuat: ${esc(e.message || 'server tidak merespons')}.`);
+            });
+        }
+        if (TAB_AWAL === 'rujukan') muatRujukan();
 
         $('#lihatContoh').on('click', () => bootstrap.Modal.getOrCreateInstance('#modalSample').show());
         $(document).on('click', '.dk-thumb[data-src]', function() {
