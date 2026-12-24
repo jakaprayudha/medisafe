@@ -566,6 +566,42 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
       color: #fff;
     }
 
+    .rb-tile {
+      border: 1px solid #e5eaef;
+      border-radius: 12px;
+      background: #fff;
+      padding: 10px 12px;
+      height: 100%;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s;
+    }
+
+    .rb-tile:hover {
+      border-color: #c9d2dc;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .05);
+    }
+
+    .rb-tile.kosong {
+      opacity: .6;
+    }
+
+    .rb-tile .rb-n {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #2a3547;
+      line-height: 1.2;
+    }
+
+    .rb-tile .rb-l {
+      font-size: .75rem;
+      color: #5a6a85;
+    }
+
+    .rb-tile .rb-s {
+      font-size: .68rem;
+      color: #98a2b3;
+    }
+
     .dt-judul {
       font-size: .8rem;
       font-weight: 700;
@@ -954,6 +990,9 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
                     </div>
                     <div class="row g-3" id="dokGrid"></div>
 
+                    <div class="dt-judul"><i class="fas fa-layer-group me-1"></i>Ringkasan berkas</div>
+                    <div class="row g-2" id="rbGrid"><div class="col-12 text-muted small">Memuat…</div></div>
+
                     <div class="dt-judul"><i class="fas fa-paperclip me-1"></i>Berkas yang diunggah per kunjungan</div>
                     <div id="dtUnggah" class="text-muted small">Memuat…</div>
                     <div class="dt-judul"><i class="fas fa-envelope-open-text me-1"></i>Surat yang diterbitkan</div>
@@ -1304,12 +1343,9 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
               UNGGAH = j.unggah || [];
               renderDok();
               renderUnggah('');
-              $('#dtSurat').removeClass('text-muted small').html(j.surat.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
-                <thead><tr><th>Tanggal</th><th>Surat</th><th>Nomor</th><th>Dibuat oleh</th><th class="text-end">Aksi</th></tr></thead><tbody>
-                ${j.surat.map(r => `<tr><td class="text-nowrap">${tglId(r.tanggal)}</td><td><div class="fw-semibold">${esc(r.judul)}</div>${kunjungan(r)}</td>
-                  <td>${esc(r.nomor || '-')}</td><td>${esc(r.oleh || '-')}</td>
-                  <td class="text-end">${r.cetak ? `<a class="btn btn-sm btn-light text-primary" href="${esc(r.cetak)}" target="_blank" rel="noopener" title="Lihat / cetak"><i class="fas fa-print"></i></a>` : '<span class="small text-muted">Cetak oleh admin</span>'}</td></tr>`).join('')}
-                </tbody></table></div>` : '<div class="text-muted small">Belum ada surat untuk pasien ini.</div>');
+              SURAT = j.surat || [];
+              renderSurat('');
+              renderRingkas();
               $('#dtTte').removeClass('text-muted small').html(j.tte.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
                 <thead><tr><th>Terbit terakhir</th><th>Dokumen</th><th>Penanda tangan</th><th>Diterbitkan oleh</th></tr></thead><tbody>
                 ${j.tte.map(r => `<tr><td class="text-nowrap">${tglId(r.terbit)}<div class="small text-muted">${jamId(r.terbit)}</div></td>
@@ -1321,6 +1357,7 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
             })
             .catch(e => {
               terbitDimuat = false;
+              $('#rbGrid').html('<div class="col-12 text-muted small">Gagal memuat.</div>');
               $('#dtUnggah, #dtSurat, #dtTte').addClass('text-muted small').html(`Gagal memuat: ${esc(e.message || 'server tidak merespons')}.`);
             });
         }
@@ -1353,6 +1390,56 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
             </tbody></table></div>
             <div class="small text-muted mt-2">KTP, KK, dan Kartu BPJS dikenali dari judul dokumen yang diketik saat unggah.${hilang ? ` ${hilang} berkas tercatat tapi filenya tidak ada di server.` : ''}</div>`);
         }
+        let SURAT = null;
+        const SURAT_LAIN = ['sehat', 'berobat', 'rawatinap', 'mata', 'kematian', 'rujukan'];
+        const kelompokSurat = j => j === 'spp' || j === 'pernyataan' ? 'pernyataan' : (j === 'opname' || j === 'sakit' ? j : 'lain');
+        const LABEL_SURAT = { pernyataan: 'Surat Pernyataan', opname: 'Persetujuan Opname', sakit: 'Surat Sakit', lain: 'Surat lainnya' };
+
+        function renderSurat(filter) {
+          const semua = SURAT || [];
+          if (!semua.length) {
+            $('#dtSurat').addClass('text-muted small').html('Belum ada surat untuk pasien ini.');
+            return;
+          }
+          const jml = {};
+          semua.forEach(r => { const k = kelompokSurat(r.jenis); jml[k] = (jml[k] || 0) + 1; });
+          const rows = filter ? semua.filter(r => kelompokSurat(r.jenis) === filter) : semua;
+          $('#dtSurat').removeClass('text-muted small').html(`<div class="du-chips d-flex flex-wrap gap-1 mb-2">
+              <button type="button" class="btn ${filter ? '' : 'active'}" data-ds="">Semua (${semua.length})</button>
+              ${['pernyataan', 'opname', 'sakit', 'lain'].filter(k => jml[k]).map(k => `<button type="button" class="btn ${filter === k ? 'active' : ''}" data-ds="${k}">${LABEL_SURAT[k]} (${jml[k]})</button>`).join('')}
+            </div>
+            <div class="table-responsive"><table class="table dt-tabel mb-0">
+            <thead><tr><th>Tanggal</th><th>Surat</th><th>Nomor</th><th>Dokter / dibuat oleh</th><th class="text-end">Aksi</th></tr></thead><tbody>
+            ${rows.map(r => `<tr><td class="text-nowrap">${tglId(r.tanggal)}</td><td><div class="fw-semibold">${esc(r.judul)}</div>${kunjungan(r)}${r.ket ? `<div class="small text-muted">${esc(r.ket)}</div>` : ''}</td>
+              <td>${r.nomor ? esc(r.nomor) + (['spp', 'rujukan'].includes(r.jenis) ? '<div class="small text-muted">No. kunjungan PCare</div>' : '') : '-'}</td><td>${esc(r.oleh || '-')}</td>
+              <td class="text-end">${r.cetak ? `<a class="btn btn-sm btn-light text-primary" href="${esc(r.cetak)}" target="_blank" rel="noopener" title="Lihat / cetak"><i class="fas fa-print"></i></a>` : '<span class="small text-muted">Cetak oleh admin</span>'}</td></tr>`).join('')}
+            </tbody></table></div>`);
+        }
+        $(document).on('click', '[data-ds]', function() {
+          renderSurat(this.dataset.ds);
+        });
+
+        function renderRingkas() {
+          const U = (UNGGAH || []).filter(u => u.ada), S = SURAT || [];
+          const terakhir = a => a.length ? 'Terakhir ' + tglId(a.map(x => x.tgl_kunjungan || x.tanggal).sort().pop()) : 'Belum ada';
+          const T = [
+            ['SEP', 'fa-file-medical', U.filter(u => u.kategori === 'sep'), 'du', 'sep'],
+            ['FKPP', 'fa-file-contract', U.filter(u => u.kategori === 'fkpp'), 'du', 'fkpp'],
+            ['Surat Pernyataan', 'fa-file-signature', S.filter(r => kelompokSurat(r.jenis) === 'pernyataan'), 'ds', 'pernyataan'],
+            ['Persetujuan Opname', 'fa-procedures', S.filter(r => r.jenis === 'opname'), 'ds', 'opname'],
+            ['Surat Sakit', 'fa-notes-medical', S.filter(r => r.jenis === 'sakit'), 'ds', 'sakit'],
+            ['Surat lainnya', 'fa-envelope', S.filter(r => kelompokSurat(r.jenis) === 'lain'), 'ds', 'lain'],
+          ];
+          $('#rbGrid').html(T.map(([l, ic, a, jenis, k]) => `<div class="col-6 col-md-4 col-xl-2"><div class="rb-tile ${a.length ? '' : 'kosong'}" data-rb="${jenis}:${k}" title="Tampilkan di daftar">
+              <div class="d-flex align-items-center gap-2"><i class="fas ${ic} text-primary"></i><span class="rb-n">${a.length}</span></div>
+              <div class="rb-l">${l}</div><div class="rb-s">${terakhir(a)}</div></div></div>`).join(''));
+        }
+        $(document).on('click', '[data-rb]', function() {
+          const [jenis, k] = this.dataset.rb.split(':');
+          if (jenis === 'du') { renderUnggah(k); document.getElementById('dtUnggah').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+          else { renderSurat(k); document.getElementById('dtSurat').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        });
+
         $(document).on('click', '[data-du]', function() {
           renderUnggah(this.dataset.du);
         });
