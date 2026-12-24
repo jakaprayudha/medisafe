@@ -181,6 +181,25 @@ Aturan "kunjungan ini rujukan" hanya ada di `utility/rujukanPasien.php` (`rjSyar
 - Berkas unggahan dibaca dari `pasien_visit` (`file_spp`, `file_fkpp`, `file_informed`, cadangan `sep_file`/`fkpp_file`), `pasien_dokumen_klaim_lainnya`, `pasien_dokumen`, dan `buku_kia`. Jenis KTP/KK/BPJS ditebak dari judul (`dtKategori()`). `dtPath()` hanya menerima path di bawah `uploads/`.
 - Tab Dokumen melewati tabel surat yang belum ada (error 1146), jadi aman di klinik yang belum pernah membuat surat tertentu.
 
+## Pembayaran online tagihan langganan
+
+Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice API) atau Midtrans (Snap, redirect), sesuai pilihan superadmin.
+
+| Bagian | File |
+|---|---|
+| Logika gateway, transaksi, pelunasan | `utility/paymentGateway.php` (`pgBayar()`, `pgStatusGateway()`, `pgSelesaikan()`) |
+| Pengaturan superadmin | `module/administrator/payment-gateway.php`, `controller/master/paymentGatewayController.php` |
+| Halaman admin klinik | `module/admin/tagihan_langganan.php`, `controller/master/tagihanKlinikController.php` |
+| Webhook | `controller/command/webhook-xendit.php`, `controller/command/webhook-midtrans.php` |
+| Invoice untuk admin klinik | `module/administrator/tagihan-cetak.php` (admin: hanya invoice kliniknya, bukan draft) |
+| Migrasi | `20261224_payment_gateway.sql` (`pg_transaksi`) |
+
+- Pengaturan di `kk_setting` dengan kunci `pg_*` (`pg_aktif`, `pg_mode`, `pg_kedaluwarsa_jam`, `pg_xendit_secret`, `pg_xendit_token`, `pg_midtrans_server`). Baca/tulis lewat `pgSetting()`/`pgSimpan()`, bukan `kkSimpan()` (yang hanya menerima kunci pengingat). Kunci rahasia keluar ke browser hanya lewat `pgSettingAman()`.
+- Webhook ada di `controller/command/` karena folder itu tidak memeriksa sesi (lihat `database/connect.php`). Keaslian: header `X-CALLBACK-TOKEN` (Xendit) atau `signature_key` SHA512 (Midtrans); setelah itu status selalu ditanyakan ulang ke API.
+- Satu percobaan bayar = satu baris `pg_transaksi` dengan `order_id` `MS-<id tagihan>-<waktu>-<acak>`. Pelunasan dikunci dengan `UPDATE ... WHERE status = 'pending'`, lalu `tgLunas()`; bila `tgLunas()` gagal teknis, transaksi dikembalikan ke pending supaya webhook berikutnya mencoba lagi.
+- Di server produksi, isi balasan 403/404 diganti halaman error HTML; kode status tetap, jadi gateway membaca penolakan dengan benar.
+- Uji lokal: arahkan URL `api.xendit.co` / `*.midtrans.com` di salinan uji ke server tiruan; jangan pakai kunci production saat uji.
+
 ## Menu & tab
 
 ### Hak akses menu per user
