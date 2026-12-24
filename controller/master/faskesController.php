@@ -4,6 +4,7 @@ include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/layananBpjs.php';
+require_once __DIR__ . '/../../utility/liniProduk.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -315,10 +316,11 @@ function createData()
     |--------------------------------------------------------------------------
     */
 
+   // MAX+1, bukan COUNT+1: setelah ada faskes yang dihapus, COUNT+1 bisa menghasilkan id_customer yang sudah dipakai
    $q = mysqli_query(
       $koneksi,
       "
-            SELECT COUNT(*) AS total
+            SELECT GREATEST(COUNT(*), COALESCE(MAX(id_customer), 0)) AS total
             FROM setting_clinic
         "
    );
@@ -385,6 +387,17 @@ function createData()
    $fields[] = 'layanan_bpjs';
    $values[] = $layananBpjs;
 
+   // lini produk: klinik (default) atau praktik mandiri dokter (langsung disiapkan poli, dokter, jadwal & akun login)
+   $lini = lpNormal($_POST['lini_produk'] ?? null);
+   $praktik = null;
+   if ($lini === LP_PRAKTIK) {
+      [$praktik, $err] = lpPeriksaPraktik($koneksi, $_POST);
+      if ($err) responseJson('error', $err);
+   }
+   lpSiapkanKolom($koneksi);
+   $fields[] = 'lini_produk';
+   $values[] = $lini;
+
 
    /*
     |--------------------------------------------------------------------------
@@ -424,44 +437,41 @@ function createData()
         )
     ";
 
-   $stmt = $koneksi->prepare($query);
-
-   if (!$stmt) {
-      responseJson(
-         'error',
-         'Prepare gagal: ' . $koneksi->error
-      );
+   $koneksi->begin_transaction();
+   try {
+      $stmt = $koneksi->prepare($query);
+      if (!$stmt) throw new RuntimeException('Prepare gagal: ' . $koneksi->error);
+      bindDynamicParams($stmt, $types, $values);
+      if (!$stmt->execute()) throw new RuntimeException('Gagal insert: ' . $stmt->error);
+      $newId = $koneksi->insert_id;
+      $stmt->close();
+      $siap = $praktik ? lpSiapkanPraktik($koneksi, (int) $id_customer, $praktik) : null;
+      $koneksi->commit();
+   } catch (Throwable $e) {
+      $koneksi->rollback();
+      error_log('[faskes createData] ' . $e->getMessage());
+      responseJson('error', $e instanceof RuntimeException ? $e->getMessage() : 'Gagal menyimpan faskes.');
    }
-
-   bindDynamicParams(
-      $stmt,
-      $types,
-      $values
-   );
-
-   if (!$stmt->execute()) {
-      responseJson(
-         'error',
-         'Gagal insert: ' . $stmt->error
-      );
-   }
-
-   $newId = $koneksi->insert_id;
-
-   $stmt->close();
 
    $lgBaru = logAmbilBaris($koneksi, 'setting_clinic', 'id', $newId);
    if ($lgBaru) unset($lgBaru['image_clinic']);
    logAktivitas($koneksi, 'pengaturan', 'tambah', ['tipe' => 'faskes', 'id' => $newId, 'label' => 'Faskes · ' . ($lgBaru['clinic_name'] ?? '')], 'Faskes baru didaftarkan', null, $lgBaru, (int) $id_customer);
+   if ($siap) {
+      logAktivitas($koneksi, 'pengaturan', 'tambah', ['tipe' => 'faskes', 'id' => $newId, 'label' => 'Praktik mandiri · ' . $praktik['nama']],
+         'Praktik mandiri disiapkan otomatis: Poli Umum, dokter, jadwal ' . $siap['jadwal'] . ', akun login ' . $siap['username'],
+         null, ['dokter' => $praktik['nama'], 'username' => $siap['username'], 'jadwal' => $siap['jadwal']], (int) $id_customer);
+   }
 
    responseJson(
       'success',
-      'Data berhasil ditambahkan.',
+      $siap ? 'Praktik mandiri siap dipakai. Login dengan username ' . $siap['username'] . '.' : 'Data berhasil ditambahkan.',
       null,
       [
          'action'     => 'insert',
          'id_customer' => $id_customer,
-         'id_clinic'   => $newId
+         'id_clinic'   => $newId,
+         'lini_produk' => $lini,
+         'praktik'     => $siap ? ['username' => $siap['username'], 'jadwal' => $siap['jadwal']] : null
       ]
    );
 }

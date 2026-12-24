@@ -1,0 +1,182 @@
+<?php
+/**
+ * Lini produk per faskes (setting_clinic.lini_produk).
+ *   'klinik'  = Medisafe Klinik (default): menu admin lengkap.
+ *   'praktik' = Medisafe Praktik, untuk praktik mandiri dokter: satu akun (admin = dokternya sendiri) dengan menu ringkas
+ *               (module/admin/menu/menu-praktik.php).
+ *
+ * Diatur superadmin di module/administrator/master-faskes:
+ *   - saat faskes baru didaftarkan sebagai praktik mandiri, lpSiapkanPraktik() langsung membuat Poli Umum, data dokter,
+ *     jadwal praktik setiap hari dan akun login dokter (peran admin), sehingga praktik bisa langsung dipakai;
+ *   - kolom Produk di daftar faskes untuk mengganti lini produk faskes yang sudah ada (hanya mengganti menu, tanpa
+ *     membuat atau menghapus data).
+ * Kolom dibuat otomatis (migrations/20261224b_lini_produk.sql).
+ */
+
+const LP_KLINIK = 'klinik';
+const LP_PRAKTIK = 'praktik';
+const LP_DAFTAR = [
+   LP_KLINIK => 'Klinik',
+   LP_PRAKTIK => 'Praktik Mandiri Dokter',
+];
+
+/** Poli & jadwal bawaan praktik mandiri. Kode 001 = poli umum (sama dengan kode poli BPJS). */
+const LP_POLI_KODE = '001';
+const LP_POLI_NAMA = 'POLI UMUM';
+const LP_POLI_ANTRIAN = 'A';
+const LP_HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+
+function lpSiapkanKolom(mysqli $db): void
+{
+   static $sudah = false;
+   if ($sudah) return;
+   $sudah = true;
+   try {
+      $r = $db->query("SHOW COLUMNS FROM setting_clinic LIKE 'lini_produk'");
+      if ($r && $r->num_rows === 0) {
+         $db->query("ALTER TABLE setting_clinic ADD COLUMN lini_produk VARCHAR(20) NOT NULL DEFAULT 'klinik'");
+      }
+   } catch (Throwable $e) {
+      if ((int) $e->getCode() !== 1060) error_log('[liniProduk] ' . $e->getMessage());
+   }
+}
+
+function lpNormal(?string $v): string
+{
+   return $v === LP_PRAKTIK ? LP_PRAKTIK : LP_KLINIK;
+}
+
+/** Lini produk faskes langsung dari database. null bila profil faskes belum ada. */
+function lpBaca(mysqli $db, int $idc): ?string
+{
+   try {
+      $st = $db->prepare("SELECT lini_produk FROM setting_clinic WHERE id_customer = ? LIMIT 1");
+      if (!$st) return null;
+      $st->bind_param('i', $idc);
+      $st->execute();
+      $row = $st->get_result()->fetch_assoc();
+      $st->close();
+      return $row ? lpNormal($row['lini_produk'] ?? null) : null;
+   } catch (Throwable $e) {
+      return null;   // kolom belum dibuat
+   }
+}
+
+/** Apakah faskes ini praktik mandiri dokter? Tanpa argumen memakai $koneksi global & session. Di-cache per request. */
+function praktikMandiri(?mysqli $db = null, ?int $idc = null): bool
+{
+   static $cache = [];
+   $db ??= $GLOBALS['koneksi'] ?? null;
+   $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
+   if (!$db instanceof mysqli || $idc <= 0) return false;
+   return $cache[$idc] ??= lpBaca($db, $idc) === LP_PRAKTIK;
+}
+
+/**
+ * Periksa isian pendaftaran praktik mandiri. Kembalikan [data bersih, null] atau [null, pesan error].
+ * Field: nama_dokter, hp_dokter (opsional), username, password, jam_mulai, jam_selesai (opsional, HH:MM).
+ */
+function lpPeriksaPraktik(mysqli $db, array $in): array
+{
+   $nama = trim(preg_replace('/\s+/', ' ', (string) ($in['nama_dokter'] ?? '')));
+   $hp = trim((string) ($in['hp_dokter'] ?? ''));
+   $user = trim((string) ($in['username'] ?? ''));
+   $pass = (string) ($in['password'] ?? '');
+   $mulai = trim((string) ($in['jam_mulai'] ?? '')) ?: '08:00';
+   $selesai = trim((string) ($in['jam_selesai'] ?? '')) ?: '21:00';
+
+   if ($nama === '' || mb_strlen($nama) > 100) return [null, 'Nama dokter wajib diisi (maks. 100 karakter).'];
+   if ($hp !== '' && !preg_match('/^[0-9+\-\s]{8,20}$/', $hp)) return [null, 'Nomor handphone dokter tidak valid.'];
+   if (!preg_match('/^[A-Za-z0-9._@-]{3,50}$/', $user)) {
+      return [null, 'Username 3–50 karakter, hanya huruf, angka, titik, garis bawah, @ atau tanda minus (tanpa spasi).'];
+   }
+   $st = $db->prepare("SELECT 1 FROM ms_users WHERE LOWER(username) = LOWER(?) LIMIT 1");
+   $st->bind_param('s', $user);
+   $st->execute();
+   $dipakai = (bool) $st->get_result()->fetch_row();
+   $st->close();
+   if ($dipakai) return [null, 'Username sudah digunakan (username berlaku untuk login di semua faskes).'];
+   if (function_exists('passwordPolicyError') && ($err = passwordPolicyError($pass))) return [null, $err];
+   if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $mulai) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $selesai) || $mulai >= $selesai) {
+      return [null, 'Jam praktik tidak valid (jam mulai harus sebelum jam selesai).'];
+   }
+   return [['nama' => $nama, 'hp' => $hp, 'username' => $user, 'password' => $pass, 'mulai' => $mulai, 'selesai' => $selesai], null];
+}
+
+/**
+ * Siapkan faskes praktik mandiri yang baru dibuat: Poli Umum, dokter, jadwal setiap hari, akun login dokter (admin).
+ * Dipanggil di dalam transaksi pendaftaran faskes; melempar Exception bila gagal (pemanggil yang rollback).
+ * $d = hasil lpPeriksaPraktik(). Kembalikan ringkasan yang dibuat.
+ */
+function lpSiapkanPraktik(mysqli $db, int $idc, array $d): array
+{
+   if ($idc <= 0) throw new RuntimeException('Faskes tidak valid.');
+
+   // id_customer baru tidak boleh sudah dipakai data faskes lain (pengaman: jangan menambah akun ke klinik orang)
+   foreach (['ms_users', 'ms_poli', 'ms_doctor'] as $t) {
+      $st = $db->prepare("SELECT 1 FROM `$t` WHERE id_customer = ? LIMIT 1");
+      $st->bind_param('i', $idc);
+      $st->execute();
+      $ada = (bool) $st->get_result()->fetch_row();
+      $st->close();
+      if ($ada) throw new RuntimeException("ID faskes $idc sudah memiliki data ($t). Pendaftaran dibatalkan.");
+   }
+
+   $eks = function (string $sql, string $types, array $p) use ($db): int {
+      $st = $db->prepare($sql);
+      if (!$st) throw new RuntimeException('Prepare gagal: ' . $db->error);
+      $st->bind_param($types, ...$p);
+      if (!$st->execute()) throw new RuntimeException('Simpan gagal: ' . $st->error);
+      $id = (int) $db->insert_id;
+      $st->close();
+      return $id;
+   };
+
+   $poli = LP_POLI_KODE;
+   $idPoli = $eks("INSERT INTO ms_poli (poli_code, poli_name, poli_queue, id_customer) VALUES (?, ?, ?, ?)",
+      'sssi', [$poli, LP_POLI_NAMA, LP_POLI_ANTRIAN, $idc]);
+
+   $kode = 'U001';
+   do {
+      $nomor = 'DCT-' . random_int(100000, 999999);
+      $st = $db->prepare("SELECT 1 FROM ms_doctor WHERE doctor_number = ? LIMIT 1");
+      $st->bind_param('s', $nomor);
+      $st->execute();
+      $dobel = (bool) $st->get_result()->fetch_row();
+      $st->close();
+   } while ($dobel);
+   $alamat = '';
+   $idDokter = $eks("INSERT INTO ms_doctor (doctor_number, doctor_code, doctor_name, id_poli, doctor_category, doctor_phone, doctor_address, id_customer)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)", 'sssssssi', [$nomor, $kode, $d['nama'], $poli, $poli, $d['hp'], $alamat, $idc]);
+
+   $mulai = $d['mulai'] . ':00';
+   $selesai = $d['selesai'] . ':00';
+   foreach (LP_HARI as $h) {
+      $eks("INSERT INTO ms_doctor_schedule (id_doctor, id_poli, id_customer, day_of_week, start_time, end_time, sch_status, kuota)
+         VALUES (?, ?, ?, ?, ?, ?, '1', 0)", 'ssisss', [$kode, $poli, $idc, $h, $mulai, $selesai]);
+   }
+
+   do {
+      $uid = 'USR-' . md5(random_bytes(16));
+      $st = $db->prepare("SELECT 1 FROM ms_users WHERE uid_user = ? LIMIT 1");
+      $st->bind_param('s', $uid);
+      $st->execute();
+      $dobel = (bool) $st->get_result()->fetch_row();
+      $st->close();
+   } while ($dobel);
+   $hash = function_exists('hashPassword') ? hashPassword($d['password']) : password_hash($d['password'], PASSWORD_DEFAULT);
+   $roles = 'admin';
+   $path = 'admin';
+   $oleh = (string) ($_SESSION['username'] ?? '');
+   $eks("INSERT INTO ms_users (uid_user, id_customer, fullname, username, password, roles, path, kdDokter, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", 'sisssssss', [$uid, $idc, $d['nama'], $d['username'], $hash, $roles, $path, $kode, $oleh]);
+
+   return [
+      'id_poli' => $idPoli,
+      'id_doctor' => $idDokter,
+      'doctor_code' => $kode,
+      'uid_user' => $uid,
+      'username' => $d['username'],
+      'jadwal' => count(LP_HARI) . ' hari, ' . $d['mulai'] . '–' . $d['selesai'],
+   ];
+}

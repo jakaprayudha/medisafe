@@ -108,6 +108,7 @@ require '../../controller/view.php';
                           <th class="text-dark fw-normal">Biaya</th>
                           <th scope="col" class="text-dark fw-normal text-center" title="Klinik rekanan BPJS (aktif) atau klinik umum saja (nonaktif)">Layanan BPJS</th>
                           <th scope="col" class="text-dark fw-normal text-center" title="Klinik Pratama (default) atau Klinik Utama — Klinik Utama menampilkan RME Anestesi &amp; Operasi">Jenis Klinik</th>
+                          <th scope="col" class="text-dark fw-normal text-center" title="Lini produk: Klinik (menu lengkap) atau Praktik Mandiri Dokter (menu ringkas)">Produk</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Status</th>
                           <th scope="col" class="text-dark fw-normal text-center col-1">Actions</th>
                         </tr>
@@ -142,8 +143,48 @@ require '../../controller/view.php';
         <div class="row">
           <div class="col-12">
             <div class="mb-3">
-              <label class="form-label required">Nama Klinik (Faskes)</label>
+              <label class="form-label required d-block">Produk</label>
+              <div class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="lini_produk" id="lpKlinik" value="klinik" checked>
+                <label class="btn btn-outline-primary" for="lpKlinik"><i class="fas fa-clinic-medical"></i> Klinik</label>
+                <input type="radio" class="btn-check" name="lini_produk" id="lpPraktik" value="praktik">
+                <label class="btn btn-outline-primary" for="lpPraktik"><i class="fas fa-user-md"></i> Praktik Mandiri Dokter</label>
+              </div>
+              <small class="text-muted d-block mt-1" id="lpKet">Menu admin lengkap. Poli, dokter &amp; user diatur sendiri oleh admin klinik.</small>
+            </div>
+            <div class="mb-3">
+              <label class="form-label required" id="lblNamaFaskes">Nama Klinik (Faskes)</label>
               <input type="text" id="clinic_name" name="clinic_name" class="form-control" required>
+            </div>
+            <div id="praktikFields" class="border rounded p-3 mb-3 bg-light d-none">
+              <div class="fw-semibold mb-2"><i class="fas fa-user-md text-primary"></i> Dokter &amp; akun login</div>
+              <div class="mb-2">
+                <label class="form-label required">Nama Dokter</label>
+                <input type="text" name="nama_dokter" class="form-control pk-wajib" maxlength="100" placeholder="dr. Nama Dokter">
+              </div>
+              <div class="mb-2">
+                <label class="form-label">No. HP Dokter</label>
+                <input type="text" name="hp_dokter" class="form-control" maxlength="20">
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label class="form-label">Jam Praktik Mulai</label>
+                  <input type="time" name="jam_mulai" class="form-control" value="08:00">
+                </div>
+                <div class="col-6">
+                  <label class="form-label">Jam Praktik Selesai</label>
+                  <input type="time" name="jam_selesai" class="form-control" value="21:00">
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label required">Username Login</label>
+                <input type="text" name="username" class="form-control pk-wajib" maxlength="50" autocomplete="off">
+              </div>
+              <div class="mb-1">
+                <label class="form-label required">Password</label>
+                <input type="password" name="password" class="form-control pk-wajib" autocomplete="new-password">
+              </div>
+              <small class="text-muted">Otomatis dibuat: Poli Umum, data dokter, jadwal praktik setiap hari, dan akun login dokter (menu ringkas).</small>
             </div>
             <div class="mb-1">
               <label class="form-label required d-block">Jenis Klinik</label>
@@ -204,6 +245,7 @@ require '../../controller/view.php';
   const apiUrl = 'controller/master/faskesController';
   let LB = {}, LB_SIAP = false; // id_customer -> layanan_bpjs (1 rekanan BPJS, 0 klinik umum)
   let JK = {}, JK_SIAP = false; // id_customer -> jenis_klinik ('pratama' | 'utama')
+  let LP = {}, LP_SIAP = false; // id_customer -> lini_produk ('klinik' | 'praktik')
 
   // 🔹 Tanggal kontrak kosong tersimpan sebagai 1970-01-01/0000-00-00 oleh proses lama → tampilkan '-'
   function cleanContractDate(value) {
@@ -289,6 +331,7 @@ require '../../controller/view.php';
               "amount": row.contract_amount,
               "bpjs": row.id_customer,
               "jenis": row.id_customer,
+              "produk": row.id_customer,
               "status": `
                 <label class="switch">
                   <input type="checkbox" class="toggle-status" 
@@ -352,6 +395,19 @@ require '../../controller/view.php';
                 </select><div class="small ${utama ? 'text-primary' : 'text-muted'}">${utama ? '+ Anestesi & Operasi' : 'Pelayanan dasar'}</div>`;
           }
         }, {
+          data: "produk",
+          className: "text-center",
+          orderable: false,
+          render: function(idc) {
+            if (!LP_SIAP) return '<span class="spinner-border spinner-border-sm text-muted"></span>';
+            if (!(String(idc) in LP)) return '<span class="text-muted small">-</span>';
+            const pr = LP[String(idc)] === 'praktik';
+            return `<select class="form-select form-select-sm pilih-lini" data-idc="${idc}" style="min-width:150px">
+                  <option value="klinik"${pr ? '' : ' selected'}>Klinik</option>
+                  <option value="praktik"${pr ? ' selected' : ''}>Praktik Mandiri</option>
+                </select><div class="small ${pr ? 'text-primary' : 'text-muted'}">${pr ? 'Menu ringkas' : 'Menu lengkap'}</div>`;
+          }
+        }, {
           data: "status"
         },
         {
@@ -386,6 +442,7 @@ require '../../controller/view.php';
     $('#btnTambah').on('click', function() {
       $('#programForm')[0].reset(); // ✅ pakai programForm, bukan addForm
       $('#id').val('');
+      aturLini();
       $('#programModal .modal-title').text('Tambah Data');
       $('#programModal').modal('show');
     });
@@ -411,11 +468,16 @@ require '../../controller/view.php';
         })
         .then(data => {
           if (data.status === 'success') {
-            Swal.fire('Berhasil!', data.message, 'success');
+            if (data.praktik) {
+              Swal.fire({ icon: 'success', title: 'Praktik siap dipakai', html: `Login dengan username <b>${$('<i>').text(data.praktik.username).html()}</b>.<br><small class="text-muted">Jadwal praktik: ${$('<i>').text(data.praktik.jadwal).html()}</small>` });
+            } else {
+              Swal.fire('Berhasil!', data.message, 'success');
+            }
             $('#programModal').modal('hide');
             table.ajax.reload(null, false);
             muatLB(); // perbarui kolom Layanan BPJS untuk faskes baru
             muatJK();
+            muatLP();
           } else {
             Swal.fire('Gagal!', data.message || 'Data gagal disimpan.', 'error');
           }
@@ -510,6 +572,39 @@ require '../../controller/view.php';
       $.post(JK_API, { id_customer: idc, jenis: jenis }, null, 'json')
         .done(j => { JK[String(idc)] = j.jenis; Swal.fire({ icon: 'success', title: 'Tersimpan', text: j.jenis === 'utama' ? 'Klinik Utama' : 'Klinik Pratama', timer: 1500, showConfirmButton: false }); })
         .fail(x => { el.value = lama; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan jenis klinik', 'error'); })
+        .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
+    });
+
+    // Lini produk: Klinik (menu lengkap) / Praktik Mandiri Dokter (menu ringkas) — utility/liniProduk.php
+    const LP_API = 'controller/master/liniProdukController';
+    function muatLP() {
+      return $.getJSON(LP_API).done(j => { LP = (j && j.data) || {}; LP_SIAP = true; table.rows().invalidate().draw(false); });
+    }
+    muatLP();
+    function aturLini() {
+      const pr = $('#lpPraktik').is(':checked');
+      $('#praktikFields').toggleClass('d-none', !pr);
+      $('#praktikFields .pk-wajib').prop('required', pr);
+      $('#lblNamaFaskes').text(pr ? 'Nama Praktik' : 'Nama Klinik (Faskes)');
+      $('#clinic_name').attr('placeholder', pr ? 'mis. Praktik dr. Nama Dokter' : '');
+      $('#lpKet').html(pr ? 'Satu akun untuk dokter, menu ringkas. Poli, dokter, jadwal &amp; akun login langsung dibuat.' : 'Menu admin lengkap. Poli, dokter &amp; user diatur sendiri oleh admin klinik.');
+    }
+    $(document).on('change', 'input[name="lini_produk"]', aturLini);
+    $(document).on('change', '.pilih-lini', async function() {
+      const el = this, idc = $(el).data('idc'), lini = el.value, lama = LP[String(idc)] || 'klinik';
+      const r = await Swal.fire({
+        icon: 'question',
+        title: lini === 'praktik' ? 'Jadikan Praktik Mandiri?' : 'Jadikan Klinik?',
+        html: lini === 'praktik'
+          ? 'Admin faskes ini akan memakai <b>menu ringkas praktik mandiri</b>.<br><small class="text-muted">Tidak ada data yang dibuat atau dihapus.</small>'
+          : 'Admin faskes ini akan memakai <b>menu klinik lengkap</b>.<br><small class="text-muted">Tidak ada data yang dibuat atau dihapus.</small>',
+        showCancelButton: true, confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
+      });
+      if (!r.isConfirmed) { el.value = lama; return; }
+      el.disabled = true;
+      $.post(LP_API, { id_customer: idc, lini: lini }, null, 'json')
+        .done(j => { LP[String(idc)] = j.lini; Swal.fire({ icon: 'success', title: 'Tersimpan', text: j.lini === 'praktik' ? 'Praktik Mandiri Dokter' : 'Klinik', timer: 1500, showConfirmButton: false }); })
+        .fail(x => { el.value = lama; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan lini produk', 'error'); })
         .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
     });
 

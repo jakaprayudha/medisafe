@@ -15,6 +15,9 @@ $layananBpjs = bpjsAktif($koneksi, (int) $id_customer);
 // menu yang dipilih admin untuk user ini (null = menu bawaan peran)
 require_once __DIR__ . '/../../utility/aksesMenu.php';
 $aksesMenu = amUserLogin($koneksi);
+// praktik mandiri dokter (setting_clinic.lini_produk = 'praktik'): admin memakai menu ringkas
+require_once __DIR__ . '/../../utility/liniProduk.php';
+$praktikMandiri = praktikMandiri($koneksi, (int) $id_customer);
 ?>
 <!-- Sidebar Start -->
 <aside class="left-sidebar">
@@ -31,6 +34,8 @@ $aksesMenu = amUserLogin($koneksi);
       <?php
       if ($aksesMenu !== null) {
          require 'menu/menu-akses.php';
+      } else if ($role == 'admin' && $praktikMandiri) {
+         require 'menu/menu-praktik.php';
       } else if ($role == 'admin') {
          require 'menu/menu-admin.php';
       } else if ($role == 'receptionis') {
