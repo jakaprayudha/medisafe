@@ -24,7 +24,7 @@ if ($kdpoli !== '' && $idc > 0) {
         FROM ms_doctor AS d
         INNER JOIN ms_doctor_schedule AS j ON j.id_doctor = d.doctor_code AND j.id_customer = d.id_customer
         LEFT JOIN master_doctor_bpjs AS db ON db.kdDokter = d.doctor_code AND db.id_customer = d.id_customer
-        WHERE d.id_customer = ? AND j.day_of_week = ? AND j.id_poli = ? AND d.id_poli = ? AND COALESCE(j.sch_status, '1') <> '0'
+        WHERE d.id_customer = ? AND j.day_of_week = ? AND j.id_poli = ? AND d.id_poli = ?
         ORDER BY j.start_time, d.doctor_name");
     $st->bind_param('isss', $idc, $hari, $kdpoli, $kdpoli);
     $st->execute();
