@@ -86,6 +86,7 @@
             <li><a href="module/admin/rpt_kunjungan_detail">Detail Kunjungan</a></li>
             <li><a href="module/admin/rpt_diagnosis">Diagnosis ICD-10</a></li>
             <li><a href="module/admin/rpt_ranap">Rawat Inap</a></li>
+            <li><a href="module/admin/rpt_rujukan">Rujukan</a></li>
             <li><a href="module/admin/rpt_prosedur">Tindakan (Prosedur)</a></li>
             <li><a href="module/admin/rpt_farmasi">Farmasi (Stok)</a></li>
             <li><a href="module/admin/rpt_resep">Pelayanan Resep</a></li>
