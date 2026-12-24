@@ -653,7 +653,7 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
        Tantangan: wajah di tengah -> kedip -> toleh kiri -> toleh kanan, lalu foto wajah lurus diambil otomatis.
        Deteksi: face-api (tinyFaceDetector + landmark 68) dari folder models/, dimuat hanya saat dibutuhkan.
     ===================================================== */
-    const LV = { stream: null, jalan: false, timer: null, blob: null, tahap: {}, kedipTutup: false, aktif: false, modelP: null };
+    const LV = { stream: null, jalan: false, timer: null, blob: null, tahap: {}, kedipTutup: false, earBuka: [], aktif: false, modelP: null };
     const lvEl = id => document.getElementById(id);
 
     function lvMuatModel() {
@@ -692,7 +692,7 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
     }
     function lvReset() {
       lvStop();
-      LV.blob = null; LV.tahap = {}; LV.kedipTutup = false;
+      LV.blob = null; LV.tahap = {}; LV.kedipTutup = false; LV.earBuka = [];
       const h = lvEl('lvHasil'); if (h) { if (h.src && h.src.startsWith('blob:')) URL.revokeObjectURL(h.src); h.classList.add('d-none'); h.removeAttribute('src'); }
       if (lvEl('lvVideo')) lvEl('lvVideo').classList.remove('d-none');
       if (lvEl('lvOval')) lvEl('lvOval').classList.remove('d-none', 'ok');
@@ -747,6 +747,39 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
     // rasio buka mata (EAR) dari 6 titik landmark
     const lvJarak = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     const lvEar = p => (lvJarak(p[1], p[5]) + lvJarak(p[2], p[4])) / (2 * lvJarak(p[0], p[3]));
+    /*
+     * Kedip dinilai RELATIF terhadap mata terbuka orang itu sendiri (baseline = median EAR mata terbuka terakhir).
+     * Ambang tetap (dulu tutup < 0.20, buka > 0.24) gagal karena landmark face-api menghaluskan kelopak: saat terpejam
+     * EAR sering hanya turun ke ±0.21–0.23, dan pada mata sipit/berkacamata EAR terbuka sudah di bawah 0.24.
+     */
+    const LV_EAR_MIN_SAMPEL = 5, LV_EAR_MAKS_SAMPEL = 20;
+    function lvEarDasar() {
+      if (LV.earBuka.length < LV_EAR_MIN_SAMPEL) return null;
+      const a = [...LV.earBuka].sort((x, y) => x - y);
+      return a[Math.floor(a.length / 2)];
+    }
+    function lvCatatEarBuka(ear) {
+      const dasar = lvEarDasar();
+      if (dasar !== null && ear < dasar * 0.88) return; // jangan masukkan mata setengah terpejam ke baseline
+      LV.earBuka.push(ear);
+      if (LV.earBuka.length > LV_EAR_MAKS_SAMPEL) LV.earBuka.shift();
+    }
+    // true bila satu kedipan (turun lalu naik lagi) selesai pada frame ini
+    function lvCekKedip(ear) {
+      const dasar = lvEarDasar();
+      if (dasar === null) { lvCatatEarBuka(ear); return false; }
+      if (!LV.kedipTutup) {
+        if (ear < dasar * 0.85 && dasar - ear > 0.025) { LV.kedipTutup = true; return false; }
+        lvCatatEarBuka(ear);
+        return false;
+      }
+      if (ear > dasar * 0.93) { LV.kedipTutup = false; return true; }
+      return false;
+    }
+    function lvMataTerbuka(ear) {
+      const dasar = lvEarDasar();
+      return dasar === null ? ear > 0.2 : ear > dasar * 0.85;
+    }
 
     async function lvLoop() {
       if (!LV.jalan) return;
@@ -773,11 +806,10 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
           if (!diTengah || !cukupDekat) {
             lvPesan(!cukupDekat ? 'Dekatkan wajah ke kamera' : 'Posisikan wajah di tengah oval', '#b45309');
           } else if (berikut === 'wajah') {
-            if (lurus) LV.tahap.wajah = true; else lvPesan('Hadapkan wajah lurus ke kamera');
+            if (lurus) { LV.tahap.wajah = true; lvCatatEarBuka(ear); } else lvPesan('Hadapkan wajah lurus ke kamera');
           } else if (berikut === 'kedip') {
-            lvPesan('Kedipkan mata');
-            if (ear < 0.2) LV.kedipTutup = true;
-            else if (LV.kedipTutup && ear > 0.24) { LV.tahap.kedip = true; LV.kedipTutup = false; }
+            lvPesan(lvEarDasar() === null ? 'Tahan sebentar, buka mata seperti biasa…' : 'Kedipkan mata');
+            if (lvCekKedip(ear)) LV.tahap.kedip = true;
           } else if (berikut === 'kiri') {
             lvPesan('Tolehkan kepala perlahan ke KIRI');
             if (yaw > 0.66) LV.tahap.kiri = true;
@@ -787,12 +819,13 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
           } else {
             // semua tantangan lolos -> ambil foto saat wajah kembali lurus & mata terbuka
             lvPesan('Bagus! Hadapkan wajah lurus untuk mengambil foto');
-            if (lurus && ear > 0.22) { lvAmbil(v); return; }
+            if (lurus && lvMataTerbuka(ear)) { lvAmbil(v); return; }
           }
           lvLangkah();
         }
       } catch (e) { /* frame gagal diproses: lanjut frame berikutnya */ }
-      LV.timer = setTimeout(lvLoop, 120);
+      // kedipan hanya 100–300 ms: saat tahap kedip ambil frame secepat mungkin agar tidak terlewat
+      LV.timer = setTimeout(lvLoop, LV.tahap.wajah && !LV.tahap.kedip ? 15 : 120);
     }
 
     function lvAmbil(v) {
