@@ -33,13 +33,24 @@ function rjJumlah(mysqli $db, int $idPasien, int $idc): int
    }
 }
 
-/** Jenis rujukan dari satu baris pasien_visit. */
-function rjJenis(array $r): string
+/** Kode jenis rujukan (dipakai laporan rujukan): vertikal | horizontal | aps | ranap | rme. */
+const RJ_JENIS = ['vertikal' => 'Rujuk vertikal (FKRTL)', 'horizontal' => 'Rujuk horizontal', 'aps' => 'Rujuk atas permintaan sendiri',
+   'ranap' => 'Dirujuk ke RS (rawat inap)', 'rme' => 'Rujuk (dari RME)'];
+
+function rjJenisKode(array $r): string
 {
    foreach (['kondisi_keluar', 'visit_out'] as $k) {
       $v = strtoupper(trim((string) ($r[$k] ?? '')));
-      if (isset(RJ_KODE[$v])) return RJ_KODE[$v];
+      if ($v === '4') return 'vertikal';
+      if ($v === '6') return 'horizontal';
+      if ($v === 'A') return 'aps';
    }
-   if (stripos((string) ($r['cara_keluar'] ?? ''), 'dirujuk') === 0) return 'Dirujuk ke RS (rawat inap)';
-   return 'Rujuk';
+   return stripos((string) ($r['cara_keluar'] ?? ''), 'dirujuk') === 0 ? 'ranap' : 'rme';
+}
+
+/** Jenis rujukan dari satu baris pasien_visit. */
+function rjJenis(array $r): string
+{
+   $k = rjJenisKode($r);
+   return $k === 'rme' ? 'Rujuk' : RJ_JENIS[$k];
 }

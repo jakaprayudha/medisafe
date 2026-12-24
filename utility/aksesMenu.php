@@ -60,6 +60,7 @@ const AM_KATALOG = [
       'admin/rpt_appointment' => ['Laporan Appointment', 'mdi:calendar-check-outline'],
       'admin/rpt_kunjungan_detail' => ['Laporan Detail Kunjungan', 'mdi:file-document-outline'],
       'admin/rpt_ranap' => ['Laporan Rawat Inap', 'mdi:file-document-outline'],
+      'admin/rpt_rujukan' => ['Laporan Rujukan', 'mdi:file-document-outline'],
       'admin/rpt_resep' => ['Laporan Pelayanan Resep', 'mdi:file-document-outline'],
       'admin/rpt_farmasi' => ['Laporan Stok Farmasi', 'mdi:file-document-outline'],
       'admin/rpt_kasir' => ['Laporan Kasir', 'mdi:file-document-outline'],
