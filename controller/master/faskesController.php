@@ -316,11 +316,12 @@ function createData()
     |--------------------------------------------------------------------------
     */
 
-   // MAX+1, bukan COUNT+1: setelah ada faskes yang dihapus, COUNT+1 bisa menghasilkan id_customer yang sudah dipakai
+   // MAX+1, bukan COUNT+1: setelah ada faskes yang dihapus, COUNT+1 bisa menghasilkan id_customer yang sudah dipakai.
+   // id_customer bertipe VARCHAR, jadi MAX harus dari nilai angkanya (MAX teks: '9' > '39').
    $q = mysqli_query(
       $koneksi,
       "
-            SELECT GREATEST(COUNT(*), COALESCE(MAX(id_customer), 0)) AS total
+            SELECT GREATEST(COUNT(*), COALESCE(MAX(CAST(id_customer AS UNSIGNED)), 0)) AS total
             FROM setting_clinic
         "
    );
