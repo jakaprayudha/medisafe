@@ -103,6 +103,23 @@ Rasio rujukan = jumlah rujukan ÷ kunjungan yang tidak batal pada periode, dokte
 
 Lihat [README](../README.md#rujukan--dokumen-pasien).
 
+### Pembayaran online tagihan langganan
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Pilih payment gateway | Superadmin > Payment Gateway | Nonaktif, Xendit, atau Midtrans; mode Sandbox atau Production; batas waktu bayar (jam). Kunci API (Xendit: Secret Key + Webhook Verification Token; Midtrans: Server Key) tidak ditampilkan lagi setelah disimpan, hanya 4 karakter terakhir. Ada tombol uji kunci dan URL webhook untuk disalin ke dashboard gateway |
+| Daftar transaksi online | Superadmin > Payment Gateway | Semua percobaan bayar dari semua klinik: tagihan, gateway, jumlah, status, metode, waktu bayar, dengan tombol cek ulang status |
+| Tagihan langganan klinik | Admin klinik > Pengaturan > Tagihan Langganan | Invoice klinik sendiri (belum dibayar, lewat jatuh tempo, lunas, dibatalkan; draft tidak tampil) dan tombol buka invoice. Bila gateway aktif: tombol **Bayar online** ke halaman bayar gateway pilihan superadmin; bila nonaktif: rekening transfer |
+| Lunas otomatis | — | Lewat webhook gateway atau saat admin klinik kembali dari halaman bayar / menekan "cek status". Pelunasan tercatat juga di tab Pembayaran Data Faskes, sama seperti tandai lunas manual |
+
+Aturan:
+- Hanya tagihan berstatus terbit dengan nominal minimal Rp10.000 yang bisa dibayar online.
+- Tagihan ditandai lunas hanya setelah status dibaca ulang dari API gateway; isi notifikasi saja tidak cukup. Pembayaran yang nominalnya kurang tidak melunasi tagihan dan diberi catatan di daftar transaksi.
+- Halaman bayar yang belum kedaluwarsa dipakai ulang bila admin menekan bayar lagi.
+- Superadmin tetap bisa menandai lunas manual di Tagihan Langganan. Bila tagihan sudah lunas manual lalu dibayar online, uangnya tercatat di transaksi dengan catatan, tagihan tidak dilunasi dua kali.
+
+Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
+
 ### Hak akses menu per user
 
 | Fitur | Tempat | Catatan |
@@ -253,6 +270,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Pembayaran online tagihan langganan (24 Desember 2026): migrasi `20261224_payment_gateway.sql` (tabel `pg_transaksi`) sudah dijalankan di produksi; pengaturan disimpan di `kk_setting`. Gateway masih nonaktif sampai superadmin memilihnya. Diuji secara lokal dengan server tiruan Xendit dan Midtrans; belum diuji ke API asli. Mulai dengan mode Sandbox, daftarkan URL webhook di dashboard gateway, coba satu pembayaran, baru pindah ke Production. Notification URL Midtrans berlaku untuk satu akun, jadi jangan dipakai bersama aplikasi lain.
 - Tab Dokumen, tab Rujukan, dan Laporan Rujukan (24 Desember 2026): tanpa migrasi. Laporan Rujukan bisa dipilih di Hak Akses Menu. Semua diuji secara lokal dengan data contoh, belum dicocokkan dengan data nyata di produksi:
   - KTP, KK, dan Kartu BPJS yang diunggah per kunjungan hanya dikenali bila judulnya memuat kata seperti "KTP", "KK", "Kartu Keluarga", "BPJS", atau "KIS". Judul lain tetap tampil di daftar berkas sebagai "Lainnya".
   - Surat Pernyataan Peserta dan Persetujuan Opname hanya tampil bila tanda tangannya tersimpan di kunjungan. SPP dan Surat Rujukan hanya tampil bila kunjungan punya data PCare.
