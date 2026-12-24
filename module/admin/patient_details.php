@@ -540,6 +540,39 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
       height: 100%;
       object-fit: cover;
     }
+
+    .dt-judul {
+      font-size: .8rem;
+      font-weight: 700;
+      color: #5a6a85;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      margin: 28px 0 10px;
+    }
+
+    .dt-tabel td {
+      font-size: .85rem;
+      vertical-align: top;
+    }
+
+    .dt-tabel th {
+      font-size: .74rem;
+      color: #5a6a85;
+      background: #f6f9fc;
+      white-space: nowrap;
+    }
+
+    .dt-ttd {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: .78rem;
+      border: 1px solid #e5eaef;
+      border-radius: 999px;
+      padding: 2px 10px;
+      margin: 0 4px 4px 0;
+      color: #2a3547;
+    }
   </style>
 </head>
 
@@ -894,6 +927,11 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
                       (<a href="javascript:void(0)" id="lihatContoh">lihat contoh</a>), pastikan tulisan terbaca jelas.
                     </div>
                     <div class="row g-3" id="dokGrid"></div>
+
+                    <div class="dt-judul"><i class="fas fa-envelope-open-text me-1"></i>Surat yang diterbitkan</div>
+                    <div id="dtSurat" class="text-muted small">Memuat…</div>
+                    <div class="dt-judul"><i class="fas fa-signature me-1"></i>Dokumen bertanda tangan elektronik (QR TTE)</div>
+                    <div id="dtTte" class="text-muted small">Memuat…</div>
                   </div>
                 </div>
               </div>
@@ -966,6 +1004,7 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
           const t = b.dataset.tab;
           if (t === 'riwayat') muatRiwayat();
           if (t === 'kontak') muatWilayah();
+          if (t === 'dokumen') muatTerbit();
           const u = new URL(location.href);
           u.searchParams.set('tabs', {
             umum: 1,
@@ -1196,6 +1235,45 @@ $tabAwal = ['1' => 'umum', '2' => 'kontak', '3' => 'darurat', '4' => 'dokumen', 
           }).join(''));
         }
         renderDok();
+
+        // ---------- surat & dokumen bertanda tangan (controller/master/dokumenTerbitPasien.php) ----------
+        let terbitDimuat = false;
+        const tglId = s => {
+          if (!s) return '-';
+          const d = new Date(String(s).replace(' ', 'T'));
+          return isNaN(d) ? esc(s) : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        };
+        const jamId = s => s && String(s).length > 10 ? String(s).slice(11, 16) : '';
+        const kunjungan = r => `<div class="small text-muted">Kunjungan ${tglId(r.tgl_kunjungan)}${r.poli ? ' · ' + esc(r.poli) : ''}</div>`;
+
+        function muatTerbit() {
+          if (terbitDimuat) return;
+          terbitDimuat = true;
+          fetch('controller/master/dokumenTerbitPasien?pt=' + encodeURIComponent(ID))
+            .then(r => r.json())
+            .then(j => {
+              if (!j.success) throw new Error(j.message);
+              $('#dtSurat').removeClass('text-muted small').html(j.surat.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
+                <thead><tr><th>Tanggal</th><th>Surat</th><th>Nomor</th><th>Dibuat oleh</th><th class="text-end">Aksi</th></tr></thead><tbody>
+                ${j.surat.map(r => `<tr><td class="text-nowrap">${tglId(r.tanggal)}</td><td><div class="fw-semibold">${esc(r.judul)}</div>${kunjungan(r)}</td>
+                  <td>${esc(r.nomor || '-')}</td><td>${esc(r.oleh || '-')}</td>
+                  <td class="text-end">${r.cetak ? `<a class="btn btn-sm btn-light text-primary" href="${esc(r.cetak)}" target="_blank" rel="noopener" title="Lihat / cetak"><i class="fas fa-print"></i></a>` : '<span class="small text-muted">Cetak oleh admin</span>'}</td></tr>`).join('')}
+                </tbody></table></div>` : '<div class="text-muted small">Belum ada surat untuk pasien ini.</div>');
+              $('#dtTte').removeClass('text-muted small').html(j.tte.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
+                <thead><tr><th>Terbit terakhir</th><th>Dokumen</th><th>Penanda tangan</th><th>Diterbitkan oleh</th></tr></thead><tbody>
+                ${j.tte.map(r => `<tr><td class="text-nowrap">${tglId(r.terbit)}<div class="small text-muted">${jamId(r.terbit)}</div></td>
+                  <td><div class="fw-semibold">${esc(r.judul)}</div>${kunjungan(r)}<div class="small text-muted">${r.halaman ? r.halaman + ' halaman · ' : ''}diterbitkan ${r.jumlah} kali</div></td>
+                  <td>${r.penanda.length ? r.penanda.map(p => `<a class="dt-ttd" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.ekyc)} · buka halaman verifikasi"><i class="fas fa-qrcode text-primary"></i>${esc(p.nama)}${p.peran ? ` <span class="text-muted">· ${esc(p.peran)}</span>` : ''}</a>`).join('') : '<span class="small text-muted">Tanpa tanda tangan</span>'}</td>
+                  <td>${esc(r.oleh || '-')}</td></tr>`).join('')}
+                </tbody></table></div>
+                <div class="small text-muted mt-2">Klik nama penanda tangan untuk membuka halaman verifikasi QR terbitan terakhir.</div>` : '<div class="text-muted small">Belum ada dokumen bertanda tangan elektronik untuk pasien ini.</div>');
+            })
+            .catch(e => {
+              terbitDimuat = false;
+              $('#dtSurat, #dtTte').addClass('text-muted small').html(`Gagal memuat: ${esc(e.message || 'server tidak merespons')}.`);
+            });
+        }
+        if (TAB_AWAL === 'dokumen') muatTerbit();
 
         $('#lihatContoh').on('click', () => bootstrap.Modal.getOrCreateInstance('#modalSample').show());
         $(document).on('click', '.dk-thumb[data-src]', function() {
