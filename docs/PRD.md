@@ -86,6 +86,22 @@ Cara hitung dosis racikan anak: mg/kgBB/kali, mg/kgBB/hari, dosis dewasa disesua
 
 Lihat [README](../README.md#racikan-anak).
 
+### Detail pasien & laporan rujukan
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Surat yang pernah diterbitkan | Detail pasien > tab Dokumen | Surat sakit, sehat, berobat, rawat inap, pemeriksaan mata, dan kematian milik pasien, dengan tanggal dan dokter. Tombol cetak hanya untuk peran selain dokter, perawat, dan bidan |
+| Berkas unggahan per kunjungan | Detail pasien > tab Dokumen | Semua file yang diunggah di kunjungan pasien (SEP, FKPP, Informed Consent, dokumen klaim lainnya, foto perawatan, Buku KIA) dengan path file dan tombol buka. KTP, KK, dan Kartu BPJS dikenali dari judul dokumen; bila data pasien belum punya filenya, kartunya menampilkan "Ada di kunjungan" beserta path file |
+| Dokumen ber-TTE | Detail pasien > tab Dokumen | Dokumen yang ditandatangani elektronik per kunjungan, dengan daftar penanda tangan, status eKYC, dan tautan verifikasi |
+| Riwayat rujukan pasien | Detail pasien > tab Rujukan | Kunjungan yang berakhir dirujuk keluar: jenis rujukan, poli, dokter, diagnosis, faskes dan spesialis tujuan, rencana berkunjung, catatan. Badge di tab menunjukkan jumlahnya. Cetak surat rujukan tersedia bila kunjungan punya data PCare |
+| Laporan Rujukan | Laporan > Rujukan | Rujukan keluar per tanggal kunjungan, maksimal 366 hari. Filter dokter, poli, dan jenis rujukan. Angka ringkas: jumlah rujukan, rasio rujukan, pasien dirujuk, dan rujukan dengan faskes tujuan tercatat. Grafik tren, jenis, faskes tujuan, spesialis, diagnosis, dokter, dan poli asal. Tabel data dan export Excel |
+
+Kunjungan dihitung sebagai rujukan bila kondisi keluar atau status pulang berkode 4 (rujuk vertikal ke FKRTL), 6 (rujuk horizontal), A (atas permintaan sendiri), atau "Rujuk" dari RME, atau cara keluarnya "Dirujuk" (rawat inap). Kunjungan batal tidak dihitung. Tab Rujukan dan Laporan Rujukan memakai aturan yang sama.
+
+Rasio rujukan = jumlah rujukan ÷ kunjungan yang tidak batal pada periode, dokter, dan poli yang sama. Faskes tujuan, spesialis, dan tanggal rencana hanya ada bila kunjungan tersambung ke data PCare; rujukan lain tampil sebagai "Tidak tercatat".
+
+Lihat [README](../README.md#rujukan--dokumen-pasien).
+
 ### Hak akses menu per user
 
 | Fitur | Tempat | Catatan |
@@ -236,6 +252,7 @@ Urutan sesuai prioritas yang disarankan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
+- Tab Dokumen (surat & TTE), tab Rujukan, dan Laporan Rujukan (24 Desember 2026): tanpa migrasi. Laporan Rujukan bisa dipilih di Hak Akses Menu. Diuji secara lokal dengan data contoh; belum dicocokkan dengan data rujukan nyata di produksi.
 - Hapus semua jadwal satu baris (21 Desember 2026): tanpa migrasi. Jadwal yang dihapus tidak bisa dikembalikan. Bila dokter pindah poli, hapus baris merah di poli lama lalu buat jadwal di poli baru; tanpa itu dokter tidak tampil di registrasi poliklinik.
 - Hak akses menu per user (19 Desember 2026): migrasi `20261219c_akses_menu_user.sql` (kolom `ms_users.akses_menu`) sudah ada di produksi. Semua user lama tetap memakai menu bawaan peran. Diuji secara lokal: simpan, sidebar, dan penolakan URL. Belum diuji: transaksi lintas peran (mis. perawat memproses pembayaran); coba dulu dengan satu akun.
 - Racikan Anak (19 Desember 2026): migrasi `20261219_racikan_anak.sql` (kolom `rck_anak`) dan `20261219b_racikan_anak_setting.sql` (`setting_clinic.racikan_anak`) sudah dijalankan di produksi; semua klinik nonaktif sampai admin mengaktifkannya. Sebelum dipakai ke pasien, hasil hitung sebaiknya dicocokkan dulu oleh dokter atau apoteker. Belum diuji: pengiriman ke PCare, dan membuka racikan anak lama saat fitur dinonaktifkan.

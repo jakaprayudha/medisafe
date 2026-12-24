@@ -164,6 +164,22 @@ Racikan untuk pasien di bawah 18 tahun dari umur dan berat badan, di `module/adm
 - Isian dosis disimpan sebagai JSON di `rck_anak` (`permintaan_pharmacy` dan `ms_racikan_template`); template tidak menyimpan umur dan berat badan.
 - `raSiapkan()` menjalankan `ALTER`, jadi jangan dipanggil di dalam transaksi.
 
+## Rujukan & dokumen pasien
+
+Aturan "kunjungan ini rujukan" hanya ada di `utility/rujukanPasien.php` (`rjSyarat()`, `rjJenisKode()`, `RJ_JENIS`). Tab Rujukan dan Laporan Rujukan sama-sama memakainya; bila aturan berubah, ubah di sana saja.
+
+| Bagian | File |
+|---|---|
+| Tab Dokumen: surat, TTE & berkas unggahan per kunjungan | `controller/master/dokumenTerbitPasien.php` (`GET ?pt=` → `surat`, `tte`, `unggah`), `module/admin/patient_details.php` |
+| Tab Rujukan | `controller/master/rujukanPasien.php` (`GET ?pt=`), badge dari `rjJumlah()` |
+| Laporan Rujukan | `module/admin/rpt_rujukan.php`, `controller/report/rujukanService.php`, `rujukanController.php`, `module/report/export_rujukan.php` |
+
+- Rujukan: `pasien_visit.kondisi_keluar` / `visit_out` berisi `4`, `6`, `A`, atau `Rujuk`, atau `cara_keluar` diawali `Dirujuk`; `visit_status = 99` (batal) dikecualikan.
+- Detail tujuan diambil dari `pcare_kunjungan` lewat `pasien_visit.noKunjung` = `noKunjungan` (ber-index). Tanpa `noKunjung`, kolom tujuan kosong.
+- Laporan mengikuti pola laporan lain: `rjrParams()` (maks. 366 hari, `InvalidArgumentException` → 422), `rjrRows()`, `rjrRingkasan()`. Pembagi rasio (`rjrKunjungan()`) memakai filter dokter/poli yang sama, tetapi tidak filter jenis.
+- Berkas unggahan dibaca dari `pasien_visit` (`file_spp`, `file_fkpp`, `file_informed`, cadangan `sep_file`/`fkpp_file`), `pasien_dokumen_klaim_lainnya`, `pasien_dokumen`, dan `buku_kia`. Jenis KTP/KK/BPJS ditebak dari judul (`dtKategori()`). `dtPath()` hanya menerima path di bawah `uploads/`.
+- Tab Dokumen melewati tabel surat yang belum ada (error 1146), jadi aman di klinik yang belum pernah membuat surat tertentu.
+
 ## Menu & tab
 
 ### Hak akses menu per user

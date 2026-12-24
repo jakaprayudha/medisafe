@@ -1,10 +1,13 @@
 <?php
 /**
  * Dokumen yang pernah diterbitkan / ditandatangani untuk satu pasien (tab Dokumen di module/admin/patient_details).
- *   GET ?pt=<id_patient> -> {surat: [...], tte: [...]}
+ *   GET ?pt=<id_patient> -> {surat: [...], tte: [...], unggah: [...]}
  * surat: enam jenis surat bernomor (module/letter/*), terhubung lewat pasien_visit.id_visit.
  * tte:   cetakan bertanda tangan elektronik QR (cetak_dokumen + cetak_tte, utility/cetakTte.php); setiap cetak ulang
  *        menambah satu terbitan, jadi dikelompokkan per kunjungan + jenis dengan terbitan terakhir di depan.
+ * unggah: berkas yang diunggah per kunjungan — SEP/FKPP/Informed Consent (kolom pasien_visit), Dokumen klaim lainnya
+ *        (judul bebas; di sinilah KTP, KK, dan kartu BPJS biasanya diunggah), dokumen/foto perawatan (pasien_dokumen),
+ *        dan Buku KIA. Jenis KTP/KK/BPJS ditebak dari judul. path = lokasi file relatif ke root aplikasi.
  * Hanya membaca. Tabel yang belum ada di faskes dilewati.
  */
 require_once __DIR__ . '/../../database/connect.php';
@@ -121,4 +124,109 @@ try {
    if ((int) $e->getCode() !== 1146) error_log('[dokumenTerbitPasien] cetak_dokumen: ' . $e->getMessage());
 }
 
-dtJawab(['success' => true, 'surat' => $surat, 'tte' => $tte]);
+// ---------- berkas unggahan per kunjungan ----------
+const DT_KATEGORI = ['ktp' => 'KTP', 'kk' => 'Kartu Keluarga', 'bpjs' => 'Kartu BPJS', 'sep' => 'SEP', 'fkpp' => 'FKPP',
+   'informed' => 'Informed Consent', 'kia' => 'Buku KIA', 'perawatan' => 'Foto perawatan', 'lain' => 'Lainnya'];
+
+/** Tebak jenis dari judul dokumen yang diketik petugas. */
+function dtKategori(string $judul): string
+{
+   $j = ' ' . strtolower(preg_replace('/[^a-z0-9]+/i', ' ', $judul)) . ' ';
+   if (preg_match('/ (e )?ktp | kartu tanda penduduk | identitas /', $j)) return 'ktp';
+   if (preg_match('/ kk | kartu keluarga /', $j)) return 'kk';
+   if (preg_match('/ sep | surat eligibilitas /', $j)) return 'sep';
+   if (preg_match('/ fkpp /', $j)) return 'fkpp';
+   if (preg_match('/ informed | inform consent | persetujuan tindakan /', $j)) return 'informed';
+   if (preg_match('/ bpjs | jkn | kis | kartu indonesia sehat | kartu peserta /', $j)) return 'bpjs';
+   return 'lain';
+}
+
+/** Path relatif root aplikasi ("uploads/..."), atau null bila tidak wajar. */
+function dtPath(?string $v, string $folder): ?string
+{
+   $v = str_replace('\\', '/', trim((string) $v));
+   if ($v === '') return null;
+   $v = preg_replace('#^(\.\./)+|^/+#', '', $v);
+   if (strpos($v, '/') === false) $v = $folder . $v;
+   if (strpos($v, '..') !== false || strpos($v, 'uploads/') !== 0) return null;
+   return $v;
+}
+
+$root = dirname(__DIR__, 2);
+$unggah = [];
+$tambah = function (string $kat, string $judul, ?string $path, array $pv, ?string $waktu, string $sumber) use (&$unggah, $root) {
+   if ($path === null) return;
+   $ada = is_file("$root/$path");
+   $unggah[] = [
+      'kategori' => $kat,
+      'label' => DT_KATEGORI[$kat],
+      'judul' => $judul,
+      'path' => $path,
+      'url' => implode('/', array_map('rawurlencode', explode('/', $path))),
+      'ada' => $ada,
+      'ukuran' => $ada ? filesize("$root/$path") : null,
+      'ext' => strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+      'waktu' => $waktu ?: ($ada ? date('Y-m-d H:i', filemtime("$root/$path")) : null),
+      'visit' => $pv['visit_ID'],
+      'tgl_kunjungan' => substr((string) $pv['visit_date'], 0, 10),
+      'poli' => $pv['id_poli'],
+      'sumber' => $sumber,
+   ];
+};
+$waktuNama = fn(string $f) => preg_match('/_(\d{10})\.[a-z]+$/i', $f, $m) ? date('Y-m-d H:i', (int) $m[1]) : null;
+
+$kunjungan = [];
+try {
+   $kunjungan = dtSemua($koneksi, "SELECT visit_ID, visit_date, id_poli, file_spp, file_fkpp, file_informed, sep_file, fkpp_file
+      FROM pasien_visit WHERE id_patient = ? AND id_customer = ?", 'si', [$ptS, $idc]);
+} catch (Throwable $e) {
+   error_log('[dokumenTerbitPasien] pasien_visit file: ' . $e->getMessage());
+   try { $kunjungan = dtSemua($koneksi, "SELECT visit_ID, visit_date, id_poli FROM pasien_visit WHERE id_patient = ? AND id_customer = ?", 'si', [$ptS, $idc]); }
+   catch (Throwable $e2) { error_log('[dokumenTerbitPasien] pasien_visit: ' . $e2->getMessage()); }
+}
+$perVisit = [];
+foreach ($kunjungan as $pv) {
+   if ((string) $pv['visit_ID'] === '') continue;
+   $perVisit[(string) $pv['visit_ID']] = $pv;
+   foreach ([['sep', 'file_spp', 'uploads/dokumen/'], ['fkpp', 'file_fkpp', 'uploads/dokumen/'], ['informed', 'file_informed', 'uploads/dokumen/'],
+      ['sep', 'sep_file', 'uploads/sep/'], ['fkpp', 'fkpp_file', 'uploads/fkpp/']] as [$kat, $kol, $dir]) {
+      if (empty($pv[$kol])) continue;
+      if ($kol === 'sep_file' && !empty($pv['file_spp'])) continue;   // kolom lama hanya cadangan
+      if ($kol === 'fkpp_file' && !empty($pv['file_fkpp'])) continue;
+      $tambah($kat, DT_KATEGORI[$kat], dtPath(basename((string) $pv[$kol]), $dir), $pv, $waktuNama((string) $pv[$kol]), 'Dokumen klaim');
+   }
+}
+
+if ($perVisit) {
+   $ids = array_keys($perVisit);
+   $tanda = implode(',', array_fill(0, count($ids), '?'));
+   $tipe = str_repeat('s', count($ids));
+   $sumber = [
+      ["SELECT visit_ID, judul_dokumen judul, dokumen_path path, COALESCE(created_at, tanggal) waktu FROM pasien_dokumen_klaim_lainnya
+         WHERE id_customer = ? AND visit_ID IN ($tanda)", 's' . $tipe, [(string) $idc, ...$ids], 'uploads/lainnya/', 'Dokumen klaim lainnya', null],
+      ["SELECT visit_ID, jenis_dokumen judul, foto_path path, rilis waktu FROM pasien_dokumen WHERE visit_ID IN ($tanda)",
+         $tipe, $ids, 'uploads/dokumen/', 'Dokumen pasien', null],
+      ["SELECT nomor_visit visit_ID, 'Buku KIA' judul, file_path path, created_at waktu FROM buku_kia WHERE nomor_visit IN ($tanda)",
+         $tipe, $ids, 'uploads/bukukia/', 'Buku KIA', 'kia'],
+   ];
+   foreach ($sumber as [$sql, $t, $p, $dir, $nama, $katTetap]) {
+      try {
+         $rows = dtSemua($koneksi, $sql, $t, $p);
+      } catch (Throwable $e) {
+         if ((int) $e->getCode() !== 1146) error_log('[dokumenTerbitPasien] ' . $nama . ': ' . $e->getMessage());
+         continue;
+      }
+      foreach ($rows as $r) {
+         $pv = $perVisit[(string) $r['visit_ID']] ?? null;
+         if (!$pv) continue;
+         $judul = trim((string) $r['judul']);
+         $perawatan = strtoupper($judul) === 'FOTO_PERAWATAN';
+         $kat = $katTetap ?? ($perawatan ? 'perawatan' : dtKategori($judul));
+         $tambah($kat, $perawatan ? DT_KATEGORI['perawatan'] : ($judul !== '' ? $judul : DT_KATEGORI[$kat]),
+            dtPath($r['path'], $perawatan ? 'uploads/perawatan/' : $dir), $pv, $r['waktu'] ? substr((string) $r['waktu'], 0, 16) : null, $nama);
+      }
+   }
+}
+usort($unggah, fn($a, $b) => strcmp($b['tgl_kunjungan'] . $b['waktu'], $a['tgl_kunjungan'] . $a['waktu']));
+
+dtJawab(['success' => true, 'surat' => $surat, 'tte' => $tte, 'unggah' => $unggah]);

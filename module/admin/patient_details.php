@@ -544,6 +544,28 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
       object-fit: cover;
     }
 
+    .du-path {
+      font-family: SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .72rem;
+      color: #5a6a85;
+      word-break: break-all;
+    }
+
+    .du-chips .btn {
+      border-radius: 20px;
+      font-size: .72rem;
+      padding: .15rem .6rem;
+      background: #fff;
+      border: 1px solid #e5eaef;
+      color: #5a6a85;
+    }
+
+    .du-chips .btn.active {
+      background: #5d87ff;
+      border-color: #5d87ff;
+      color: #fff;
+    }
+
     .dt-judul {
       font-size: .8rem;
       font-weight: 700;
@@ -932,6 +954,8 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
                     </div>
                     <div class="row g-3" id="dokGrid"></div>
 
+                    <div class="dt-judul"><i class="fas fa-paperclip me-1"></i>Berkas yang diunggah per kunjungan</div>
+                    <div id="dtUnggah" class="text-muted small">Memuat…</div>
                     <div class="dt-judul"><i class="fas fa-envelope-open-text me-1"></i>Surat yang diterbitkan</div>
                     <div id="dtSurat" class="text-muted small">Memuat…</div>
                     <div class="dt-judul"><i class="fas fa-signature me-1"></i>Dokumen bertanda tangan elektronik (QR TTE)</div>
@@ -1225,18 +1249,28 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
         ];
         const urlDok = f => 'uploads/patient/' + encodeURIComponent(f);
 
+        let UNGGAH = null; // berkas per kunjungan, dari dokumenTerbitPasien (dimuat saat tab Dokumen dibuka)
+        
         function renderDok() {
           $('#dokGrid').html(DOK.map(d => {
             const f = PASIEN[d.kolom];
+            const dk = (UNGGAH || []).filter(u => u.kategori === d.key && u.ada);
+            const blokKunj = dk.length ? `<div class="small mt-2 mb-2">
+                  <div class="text-muted mb-1"><i class="fas fa-paperclip me-1"></i>${f ? 'Juga ada' : 'Ada'} ${dk.length} file di kunjungan:</div>
+                  ${dk.slice(0, 3).map(u => `<div class="d-flex align-items-start gap-2 mb-1"><a class="btn btn-sm btn-light text-primary py-0" href="${esc(u.url)}" target="_blank" rel="noopener" title="Buka file"><i class="fas fa-external-link-alt"></i></a>
+                    <div class="min-w-0"><div>${tglId(u.tgl_kunjungan)} · ${esc(u.judul)}</div><div class="du-path">${esc(u.path)}</div></div></div>`).join('')}
+                  ${dk.length > 3 ? `<div class="text-muted">+${dk.length - 3} lainnya di daftar berkas di bawah</div>` : ''}
+                </div>` : '';
             return `<div class="col-md-6 col-xl-4">
               <div class="dk-doc ${f ? 'ada' : ''}" data-key="${d.key}">
                 <div class="d-flex justify-content-between align-items-center">
                   <span class="fw-semibold"><i class="fas ${d.icon} text-primary me-2"></i>${d.label}</span>
-                  ${f ? '<span class="pd-badge bg-success-subtle text-success"><i class="fas fa-check"></i>Terunggah</span>' : '<span class="pd-badge bg-light text-muted">Belum ada</span>'}
+                  ${f ? '<span class="pd-badge bg-success-subtle text-success"><i class="fas fa-check"></i>Terunggah</span>' : (dk.length ? '<span class="pd-badge bg-info-subtle text-info"><i class="fas fa-paperclip"></i>Ada di kunjungan</span>' : '<span class="pd-badge bg-light text-muted">Belum ada</span>')}
                 </div>
                 <div class="dk-thumb" ${f ? `data-src="${esc(urlDok(f))}" data-label="${d.label}"` : ''}>
                   ${f ? `<img src="${esc(urlDok(f))}" alt="${d.label}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'fas fa-file-image'}))">` : `<i class="fas ${d.icon}"></i>`}
                 </div>
+                ${blokKunj}
                 <div class="d-flex gap-2 mt-auto">
                   <label class="btn btn-sm ${f ? 'btn-light' : 'btn-primary'} flex-grow-1 mb-0">
                     <i class="fas fa-upload me-1"></i>${f ? 'Ganti' : 'Unggah'}
@@ -1267,6 +1301,9 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
             .then(r => r.json())
             .then(j => {
               if (!j.success) throw new Error(j.message);
+              UNGGAH = j.unggah || [];
+              renderDok();
+              renderUnggah('');
               $('#dtSurat').removeClass('text-muted small').html(j.surat.length ? `<div class="table-responsive"><table class="table dt-tabel mb-0">
                 <thead><tr><th>Tanggal</th><th>Surat</th><th>Nomor</th><th>Dibuat oleh</th><th class="text-end">Aksi</th></tr></thead><tbody>
                 ${j.surat.map(r => `<tr><td class="text-nowrap">${tglId(r.tanggal)}</td><td><div class="fw-semibold">${esc(r.judul)}</div>${kunjungan(r)}</td>
@@ -1284,9 +1321,41 @@ $jmlRujukan = $pasien ? rjJumlah($koneksi, $idPasien, $idcSesi) : 0;
             })
             .catch(e => {
               terbitDimuat = false;
-              $('#dtSurat, #dtTte').addClass('text-muted small').html(`Gagal memuat: ${esc(e.message || 'server tidak merespons')}.`);
+              $('#dtUnggah, #dtSurat, #dtTte').addClass('text-muted small').html(`Gagal memuat: ${esc(e.message || 'server tidak merespons')}.`);
             });
         }
+        const ukuranFile = b => b == null ? '' : (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+
+        function renderUnggah(filter) {
+          const semua = UNGGAH || [];
+          if (!semua.length) {
+            $('#dtUnggah').addClass('text-muted small').html('Belum ada berkas yang diunggah di kunjungan pasien ini (SEP, FKPP, Informed Consent, dokumen klaim lainnya, Buku KIA).');
+            return;
+          }
+          const jml = {};
+          semua.forEach(u => jml[u.kategori] = (jml[u.kategori] || 0) + 1);
+          const label = {};
+          semua.forEach(u => label[u.kategori] = u.label);
+          const urut = ['ktp', 'kk', 'bpjs', 'sep', 'fkpp', 'informed', 'kia', 'perawatan', 'lain'].filter(k => jml[k]);
+          const rows = filter ? semua.filter(u => u.kategori === filter) : semua;
+          const hilang = semua.filter(u => !u.ada).length;
+          $('#dtUnggah').removeClass('text-muted small').html(`<div class="du-chips d-flex flex-wrap gap-1 mb-2">
+              <button type="button" class="btn ${filter ? '' : 'active'}" data-du="">Semua (${semua.length})</button>
+              ${urut.map(k => `<button type="button" class="btn ${filter === k ? 'active' : ''}" data-du="${k}">${esc(label[k])} (${jml[k]})</button>`).join('')}
+            </div>
+            <div class="table-responsive"><table class="table dt-tabel mb-0">
+            <thead><tr><th>Kunjungan</th><th>Jenis</th><th>Dokumen &amp; path file</th><th>Diunggah</th><th class="text-end">Aksi</th></tr></thead><tbody>
+            ${rows.map(u => `<tr><td class="text-nowrap">${tglId(u.tgl_kunjungan)}<div class="small text-muted">${esc(u.visit)}${u.poli ? ' · ' + esc(u.poli) : ''}</div></td>
+              <td><span class="pd-badge ${['ktp', 'kk', 'bpjs'].includes(u.kategori) ? 'bg-primary-subtle text-primary' : 'bg-light text-muted'}">${esc(label[u.kategori])}</span></td>
+              <td><div class="fw-semibold">${esc(u.judul)}</div><div class="du-path">${esc(u.path)}</div><div class="small text-muted">${esc(u.sumber)}${u.ada ? (u.ukuran != null ? ' · ' + (u.ext || '').toUpperCase() + ' ' + ukuranFile(u.ukuran) : '') : ' · <span class="text-danger">file tidak ditemukan di server</span>'}</div></td>
+              <td class="text-nowrap">${u.waktu ? tglId(u.waktu) + `<div class="small text-muted">${jamId(u.waktu)}</div>` : '-'}</td>
+              <td class="text-end">${u.ada ? `<a class="btn btn-sm btn-light text-primary" href="${esc(u.url)}" target="_blank" rel="noopener" title="Buka file"><i class="fas fa-external-link-alt"></i></a>` : ''}</td></tr>`).join('')}
+            </tbody></table></div>
+            <div class="small text-muted mt-2">KTP, KK, dan Kartu BPJS dikenali dari judul dokumen yang diketik saat unggah.${hilang ? ` ${hilang} berkas tercatat tapi filenya tidak ada di server.` : ''}</div>`);
+        }
+        $(document).on('click', '[data-du]', function() {
+          renderUnggah(this.dataset.du);
+        });
         if (TAB_AWAL === 'dokumen') muatTerbit();
 
         // ---------- rujukan keluar (controller/master/rujukanPasien.php) ----------
