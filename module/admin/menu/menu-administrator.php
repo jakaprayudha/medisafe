@@ -58,6 +58,16 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Payment Gateway') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/payment-gateway"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:credit-card-settings-outline"></iconify-icon>
+            <span class="hide-menu">Payment Gateway</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Verifikasi eKYC') {
                                     echo 'active';
                                  } ?>"

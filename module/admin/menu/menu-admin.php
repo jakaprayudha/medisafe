@@ -71,6 +71,7 @@
             <li><a href="module/admin/setting_surat">Penomoran Surat</a></li>
             <li><a href="module/admin/setting_display">Display</a></li>
             <li><a href="module/admin/setting_sidik_jari">Sidik Jari</a></li>
+            <li><a href="module/admin/tagihan_langganan">Tagihan Langganan</a></li>
          </ul>
       </li>
 

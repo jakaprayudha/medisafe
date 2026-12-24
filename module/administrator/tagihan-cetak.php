@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../utility/auditAkses.php';
 @session_start();
 $peran = (string) ($_SESSION['roles'] ?? '');
 $login = isset($_SESSION['uid_user']);
+$idcSesi = (int) ($_SESSION['id_customer'] ?? 0);
 session_write_close();
 
 function tgTolak(int $kode, string $pesan): void
@@ -20,10 +21,11 @@ function tgTolak(int $kode, string $pesan): void
 }
 
 if (!$login) tgTolak(401, 'Sesi berakhir. Silakan login kembali.');
-if (!in_array($peran, ['superadmin', 'administrator'], true)) tgTolak(403, 'Anda tidak memiliki akses ke invoice.');
+$adminKlinik = $peran === 'admin' && $idcSesi > 0; // admin klinik: hanya invoice kliniknya sendiri yang sudah terbit (module/admin/tagihan_langganan)
+if (!$adminKlinik && !in_array($peran, ['superadmin', 'administrator'], true)) tgTolak(403, 'Anda tidak memiliki akses ke invoice.');
 mysqli_report(MYSQLI_REPORT_OFF);
 $t = tgAda($koneksi, (int) ($_GET['id'] ?? 0));
-if (!$t) tgTolak(404, 'Invoice tidak ditemukan.');
+if (!$t || ($adminKlinik && ((int) $t['id_customer'] !== $idcSesi || $t['status'] === 'draft'))) tgTolak(404, 'Invoice tidak ditemukan.');
 $s = kkSetting($koneksi);
 $kl = tgKlinik($koneksi, (int) $t['id_customer']) ?? ['clinic_name' => $t['clinic_name']];
 header('Cache-Control: private, no-store');
