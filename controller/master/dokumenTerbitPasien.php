@@ -2,7 +2,9 @@
 /**
  * Dokumen yang pernah diterbitkan / ditandatangani untuk satu pasien (tab Dokumen di module/admin/patient_details).
  *   GET ?pt=<id_patient> -> {surat: [...], tte: [...], unggah: [...]}
- * surat: enam jenis surat bernomor (module/letter/*), terhubung lewat pasien_visit.id_visit.
+ * surat: enam jenis surat bernomor (module/letter/*), terhubung lewat pasien_visit.id_visit; ditambah surat per kunjungan
+ *        tanpa nomor: SPP & Surat Rujukan (dari pcare_kunjungan), Surat Pernyataan Peserta (pasien_visit.signature_path),
+ *        Surat Persetujuan Opname (pasien_visit.signature_opname).
  * tte:   cetakan bertanda tangan elektronik QR (cetak_dokumen + cetak_tte, utility/cetakTte.php); setiap cetak ulang
  *        menambah satu terbitan, jadi dikelompokkan per kunjungan + jenis dengan terbitan terakhir di depan.
  * unggah: berkas yang diunggah per kunjungan — SEP/FKPP/Informed Consent (kolom pasien_visit), Dokumen klaim lainnya
@@ -76,6 +78,42 @@ foreach (DT_SURAT as $jenis => [$tabel, $judul, $cetak]) {
          'poli' => $r['id_poli'],
          'cetak' => $bolehCetak ? 'module/letter/print/' . $cetak . '?id=' . (int) $r['id'] : null,
       ];
+   }
+}
+// Surat/formulir per kunjungan tanpa tabel bernomor: ada bila datanya ada (tanda tangan / kunjungan PCare).
+$rmPasien = (string) (dtSemua($koneksi, "SELECT nomor_rm FROM ms_patient WHERE id_patient = ? LIMIT 1", 'i', [$pt])[0]['nomor_rm'] ?? '');
+$buka = fn(string $doc, string $visit) => 'module/cetak/buka?' . http_build_query(['doc' => $doc, 'no' => $visit, 'rm' => $rmPasien]);
+$formulir = [];
+try {
+   $formulir = dtSemua($koneksi, "SELECT pv.visit_ID, pv.visit_date, pv.id_poli, pv.id_doctor, pv.noKunjung, pv.signature_path, pv.signature_opname,
+         pv.opname_keluarga_name, pk.noKunjungan, pk.kdStatusPulang
+      FROM pasien_visit pv
+      LEFT JOIN pcare_kunjungan pk ON pv.noKunjung <> '' AND pk.noKunjungan = pv.noKunjung
+      WHERE pv.id_patient = ? AND pv.id_customer = ? AND (pv.visit_status IS NULL OR pv.visit_status <> 99)
+        AND (pk.noKunjungan IS NOT NULL OR (pv.signature_path IS NOT NULL AND pv.signature_path <> '') OR (pv.signature_opname IS NOT NULL AND pv.signature_opname <> ''))",
+      'si', [$ptS, $idc]);
+} catch (Throwable $e) {
+   if ((int) $e->getCode() !== 1146) error_log('[dokumenTerbitPasien] formulir: ' . $e->getMessage());
+}
+foreach ($formulir as $r) {
+   $dasar = ['tanggal' => substr((string) $r['visit_date'], 0, 10), 'visit' => $r['visit_ID'], 'tgl_kunjungan' => substr((string) $r['visit_date'], 0, 10), 'poli' => $r['id_poli']];
+   $noKj = (string) $r['noKunjungan'];
+   if ($noKj !== '') {
+      $surat[] = $dasar + ['jenis' => 'spp', 'judul' => 'Surat Pernyataan Pelayanan di FKTP (SPP)', 'nomor' => $noKj, 'oleh' => $r['id_doctor'],
+         'ket' => 'Dari data kunjungan PCare', 'cetak' => 'controller/doctor/cetakan-spp.php?id=' . rawurlencode($noKj)];
+      if (in_array((string) $r['kdStatusPulang'], ['4', '6'], true)) {
+         $surat[] = $dasar + ['jenis' => 'rujukan', 'judul' => 'Surat Rujukan (PCare)', 'nomor' => $noKj, 'oleh' => $r['id_doctor'],
+            'ket' => 'Dari data kunjungan PCare', 'cetak' => 'controller/doctor/cetakan-rujukan.php?id=' . rawurlencode($noKj)];
+      }
+   }
+   if (trim((string) $r['signature_path']) !== '') {
+      $surat[] = $dasar + ['jenis' => 'pernyataan', 'judul' => 'Surat Pernyataan Peserta', 'nomor' => null, 'oleh' => null,
+         'ket' => 'Ditandatangani pasien', 'cetak' => $buka('formulir_pernyataan', (string) $r['visit_ID'])];
+   }
+   if (trim((string) $r['signature_opname']) !== '') {
+      $nm = trim((string) $r['opname_keluarga_name']);
+      $surat[] = $dasar + ['jenis' => 'opname', 'judul' => 'Surat Persetujuan Opname', 'nomor' => null, 'oleh' => null,
+         'ket' => 'Ditandatangani' . ($nm !== '' ? ' ' . $nm : ' pasien/keluarga'), 'cetak' => $buka('formulir_surat_persetujuan', (string) $r['visit_ID'])];
    }
 }
 usort($surat, fn($a, $b) => strcmp($b['tanggal'], $a['tanggal']));
