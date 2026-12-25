@@ -122,7 +122,7 @@ Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
 
 ### Praktik mandiri dokter
 
-Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik` atau `praktik`).
+Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, atau `gigi`).
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
@@ -135,16 +135,38 @@ Aturan:
 - Praktik yang rekanan BPJS tetap bisa langsung melayani pasien umum. Untuk pasien BPJS, dokter perlu dipetakan dulu ke dokter BPJS di Integrasi BPJS.
 - Pendaftaran praktik dibatalkan bila nomor faskes baru ternyata sudah punya user, poli, atau dokter.
 
-Lini produk berikutnya (klinik gigi, puskesmas, klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
+Lini produk berikutnya (puskesmas, klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
 
 Lihat [README](../README.md#praktik-mandiri-dokter).
+
+### Klinik Gigi & RME Gigi
+
+Lini produk ketiga. Bila faskes diset **Klinik Gigi**, menu RME-nya otomatis berganti ke versi gigi.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftarkan / ganti ke Klinik Gigi | Superadmin > Data Faskes > Tambah (pilih **Klinik Gigi**) atau kolom **Produk** | Faskes baru langsung mendapat Poli Gigi (kode BPJS 002, antrean G). Dokter, jadwal, dan akun admin diisi seperti klinik biasa. Ganti produk hanya mengganti menu |
+| Menu RME gigi | RME Poliklinik / Rawat Inap | Gigi (RME Gigi, Pemeriksaan, Riwayat, View RME), Obat, Penunjang, Tindakan (Billing; Anestesi & Operasi untuk Klinik Utama), Tindak Lanjut. Odontogram lama, USG, persalinan, imunisasi, vaksin, dan Dinkes balita disembunyikan |
+| Odontogram | RME > Gigi > RME Gigi | Gigi tetap & susu (FDI). Klik gigi atau permukaannya (M/D/O/L/B), pilih dari 31 kode standar (karies, tambalan amalgam/komposit/GIC, sealant, inlay/onlay, PSA, non-vital, sisa akar, hilang, impaksi, mahkota, jembatan, implan, gigi tiruan, dll.) atau tombol cepat. Menampilkan kondisi terakhir tiap gigi dari semua kunjungan; titik biru = diisi pada kunjungan ini |
+| Pemeriksaan intraoral | RME Gigi | Oklusi, torus palatinus & mandibularis, palatum, gingiva, OHI-S (debris, kalkulus), diastema, gigi anomali, jumlah foto/rontgen, catatan |
+| DMF-T & def-t | RME Gigi | Dihitung otomatis dari odontogram |
+| Rencana perawatan | RME Gigi | Per gigi (atau umum), permukaan, diagnosa ICD, tindakan dari tarif klinik. Saat selesai bisa langsung **masuk tagihan kunjungan** (tampil di menu Tindakan); bisa juga dibatalkan |
+| Cetak | RME Gigi > Cetak | A4: kop klinik, identitas, odontogram sampai kunjungan itu, intraoral, DMF, rencana, tanda tangan dokter gigi |
+
+Aturan:
+- Hanya dokter, perawat, bidan, dan admin faskes Klinik Gigi yang bisa membuka dan mengisi RME Gigi.
+- Tagihan dari rencana ditolak bila kunjungan sudah lunas; rencana tetap bisa ditandai selesai tanpa tagihan.
+- Rencana dari kunjungan sebelumnya tidak bisa dihapus, hanya dibatalkan. Kunjungan yang dibatalkan hanya bisa dilihat.
+- Semua simpan, ubah, dan hapus tercatat di log klinis.
+
+Lihat [README](../README.md#klinik-gigi--rme-gigi).
 
 ### WA Blast & gateway WhatsApp
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
 | Gateway WhatsApp | Superadmin > WA Blast > Pengaturan Gateway (juga di Kesehatan Klien) | Fonnte (Token), **Watzap** (API Key + Number Key atau `ALL`), Wablas, atau Webhook. Dipakai bersama oleh WA Blast, pengingat kontrak, dan kirim tagihan. Token tidak ditampilkan lagi setelah disimpan. Ada tombol kirim tes |
-| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
+| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
 | Riwayat & progres | Superadmin > WA Blast > Riwayat | Status per nomor (antri, terkirim, gagal + alasan), jeda, lanjutkan, batalkan, kirim ulang yang gagal |
 
 Aturan:
@@ -303,6 +325,8 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Klinik Gigi & RME Gigi (25 Desember 2026): migrasi `20261225b_rme_gigi.sql` (tabel `gigi_status`, `gigi_pemeriksaan`, `gigi_rencana`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Gigi (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, odontogram dua kunjungan, DMF, rencana → tagihan, cetak, interaksi di browser headless); belum diuji di HP dan oleh dokter gigi di lapangan.
+  - Celah lama yang ditemukan, belum diperbaiki: `module/admin/print/get_sp_gigi.php` menyisipkan parameter `no` dan `rm` langsung ke query SQL.
 - WA Blast & Watzap (25 Desember 2026): migrasi `20261225_wa_blast.sql` (tabel `wa_blast`, `wa_blast_target`) sudah dijalankan di produksi. Gateway WhatsApp di produksi belum diisi (masih bawaan Fonnte tanpa token): isi di WA Blast > Pengaturan Gateway lalu kirim tes ke nomor sendiri. Watzap butuh paket Plus/Premium untuk REST API. Diuji secara lokal dengan server tiruan Fonnte dan Watzap; belum diuji ke API asli. Pastikan nomor PIC terisi di Data Faskes.
 - Praktik mandiri dokter (24 Desember 2026): migrasi `20261224b_lini_produk.sql` (kolom `setting_clinic.lini_produk`) sudah dijalankan di produksi; 39 faskes lama terisi `klinik`, jadi menunya tidak berubah. Diuji secara lokal; belum diuji login lewat form dan alur pemeriksaan lengkap oleh akun praktik.
   - Nomor `id_customer` faskes baru kini dihitung dari angka terbesar + 1 (kolomnya VARCHAR, jadi dibandingkan sebagai angka). Cara lama (jumlah baris + 1) bisa memakai ulang nomor setelah faskes dihapus.

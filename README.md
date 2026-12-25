@@ -202,7 +202,7 @@ Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice
 
 ## Praktik mandiri dokter
 
-Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap) atau `praktik` (menu ringkas untuk dokter yang praktik sendiri).
+Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), atau `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)).
 
 | Bagian | File |
 |---|---|
@@ -216,6 +216,34 @@ Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu a
 - `id_customer` baru = `GREATEST(COUNT(*), MAX(CAST(id_customer AS UNSIGNED))) + 1`. Kolomnya VARCHAR; tanpa CAST, `MAX()` membandingkan teks ('9' > '39').
 - `lpSiapkanPraktik()` menolak bila `ms_users`, `ms_poli`, atau `ms_doctor` sudah punya baris dengan `id_customer` itu.
 - Peran admin sudah boleh membuka pemeriksaan dokter (`module/doctor/pemeriksaan.php`, `$PM_ADMIN`), jadi akun praktik tidak butuh peran baru.
+
+## Klinik Gigi & RME Gigi
+
+Faskes dengan `setting_clinic.lini_produk = 'gigi'` memakai menu RME versi gigi. Klinik lain tidak berubah.
+
+| Bagian | File |
+|---|---|
+| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_GIGI`, `klinikGigi()`, `lpWajibGigiJson()` → 403 `BUKAN_KLINIK_GIGI`, `lpSiapkanGigi()`) |
+| Logika RME Gigi | `utility/rmeGigi.php` (`RG_KODE`, `RG_PERMUKAAN`, `RG_PERIKSA*`, `rgStatusTerkini()`, `rgDmf()`, `rgSimpanGigi()`, `rgSimpanPeriksa()`, `rgRencanaTambah()`, `rgRencanaSelesai()`) |
+| Endpoint | `controller/visit/rmeGigiController.php` (peran dokter, perawat, bidan, admin) |
+| Halaman | `module/admin/rme_gigi.php?no=&rm=&rme=` |
+| Cetak | `module/admin/print/formulir_rme_gigi.php?no=` |
+| Menu RME | `module/admin/menu_rme.php`, `menu_rmeb.php`: `$mtKelompok` diganti bila `klinikGigi()` |
+| Migrasi | `20261225b_rme_gigi.sql` (`gigi_status`, `gigi_pemeriksaan`, `gigi_rencana`; juga dibuat otomatis oleh `rgSiapkan()`) |
+
+Endpoint (`no` = `visit_ID`, selalu difilter `id_customer` sesi):
+- `GET aksi=data`: status gigi terkini, isian kunjungan ini, pemeriksaan, DMF, rencana, tarif, daftar kode.
+- `POST aksi=simpan_gigi no_gigi isi` (JSON `[{permukaan, kode, catatan}]`; `[]` = hapus isian gigi itu di kunjungan ini).
+- `POST aksi=simpan_periksa`, `rencana_tambah`, `rencana_selesai` (`tagih=1|0`), `rencana_batal`, `rencana_hapus`.
+
+Aturan data:
+- `gigi_status` menyimpan isian per kunjungan. Kondisi terkini satu gigi = semua baris dari kunjungan **terakhir** yang mengisi gigi itu, jadi odontogram kumulatif lintas kunjungan. Cetak kunjungan lama memotong sampai isian kunjungan itu (atau tanggal kunjungannya bila kunjungan itu tidak mengisi odontogram).
+- Nomor gigi FDI: tetap 11–48, susu 51–85. Kode jenis `gigi` (mis. `mis`, `rrx`, `rct`, mahkota) tidak boleh berpermukaan; `sou` tidak boleh digabung kode lain; maksimal 12 kondisi per gigi.
+- DMF-T (gigi tetap): D = `car`/`rrx`, M = `mis`, F = tambalan/mahkota (`RG_KODE_TAMBAL`). def-t (gigi susu): d = `car`, e = `rrx`, f = tambalan. Snapshot disimpan di `gigi_pemeriksaan` saat pemeriksaan disimpan.
+- `rgRencanaSelesai(tagih)` menambah `pasien_billing` (kategori Tindakan, nomor `BIL-` acak, catatan "Dari rencana perawatan gigi") dan mengubah rencana jadi `selesai` dalam satu transaksi, dicatat `logTagihan()`. Ditolak bila kunjungan lunas (`status_bayar=1`) atau batal.
+- Hapus rencana hanya untuk rencana yang dibuat di kunjungan ini dan belum selesai; rencana lama dibatalkan. Kunjungan batal (`visit_status=99`) hanya bisa dilihat.
+- Pemetaan posisi gambar → huruf permukaan: kuadran kanan pasien tampil di kiri gambar, mesial menghadap garis tengah, bukal di sisi luar (atas untuk rahang atas).
+- `createData()` faskes dengan `lini_produk=gigi` memanggil `lpSiapkanGigi()` dalam transaksi yang sama: `ms_poli` 002 POLI GIGI, antrean G. Ditolak bila nomor faskes itu sudah punya poli.
 
 ## WA Blast & gateway WhatsApp
 
