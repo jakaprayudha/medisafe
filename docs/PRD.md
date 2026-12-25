@@ -122,7 +122,7 @@ Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
 
 ### Praktik mandiri dokter
 
-Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, atau `gigi`).
+Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, `gigi`, atau `puskesmas`).
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
@@ -135,7 +135,7 @@ Aturan:
 - Praktik yang rekanan BPJS tetap bisa langsung melayani pasien umum. Untuk pasien BPJS, dokter perlu dipetakan dulu ke dokter BPJS di Integrasi BPJS.
 - Pendaftaran praktik dibatalkan bila nomor faskes baru ternyata sudah punya user, poli, atau dokter.
 
-Lini produk berikutnya (puskesmas, klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
+Lini produk berikutnya (klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
 
 Lihat [README](../README.md#praktik-mandiri-dokter).
 
@@ -154,19 +154,40 @@ Lini produk ketiga. Bila faskes diset **Klinik Gigi**, menu RME-nya otomatis ber
 | Cetak | RME Gigi > Cetak | A4: kop klinik, identitas, odontogram sampai kunjungan itu, intraoral, DMF, rencana, tanda tangan dokter gigi |
 
 Aturan:
-- Hanya dokter, perawat, bidan, dan admin faskes Klinik Gigi yang bisa membuka dan mengisi RME Gigi.
+- Hanya dokter, perawat, bidan, dan admin faskes Klinik Gigi atau Puskesmas yang bisa membuka dan mengisi RME Gigi.
 - Tagihan dari rencana ditolak bila kunjungan sudah lunas; rencana tetap bisa ditandai selesai tanpa tagihan.
 - Rencana dari kunjungan sebelumnya tidak bisa dihapus, hanya dibatalkan. Kunjungan yang dibatalkan hanya bisa dilihat.
 - Semua simpan, ubah, dan hapus tercatat di log klinis.
 
 Lihat [README](../README.md#klinik-gigi--rme-gigi).
 
+### Puskesmas (LB1 & unit jejaring)
+
+Lini produk keempat. Faskes yang diset **Puskesmas** tetap memakai menu klinik lengkap (termasuk KIA, imunisasi, KB, gizi, persalinan) ditambah grup menu **Puskesmas**.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftarkan / ganti ke Puskesmas | Superadmin > Data Faskes > Tambah (pilih **Puskesmas**) atau kolom **Produk** | Puskesmas baru langsung mendapat Poli Umum (001), Poli Gigi (002), dan Poli KIA (003). Poli lain (KB, imunisasi, lansia, MTBS) ditambah admin di Master Poli. Ganti produk hanya mengganti menu |
+| Laporan LB1 | Puskesmas > Laporan LB1 | Data kesakitan bulanan format SP2TP: per kode ICD-10, kasus baru menurut 12 golongan umur (0–7 hari s/d ≥70 tahun) × L/P, ditambah jumlah kasus baru, kasus lama, dan total. Filter bulan, unit (semua / induk / per unit jejaring), diagnosis (utama + sekunder / utama saja), baris (per kode / per kategori 3 karakter). Unduh Excel dan cetak A4 landscape |
+| Unit jejaring | Puskesmas > Unit Jejaring | Pustu, Posyandu, Polindes, Poskesdes, Pusling, Posbindu, dengan desa, alamat, penanggung jawab, telepon, status. Tiap unit dihubungkan ke satu poli pendaftaran; kunjungan ke poli itu dihitung sebagai kunjungan unit. Menampilkan jumlah kunjungan bulan ini |
+| RME Gigi | RME Poliklinik > Pemeriksaan > RME Gigi | Untuk poli gigi puskesmas; menggantikan odontogram lama. Fitur sama dengan produk Klinik Gigi |
+
+Aturan:
+- Kasus baru = pertama kali pasien didiagnosis penyakit itu (kategori ICD 3 karakter, mis. J06) pada tahun berjalan; kunjungan berikutnya dengan penyakit yang sama pada tahun itu = kasus lama. Dihitung otomatis dari riwayat kunjungan, petugas tidak perlu memilih baru/lama.
+- Kunjungan batal tidak dihitung. Pasien tanpa tanggal lahir atau jenis kelamin tetap masuk jumlah tetapi tidak masuk kolom umur / L/P; laporan menampilkan peringatan agar data pasien dilengkapi.
+- Pendaftaran pasien tidak berubah: kunjungan Pustu/Posyandu cukup didaftarkan ke poli unitnya. Satu poli hanya untuk satu unit; menghapus unit tidak menghapus kunjungan.
+- Laporan LB1 dan Unit Jejaring hanya untuk admin faskes Puskesmas.
+
+Belum dikerjakan (tahap berikutnya): kegiatan Posyandu (penimbangan, SKDN), laporan SP2TP lain (LB2–LB4), retribusi sesuai Perda (sementara memakai master tarif), integrasi ASIK.
+
+Lihat [README](../README.md#puskesmas-lb1--unit-jejaring).
+
 ### WA Blast & gateway WhatsApp
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
 | Gateway WhatsApp | Superadmin > WA Blast > Pengaturan Gateway (juga di Kesehatan Klien) | Fonnte (Token), **Watzap** (API Key + Number Key atau `ALL`), Wablas, atau Webhook. Dipakai bersama oleh WA Blast, pengingat kontrak, dan kirim tagihan. Token tidak ditampilkan lagi setelah disimpan. Ada tombol kirim tes |
-| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
+| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, puskesmas, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
 | Riwayat & progres | Superadmin > WA Blast > Riwayat | Status per nomor (antri, terkirim, gagal + alasan), jeda, lanjutkan, batalkan, kirim ulang yang gagal |
 
 Aturan:
@@ -325,6 +346,7 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Puskesmas (25 Desember 2026): migrasi `20261225c_puskesmas.sql` (tabel `pkm_jejaring`) sudah dijalankan di produksi. Belum ada faskes berproduk Puskesmas (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Faskes lama yang diganti ke Puskesmas tidak dibuatkan poli otomatis. LB1 diuji secara lokal dengan data buatan yang dihitung manual (neonatus, kasus lama dari awal tahun, kasus tahun lalu jadi baru, diagnosis sekunder, data pasien tidak lengkap, kunjungan batal, filter induk/Pustu); belum dicocokkan dengan LB1 manual puskesmas sungguhan.
 - Klinik Gigi & RME Gigi (25 Desember 2026): migrasi `20261225b_rme_gigi.sql` (tabel `gigi_status`, `gigi_pemeriksaan`, `gigi_rencana`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Gigi (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, odontogram dua kunjungan, DMF, rencana → tagihan, cetak, interaksi di browser headless); belum diuji di HP dan oleh dokter gigi di lapangan.
   - Celah lama yang ditemukan, belum diperbaiki: `module/admin/print/get_sp_gigi.php` menyisipkan parameter `no` dan `rm` langsung ke query SQL.
 - WA Blast & Watzap (25 Desember 2026): migrasi `20261225_wa_blast.sql` (tabel `wa_blast`, `wa_blast_target`) sudah dijalankan di produksi. Gateway WhatsApp di produksi belum diisi (masih bawaan Fonnte tanpa token): isi di WA Blast > Pengaturan Gateway lalu kirim tes ke nomor sendiri. Watzap butuh paket Plus/Premium untuk REST API. Diuji secara lokal dengan server tiruan Fonnte dan Watzap; belum diuji ke API asli. Pastikan nomor PIC terisi di Data Faskes.
