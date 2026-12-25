@@ -1858,9 +1858,9 @@ session_write_close();
         ajax: {
           url: 'controller/admisi/patientSearchController', dataType: 'json', delay: 250,
           data: p => ({ search: p.term }),
-          processResults: d => ({ results: ((d && d.data) || []).map(i => ({ id: i.id_patient, text: `${i.patient_name} (${i.nomor_rm})`, patient_name: i.patient_name, rm: i.nomor_rm, nik: i.patient_nik })) })
+          processResults: d => ({ results: ((d && d.data) || []).map(i => ({ id: i.id_patient, text: `${i.patient_name} (${i.nomor_rm})`, patient_name: i.patient_name, rm: i.nomor_rm, nik: i.patient_nik, ket: i.keterangan || '' })) })
         },
-        templateResult: d => d.loading ? d.text : $(`<div><div class="fw-semibold">${esc(d.patient_name || d.text)}</div><div class="small text-muted">RM ${esc(d.rm || '-')}${d.nik ? ' · NIK ' + esc(d.nik) : ''}</div></div>`),
+        templateResult: d => d.loading ? d.text : $(`<div><div class="fw-semibold">${esc(d.patient_name || d.text)}</div><div class="small text-muted">RM ${esc(d.rm || '-')}${d.nik ? ' · NIK ' + esc(d.nik) : ''}${d.ket ? ' · ' + esc(d.ket) : ''}</div></div>`),
         language: { inputTooShort: () => 'Ketik minimal 2 karakter', noResults: () => 'Pasien tidak ditemukan', searching: () => 'Mencari…' }
       }).on('change', ringkas);
     }

@@ -54,6 +54,16 @@ if (klinikKecantikan()) {
       ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi', 'rawat_inap' => 'Rawat Inap']],
    ];
 }
+// produk Klinik Hewan: lihat menu_rme.php
+if (klinikHewan()) {
+   $mtKelompok = [
+      ['Veteriner', 'ti-paw', ['rme_hewan' => 'RME Hewan', 'pemeriksaan_b' => 'Pemeriksaan Umum', 'riwayat' => 'Riwayat Pengobatan']],
+      ['Obat', 'ti-pill', ['permintaan_farmasi' => 'Permintaan Farmasi', 'resep' => 'Resep Luar']],
+      ['Penunjang', 'ti-microscope', ['penunjang' => 'Penunjang Medis']],
+      ['Tindakan', 'ti-activity', ['billing' => 'Biaya'] + (klinikUtama() ? ['anestesi' => 'Anestesi', 'operasi' => 'Operasi'] : [])],
+      ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi']],
+   ];
+}
 // produk Puskesmas: RME Gigi untuk poli gigi (lihat menu_rme.php)
 if (puskesmas()) {
    $mtKelompok[0][2] = ['pemeriksaan_b' => 'Pemeriksaan Medis', 'rme_gigi' => 'RME Gigi', 'riwayat' => 'Riwayat Pengobatan'];
