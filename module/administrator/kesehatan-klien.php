@@ -186,6 +186,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
                   <label class="form-label">Penyedia WhatsApp gateway</label>
                   <select class="form-select" name="wa_provider">
                     <option value="fonnte">Fonnte (api.fonnte.com)</option>
+                    <option value="watzap">Watzap (api.watzap.id)</option>
                     <option value="wablas">Wablas</option>
                     <option value="webhook">Webhook / gateway sendiri</option>
                   </select>
@@ -195,8 +196,13 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
                   <input type="url" class="form-control" name="wa_url" placeholder="https://tegal.wablas.com">
                   <div class="form-text" id="kkWaUrlInfo"></div>
                 </div>
+                <div class="col-md-7" id="kkWaNumBox">
+                  <label class="form-label">Number Key Watzap</label>
+                  <input type="text" class="form-control kk-kode" name="wa_number_key" placeholder="Number Key atau ALL" autocomplete="off">
+                  <div class="form-text">Dashboard Watzap → menu WhatsApp → tab API → kolom Kunci nomor. Isi ALL untuk memakai semua nomor API yang terhubung.</div>
+                </div>
                 <div class="col-12">
-                  <label class="form-label">Token API</label>
+                  <label class="form-label" id="kkWaTokenLbl">Token API</label>
                   <input type="password" class="form-control kk-kode" name="wa_token" autocomplete="new-password">
                   <div class="form-text" id="kkWaTokenInfo"></div>
                 </div>
@@ -519,7 +525,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
       function isiSetting(s) {
         setting = s;
         const f = $('#kkSetForm')[0];
-        ['hari', 'tpl_wa', 'tpl_subjek', 'tpl_email', 'wa_provider', 'wa_url', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'email_dari', 'email_nama', 'email_cc'].forEach(k => { if (f[k]) f[k].value = s[k] || ''; });
+        ['hari', 'tpl_wa', 'tpl_subjek', 'tpl_email', 'wa_provider', 'wa_url', 'wa_number_key', 'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'email_dari', 'email_nama', 'email_cc'].forEach(k => { if (f[k]) f[k].value = s[k] || ''; });
         f.wa_token.value = ''; f.smtp_pass.value = '';
         f.wa_token.placeholder = s.wa_token_ada ? '•••••••• (tersimpan — kosongkan bila tidak diubah)' : 'Belum diisi';
         f.smtp_pass.placeholder = s.smtp_pass_ada ? '•••••••• (tersimpan)' : 'Belum diisi';
@@ -533,11 +539,13 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
 
       function provider() {
         const p = $('[name="wa_provider"]').val();
-        $('#kkWaUrlBox').toggle(p !== 'fonnte');
+        $('#kkWaUrlBox').toggle(p === 'wablas' || p === 'webhook');
+        $('#kkWaNumBox').toggle(p === 'watzap');
+        $('#kkWaTokenLbl').text(p === 'watzap' ? 'API Key Watzap' : 'Token API');
         $('#kkWaUrlLbl').text(p === 'wablas' ? 'URL server Wablas' : 'URL webhook');
         $('[name="wa_url"]').attr('placeholder', p === 'wablas' ? 'https://tegal.wablas.com' : 'https://gateway.domain.com/send');
         $('#kkWaUrlInfo').text(p === 'wablas' ? 'Lihat di dashboard Wablas (domain server perangkat Anda).' : 'Dikirim POST JSON {"phone":"62…","message":"…"} dengan header Authorization: Bearer <token>.');
-        $('#kkWaTokenInfo').text(p === 'fonnte' ? 'Dari dashboard fonnte.com → Device → Token.' : p === 'wablas' ? 'Dari dashboard Wablas → Device → Token (format token.secret_key bila diminta).' : '');
+        $('#kkWaTokenInfo').text(p === 'fonnte' ? 'Dari dashboard fonnte.com → Device → Token.' : p === 'watzap' ? 'Dari app.watzap.id → API & MCP → Credentials (butuh paket Plus/Premium).' : p === 'wablas' ? 'Dari dashboard Wablas → Device → Token (format token.secret_key bila diminta).' : '');
       }
 
       function bukaSetting(tabId) {

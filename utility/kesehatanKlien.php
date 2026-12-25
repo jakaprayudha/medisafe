@@ -16,9 +16,10 @@ const KK_SETTING_BAWAAN = [
    'hari' => '30,7',
    'kanal_wa' => '1',
    'kanal_email' => '1',
-   'wa_provider' => 'fonnte',          // fonnte | wablas | webhook
+   'wa_provider' => 'fonnte',          // fonnte | watzap | wablas | webhook
    'wa_url' => '',                     // wablas: https://<server>.wablas.com ; webhook: URL lengkap
-   'wa_token' => '',
+   'wa_token' => '',                   // fonnte/wablas: token device ; watzap: API Key ; webhook: Bearer token
+   'wa_number_key' => '',              // watzap: Number Key (menu WhatsApp -> tab API), atau ALL
    'smtp_host' => '',
    'smtp_port' => '587',
    'smtp_secure' => 'tls',             // tls (STARTTLS) | ssl | none
@@ -45,6 +46,7 @@ const KK_SETTING_BAWAAN = [
    'tpl_email_tagihan' => "Yth. {pic},\n\nTerlampir invoice langganan MediSafe untuk {klinik}.\n\nNo. invoice : {invoice}\nPeriode     : {periode}\nTotal       : {total_tagihan}\nJatuh tempo : {jatuh_tempo}\n\nPembayaran ke:\n{rekening}\n\nTerima kasih.\n\nSalam,\nTim MediSafe",
 ];
 const KK_RAHASIA = ['wa_token', 'smtp_pass'];
+const KK_WA_PROVIDER = ['fonnte' => 'Fonnte', 'watzap' => 'Watzap', 'wablas' => 'Wablas', 'webhook' => 'Webhook'];
 
 /* ===================== tabel & pengaturan ===================== */
 
@@ -384,6 +386,16 @@ function kkKirimWa(array $s, string $nomor, string $pesan): array
    if ($prov === 'fonnte') {
       [$kode, $res, $err] = kkHttpPost('https://api.fonnte.com/send', ['Authorization: ' . $s['wa_token']],
          ['target' => $no, 'message' => $pesan, 'countryCode' => '62']);
+   } elseif ($prov === 'watzap') {
+      // https://api.watzap.id/v1/send_message — HTTP selalu 200; berhasil bila JSON status "200"
+      if (trim($s['wa_number_key'] ?? '') === '') return [false, 'Number Key Watzap belum diisi'];
+      [$kode, $res, $err] = kkHttpPost('https://api.watzap.id/v1/send_message', ['Content-Type: application/json'],
+         json_encode(['api_key' => $s['wa_token'], 'number_key' => trim($s['wa_number_key']), 'phone_no' => $no, 'message' => $pesan], JSON_UNESCAPED_UNICODE));
+      if ($err !== '') return [false, 'Koneksi gagal: ' . $err];
+      $j = json_decode($res, true);
+      $ok = $kode >= 200 && $kode < 300 && is_array($j) && (string) ($j['status'] ?? '') === '200';
+      $ket = is_array($j) ? trim((string) ($j['message'] ?? $j['ack'] ?? '')) : '';
+      return [$ok, $ok ? 'Terkirim ke ' . $no : 'Gagal' . (is_array($j) && isset($j['status']) && $j['status'] !== false ? ' (' . $j['status'] . ')' : ' (HTTP ' . $kode . ')') . ($ket !== '' ? ': ' . $ket : '')];
    } elseif ($prov === 'wablas') {
       $url = rtrim($s['wa_url'], '/');
       if (!preg_match('#^https://#i', $url)) return [false, 'URL server Wablas belum diisi (https://...)'];
