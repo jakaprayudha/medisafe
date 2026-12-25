@@ -8,6 +8,8 @@
  *               odontogram kumulatif, pemeriksaan intraoral, DMF-T, rencana perawatan) — lihat utility/rmeGigi.php.
  *   'puskesmas' = Medisafe Puskesmas: menu admin lengkap + grup Puskesmas (Laporan LB1, Unit Jejaring — utility/puskesmas.php);
  *               RME poliklinik memakai RME Gigi menggantikan odontogram lama (untuk poli gigi).
+ *   'kecantikan' = Medisafe Klinik Kecantikan: menu admin lengkap + grup Klinik Kecantikan (paket treatment per sesi,
+ *               rekap terapis); RME poliklinik memakai RME Estetika (utility/kecantikan.php).
  *
  * Diatur superadmin di module/administrator/master-faskes:
  *   - saat faskes baru didaftarkan sebagai praktik mandiri, lpSiapkanPraktik() langsung membuat Poli Umum, data dokter,
@@ -21,13 +23,18 @@ const LP_KLINIK = 'klinik';
 const LP_PRAKTIK = 'praktik';
 const LP_GIGI = 'gigi';
 const LP_PUSKESMAS = 'puskesmas';
+const LP_KECANTIKAN = 'kecantikan';
 const LP_DAFTAR = [
    LP_KLINIK => 'Klinik',
    LP_PRAKTIK => 'Praktik Mandiri Dokter',
    LP_GIGI => 'Klinik Gigi',
    LP_PUSKESMAS => 'Puskesmas',
+   LP_KECANTIKAN => 'Klinik Kecantikan',
 ];
 const LP_PESAN_GIGI = 'RME Gigi hanya tersedia untuk produk Klinik Gigi dan Puskesmas. Hubungi admin MediSafe untuk mengaktifkannya.';
+const LP_PESAN_KECANTIKAN = 'Fitur ini hanya tersedia untuk produk Klinik Kecantikan. Hubungi admin MediSafe untuk mengaktifkannya.';
+/** Poli bawaan Klinik Kecantikan baru (bukan layanan BPJS, jadi kode bukan kode poli BPJS). */
+const LP_POLI_KECANTIKAN = ['EST', 'POLI ESTETIKA', 'E'];
 const LP_PESAN_PUSKESMAS = 'Fitur ini hanya tersedia untuk produk Puskesmas. Hubungi admin MediSafe untuk mengaktifkannya.';
 /** Poli bawaan Puskesmas baru: [kode (= kode poli BPJS), nama, huruf antrean]. Poli lain (KB, imunisasi, lansia, MTBS) ditambah admin. */
 const LP_POLI_PUSKESMAS = [['001', 'POLI UMUM', 'A'], ['002', 'POLI GIGI', 'G'], ['003', 'POLI KIA', 'K']];
@@ -104,6 +111,28 @@ function puskesmas(?mysqli $db = null, ?int $idc = null): bool
    return $cache[$idc] ??= lpBaca($db, $idc) === LP_PUSKESMAS;
 }
 
+/** Apakah faskes ini Klinik Kecantikan? Di-cache per request. */
+function klinikKecantikan(?mysqli $db = null, ?int $idc = null): bool
+{
+   static $cache = [];
+   $db ??= $GLOBALS['koneksi'] ?? null;
+   $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
+   if (!$db instanceof mysqli || $idc <= 0) return false;
+   return $cache[$idc] ??= lpBaca($db, $idc) === LP_KECANTIKAN;
+}
+
+/** Hentikan endpoint JSON khusus Klinik Kecantikan bila faskes bukan Klinik Kecantikan. */
+function lpWajibKecantikanJson(mysqli $db, int $idc): void
+{
+   if (klinikKecantikan($db, $idc)) return;
+   if (!headers_sent()) {
+      http_response_code(403);
+      header('Content-Type: application/json; charset=utf-8');
+   }
+   echo json_encode(['status' => 'error', 'code' => 'BUKAN_KLINIK_KECANTIKAN', 'message' => LP_PESAN_KECANTIKAN], JSON_UNESCAPED_UNICODE);
+   exit;
+}
+
 /** RME Gigi boleh dipakai: Klinik Gigi dan Puskesmas (poli gigi). */
 function rmeGigiAktif(?mysqli $db = null, ?int $idc = null): bool
 {
@@ -175,6 +204,24 @@ function lpSiapkanPuskesmas(mysqli $db, int $idc): array
       if (!$st->execute()) throw new RuntimeException('Simpan poli gagal: ' . $st->error);
       $nama[] = $poli;
    }
+   $st->close();
+   return ['poli' => $nama];
+}
+
+/** Siapkan Klinik Kecantikan baru: Poli Estetika. Ditolak bila nomor faskes sudah punya poli. */
+function lpSiapkanKecantikan(mysqli $db, int $idc): array
+{
+   if ($idc <= 0) throw new RuntimeException('Faskes tidak valid.');
+   $st = $db->prepare("SELECT 1 FROM ms_poli WHERE id_customer = ? LIMIT 1");
+   $st->bind_param('i', $idc);
+   $st->execute();
+   $ada = (bool) $st->get_result()->fetch_row();
+   $st->close();
+   if ($ada) throw new RuntimeException("ID faskes $idc sudah memiliki data poli. Pendaftaran dibatalkan.");
+   [$kode, $nama, $antri] = LP_POLI_KECANTIKAN;
+   $st = $db->prepare("INSERT INTO ms_poli (poli_code, poli_name, poli_queue, id_customer) VALUES (?, ?, ?, ?)");
+   $st->bind_param('sssi', $kode, $nama, $antri, $idc);
+   if (!$st->execute()) throw new RuntimeException('Simpan poli gagal: ' . $st->error);
    $st->close();
    return ['poli' => $nama];
 }

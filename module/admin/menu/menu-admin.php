@@ -97,6 +97,19 @@
          </ul>
       </li>
 
+      <?php if (function_exists('klinikKecantikan') && klinikKecantikan()): // produk Klinik Kecantikan (utility/liniProduk.php) ?>
+      <li class="sidebar-item has-sub">
+         <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
+            <iconify-icon icon="mdi:face-woman-shimmer"></iconify-icon>
+            <span class="hide-menu">Klinik Kecantikan</span>
+            <i class="ti ti-chevron-down arrow"></i>
+         </a>
+         <ul class="collapse-menu">
+            <li><a href="module/admin/est_paket">Paket Treatment</a></li>
+            <li><a href="module/admin/est_paket_pasien">Paket Pasien &amp; Terapis</a></li>
+         </ul>
+      </li>
+      <?php endif; ?>
       <?php if (function_exists('puskesmas') && puskesmas()): // produk Puskesmas (utility/liniProduk.php) ?>
       <li class="sidebar-item has-sub">
          <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">

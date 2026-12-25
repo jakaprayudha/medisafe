@@ -53,6 +53,21 @@ if (klinikGigi()) {
       ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi'] + ($mtSelesai ? ['rawat_inap' => 'Rawat Inap'] : [])],
    ];
 }
+// produk Klinik Kecantikan: RME Estetika di depan, menu kebidanan/anak/gigi disembunyikan (tetap bisa dibuka lewat URL)
+if (klinikKecantikan()) {
+   $mtKelompok = [
+      ['Estetika', 'ti-sparkles', [
+         'rme_estetika' => 'RME Estetika',
+         'kunjungan' => 'Pemeriksaan Medis',
+         'riwayat' => 'Riwayat Pengobatan',
+         'rme_new' => 'View RME (Baru)',
+      ]],
+      ['Obat', 'ti-pill', ['permintaan_farmasi' => 'Permintaan Farmasi', 'resep' => 'Resep Luar']],
+      ['Penunjang', 'ti-microscope', ['penunjang' => 'Laboratorium']],
+      ['Tindakan', 'ti-activity', ['billing' => 'Tindakan'] + (klinikUtama() ? ['anestesi' => 'Anestesi', 'operasi' => 'Operasi'] : [])],
+      ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi'] + ($mtSelesai ? ['rawat_inap' => 'Rawat Inap'] : [])],
+   ];
+}
 // produk Puskesmas: menu lengkap, odontogram lama diganti RME Gigi (untuk poli gigi)
 if (puskesmas()) {
    $mtKelompok[0][2] = ['kunjungan' => 'Pemeriksaan Medis', 'rme_gigi' => 'RME Gigi', 'riwayat' => 'Riwayat Pengobatan', 'rme_new' => 'View RME (Baru)'];

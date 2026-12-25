@@ -1,6 +1,6 @@
 <?php
 /**
- * Lini produk per faskes (setting_clinic.lini_produk: klinik | praktik | gigi | puskesmas) — lihat utility/liniProduk.php.
+ * Lini produk per faskes (setting_clinic.lini_produk: klinik | praktik | gigi | puskesmas | kecantikan) — lihat utility/liniProduk.php.
  * Hanya superadmin/administrator (module/administrator/master-faskes).
  *
  *   GET  semua=1                          -> {status, data: {id_customer: 'klinik'|'praktik'}}
