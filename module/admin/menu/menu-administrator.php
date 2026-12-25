@@ -68,6 +68,16 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'WA Blast') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/wa-blast"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:whatsapp"></iconify-icon>
+            <span class="hide-menu">WA Blast</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Verifikasi eKYC') {
                                     echo 'active';
                                  } ?>"

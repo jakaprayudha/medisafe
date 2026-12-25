@@ -80,7 +80,7 @@ try {
       if (!empty($_POST['hapus_smtp_pass'])) $baru['smtp_pass'] = '';
       foreach (['aktif', 'kanal_wa', 'kanal_email'] as $b) if (isset($baru[$b])) $baru[$b] = $baru[$b] === '1' ? '1' : '0';
       if (isset($baru['hari'])) $baru['hari'] = implode(',', kkHari($baru['hari']));
-      if (isset($baru['wa_provider']) && !in_array($baru['wa_provider'], ['fonnte', 'wablas', 'webhook'], true)) kkBalas(['success' => false, 'message' => 'Penyedia WhatsApp tidak valid']);
+      if (isset($baru['wa_provider']) && !array_key_exists($baru['wa_provider'], KK_WA_PROVIDER)) kkBalas(['success' => false, 'message' => 'Penyedia WhatsApp tidak valid']);
       if (isset($baru['smtp_secure']) && !in_array($baru['smtp_secure'], ['tls', 'ssl', 'none'], true)) kkBalas(['success' => false, 'message' => 'Keamanan SMTP tidak valid']);
       if (isset($baru['smtp_port']) && $baru['smtp_port'] !== '' && (!ctype_digit($baru['smtp_port']) || (int) $baru['smtp_port'] > 65535)) kkBalas(['success' => false, 'message' => 'Port SMTP tidak valid']);
       if (!empty($baru['email_dari']) && !filter_var($baru['email_dari'], FILTER_VALIDATE_EMAIL)) kkBalas(['success' => false, 'message' => 'Email pengirim tidak valid']);
