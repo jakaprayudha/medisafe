@@ -200,6 +200,42 @@ Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice
 - Di server produksi, isi balasan 403/404 diganti halaman error HTML; kode status tetap, jadi gateway membaca penolakan dengan benar.
 - Uji lokal: arahkan URL `api.xendit.co` / `*.midtrans.com` di salinan uji ke server tiruan; jangan pakai kunci production saat uji.
 
+## Praktik mandiri dokter
+
+Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap) atau `praktik` (menu ringkas untuk dokter yang praktik sendiri).
+
+| Bagian | File |
+|---|---|
+| Konstanta, baca lini, penyiapan praktik | `utility/liniProduk.php` (`lpBaca()`, `praktikMandiri()`, `lpPeriksaPraktik()`, `lpSiapkanPraktik()`) |
+| Pendaftaran faskes | `controller/master/faskesController.php` → `createData()` (POST `lini_produk`, `nama_dokter`, `hp_dokter`, `jam_mulai`, `jam_selesai`, `username`, `password`) |
+| Ganti lini produk | `controller/master/liniProdukController.php` (GET daftar, POST `id_customer` + `lini`), kolom Produk di `module/administrator/master-faskes.php` |
+| Menu | `module/admin/menu/menu-praktik.php`, dipilih di `module/admin/sidebar.php` untuk peran admin |
+| Migrasi | `20261224b_lini_produk.sql` (kolom juga dibuat otomatis oleh `lpSiapkanKolom()`) |
+
+- `createData()` menyimpan `setting_clinic` dan memanggil `lpSiapkanPraktik()` dalam satu transaksi: `ms_poli` (001 POLI UMUM, antrean A), `ms_doctor` (kode U001), 7 baris `ms_doctor_schedule` (`sch_status` 1, kuota 0), dan `ms_users` peran `admin` dengan `kdDokter` U001. Pendaftaran pasien mengambil dokter dari jadwal (`controller/admisi/services/getDokterlocal.php`), jadi tanpa jadwal dokter tidak tampil.
+- `id_customer` baru = `GREATEST(COUNT(*), MAX(CAST(id_customer AS UNSIGNED))) + 1`. Kolomnya VARCHAR; tanpa CAST, `MAX()` membandingkan teks ('9' > '39').
+- `lpSiapkanPraktik()` menolak bila `ms_users`, `ms_poli`, atau `ms_doctor` sudah punya baris dengan `id_customer` itu.
+- Peran admin sudah boleh membuka pemeriksaan dokter (`module/doctor/pemeriksaan.php`, `$PM_ADMIN`), jadi akun praktik tidak butuh peran baru.
+
+## WA Blast & gateway WhatsApp
+
+Superadmin mengirim satu pesan ke banyak nomor lewat gateway WhatsApp bersama.
+
+| Bagian | File |
+|---|---|
+| Pengirim WhatsApp (semua gateway) | `utility/kesehatanKlien.php` → `kkKirimWa()`; pengaturan `kk_setting`: `wa_provider` (`fonnte`/`watzap`/`wablas`/`webhook`), `wa_url`, `wa_token`, `wa_number_key` |
+| Logika blast | `utility/waBlast.php` (`wbDaftarFaskes()`, `wbBuat()`, `wbKirimBerikut()`, `wbIzinKirim()`, `wbUbahStatus()`, `wbUlangGagal()`) |
+| Endpoint | `controller/master/waBlastController.php` (superadmin/administrator) |
+| Halaman | `module/administrator/wa-blast.php` |
+| Migrasi | `20261225_wa_blast.sql` (`wa_blast`, `wa_blast_target`; juga dibuat otomatis oleh `wbSiapkan()`) |
+
+- Fonnte: `POST https://api.fonnte.com/send` (form, header `Authorization: <token>`), berhasil bila `status` true.
+- Watzap: `POST https://api.watzap.id/v1/send_message` (JSON `api_key`, `number_key`, `phone_no`, `message`). HTTP selalu 200; berhasil hanya bila `status` bernilai `"200"`. Kode gagal antara lain 1002 (API Key salah), 1003 (Number Key / paket), 1005 (nomor terputus).
+- Pengiriman digerakkan browser: halaman memanggil `aksi=kirim` berulang. `wbIzinKirim()` memakai `UPDATE ... WHERE terakhir_kirim <= NOW(3) - jeda` sehingga permintaan bersamaan hanya satu yang lolos; target diklaim dengan `UPDATE ... SET status='proses', kunci=? ... LIMIT 1`.
+- Target yang tertinggal di `proses` lebih dari 2 menit diubah jadi `gagal` dengan keterangan "Status tidak pasti" dan tidak ikut `wbUlangGagal()`.
+- Nomor PIC diambil dari `ms_faskes.pic_phone` di server (bukan dari browser) dan dinormalisasi ke `62…` dengan `kkNomorWa()`. `id_customer` ganda di `setting_clinic` memakai baris dengan `id` terkecil.
+- Uji lokal: arahkan URL Fonnte/Watzap di salinan uji ke server tiruan; jangan pakai token asli saat uji.
+
 ## Menu & tab
 
 ### Hak akses menu per user

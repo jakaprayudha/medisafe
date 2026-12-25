@@ -3,7 +3,7 @@
 Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 21 Desember 2026
+Terakhir diperbarui: 25 Desember 2026
 
 ## Prinsip
 
@@ -119,6 +119,42 @@ Aturan:
 - Superadmin tetap bisa menandai lunas manual di Tagihan Langganan. Bila tagihan sudah lunas manual lalu dibayar online, uangnya tercatat di transaksi dengan catatan, tagihan tidak dilunasi dua kali.
 
 Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
+
+### Praktik mandiri dokter
+
+Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik` atau `praktik`).
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftarkan praktik baru | Superadmin > Data Faskes > Tambah, pilih **Praktik Mandiri Dokter** | Isi nama praktik, nama dokter, no. HP (opsional), jam praktik (bawaan 08:00–21:00), username, dan password. Langsung dibuat: Poli Umum (kode 001), data dokter (kode U001), jadwal Senin–Minggu, dan akun login dokter (peran admin). Bila satu langkah gagal, semuanya dibatalkan |
+| Menu ringkas | Sidebar akun admin praktik | Data Pasien, Pendaftaran, Pemeriksaan, Resep & Obat Keluar, Kasir, Surat, Master Data, Laporan, Pengaturan. Halaman menu lengkap tetap bisa dibuka lewat URL |
+| Ganti lini produk | Superadmin > Data Faskes, kolom **Produk** | Klinik ↔ Praktik untuk faskes yang sudah ada. Hanya mengganti menu; tidak membuat atau menghapus data |
+
+Aturan:
+- Satu akun dokter memegang semua pekerjaan (daftar, periksa, resep, kasir). Asisten bisa ditambah lewat Master Data > User.
+- Praktik yang rekanan BPJS tetap bisa langsung melayani pasien umum. Untuk pasien BPJS, dokter perlu dipetakan dulu ke dokter BPJS di Integrasi BPJS.
+- Pendaftaran praktik dibatalkan bila nomor faskes baru ternyata sudah punya user, poli, atau dokter.
+
+Lini produk berikutnya (klinik gigi, puskesmas, klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
+
+Lihat [README](../README.md#praktik-mandiri-dokter).
+
+### WA Blast & gateway WhatsApp
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Gateway WhatsApp | Superadmin > WA Blast > Pengaturan Gateway (juga di Kesehatan Klien) | Fonnte (Token), **Watzap** (API Key + Number Key atau `ALL`), Wablas, atau Webhook. Dipakai bersama oleh WA Blast, pengingat kontrak, dan kirim tagihan. Token tidak ditampilkan lagi setelah disimpan. Ada tombol kirim tes |
+| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
+| Riwayat & progres | Superadmin > WA Blast > Riwayat | Status per nomor (antri, terkirim, gagal + alasan), jeda, lanjutkan, batalkan, kirim ulang yang gagal |
+
+Aturan:
+- Pesan dikirim satu per satu dengan jeda (bawaan 10 detik, minimal 3 detik) yang dijaga di server, jadi beberapa tab terbuka tidak membuat pengiriman lebih cepat. Batas Watzap: 30 pesan per menit per nomor.
+- Nomor yang sama hanya dikirimi sekali per blast. Faskes tanpa nomor PIC tidak bisa dipilih.
+- Pengiriman hanya berjalan selama halaman WA Blast terbuka; menutup jendela progres menjeda blast.
+- Nomor yang prosesnya terputus di tengah jalan ditandai "status tidak pasti" dan tidak ikut dikirim ulang, supaya penerima tidak menerima dua kali.
+- Maksimal 2.000 nomor dan 4.000 karakter per blast.
+
+Lihat [README](../README.md#wa-blast--gateway-whatsapp).
 
 ### Hak akses menu per user
 
@@ -267,6 +303,11 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- WA Blast & Watzap (25 Desember 2026): migrasi `20261225_wa_blast.sql` (tabel `wa_blast`, `wa_blast_target`) sudah dijalankan di produksi. Gateway WhatsApp di produksi belum diisi (masih bawaan Fonnte tanpa token): isi di WA Blast > Pengaturan Gateway lalu kirim tes ke nomor sendiri. Watzap butuh paket Plus/Premium untuk REST API. Diuji secara lokal dengan server tiruan Fonnte dan Watzap; belum diuji ke API asli. Pastikan nomor PIC terisi di Data Faskes.
+- Praktik mandiri dokter (24 Desember 2026): migrasi `20261224b_lini_produk.sql` (kolom `setting_clinic.lini_produk`) sudah dijalankan di produksi; 39 faskes lama terisi `klinik`, jadi menunya tidak berubah. Diuji secara lokal; belum diuji login lewat form dan alur pemeriksaan lengkap oleh akun praktik.
+  - Nomor `id_customer` faskes baru kini dihitung dari angka terbesar + 1 (kolomnya VARCHAR, jadi dibandingkan sebagai angka). Cara lama (jumlah baris + 1) bisa memakai ulang nomor setelah faskes dihapus.
+  - Ditemukan 3 nomor faskes ganda lama di `setting_clinic` (idc 34: id 24 & 54; idc 36: id 46 & 56; idc 38: id 53 & 58). Faskes dengan nomor sama berbagi data. Belum diperbaiki; perlu dicek mana yang asli.
+- Deteksi kedip eKYC TTE (24 Desember 2026): tanpa migrasi. Kedip dinilai relatif terhadap mata terbuka orang itu sendiri, bukan ambang tetap, dan frame diambil lebih cepat selama langkah kedip. Diuji dengan nilai simulasi (kedip normal, mata sipit, berkacamata, tanpa kedip); belum diuji dengan kamera di lapangan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
