@@ -449,6 +449,7 @@ function createData()
       $siap = $praktik ? lpSiapkanPraktik($koneksi, (int) $id_customer, $praktik) : null;
       $siapGigi = $lini === LP_GIGI ? lpSiapkanGigi($koneksi, (int) $id_customer) : null;
       $siapPkm = $lini === LP_PUSKESMAS ? lpSiapkanPuskesmas($koneksi, (int) $id_customer) : null;
+      $siapEst = $lini === LP_KECANTIKAN ? lpSiapkanKecantikan($koneksi, (int) $id_customer) : null;
       $koneksi->commit();
    } catch (Throwable $e) {
       $koneksi->rollback();
@@ -469,7 +470,8 @@ function createData()
       'success',
       $siap ? 'Praktik mandiri siap dipakai. Login dengan username ' . $siap['username'] . '.'
          : ($siapGigi ? 'Klinik Gigi ditambahkan beserta Poli Gigi. Buat akun admin klinik lewat tombol user, lalu admin mengisi data dokter & jadwal.'
-         : ($siapPkm ? 'Puskesmas ditambahkan beserta ' . implode(', ', $siapPkm['poli']) . '. Buat akun admin lewat tombol user, lalu admin mengisi dokter, jadwal & unit jejaring.' : 'Data berhasil ditambahkan.')),
+         : ($siapPkm ? 'Puskesmas ditambahkan beserta ' . implode(', ', $siapPkm['poli']) . '. Buat akun admin lewat tombol user, lalu admin mengisi dokter, jadwal & unit jejaring.'
+         : ($siapEst ? 'Klinik Kecantikan ditambahkan beserta Poli Estetika. Buat akun admin lewat tombol user, lalu admin mengisi dokter, jadwal & paket treatment.' : 'Data berhasil ditambahkan.'))),
       null,
       [
          'action'     => 'insert',
