@@ -70,6 +70,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
                       <span class="badge bg-light text-dark wb-chip" data-f="umum">Klinik umum</span>
                       <span class="badge bg-light text-dark wb-chip" data-f="praktik">Praktik mandiri</span>
                       <span class="badge bg-light text-dark wb-chip" data-f="gigi">Klinik gigi</span>
+                      <span class="badge bg-light text-dark wb-chip" data-f="puskesmas">Puskesmas</span>
                       <span class="badge bg-light text-dark wb-chip" data-f="kontrak_aktif">Kontrak aktif</span>
                       <span class="badge bg-light text-dark wb-chip" data-f="kontrak_habis">Kontrak habis</span>
                     </div>
@@ -288,6 +289,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         if (FILTER === 'umum') return !f.bpjs;
         if (FILTER === 'praktik') return f.lini === 'praktik';
         if (FILTER === 'gigi') return f.lini === 'gigi';
+        if (FILTER === 'puskesmas') return f.lini === 'puskesmas';
         if (FILTER === 'kontrak_aktif') return f.kontrak === 'aktif';
         if (FILTER === 'kontrak_habis') return f.kontrak === 'habis';
         return true;
@@ -300,7 +302,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         const rows = tampak();
         $('#wbFaskes').html(rows.length ? rows.map(f => {
           const ket = [f.aktif ? '' : '<span class="badge bg-secondary-subtle text-secondary">nonaktif</span>',
-            f.lini === 'praktik' ? '<span class="badge bg-primary-subtle text-primary">praktik</span>' : f.lini === 'gigi' ? '<span class="badge bg-info-subtle text-info">gigi</span>' : '',
+            f.lini === 'praktik' ? '<span class="badge bg-primary-subtle text-primary">praktik</span>' : f.lini === 'gigi' ? '<span class="badge bg-info-subtle text-info">gigi</span>' : f.lini === 'puskesmas' ? '<span class="badge bg-warning-subtle text-warning">puskesmas</span>' : '',
             f.bpjs ? '<span class="badge bg-success-subtle text-success">BPJS</span>' : '',
             f.kontrak === 'habis' ? '<span class="badge bg-danger-subtle text-danger">kontrak habis</span>' : ''].join(' ');
           return `<tr class="${f.nomor ? '' : 'text-muted'}">

@@ -97,6 +97,20 @@
          </ul>
       </li>
 
+      <?php if (function_exists('puskesmas') && puskesmas()): // produk Puskesmas (utility/liniProduk.php) ?>
+      <li class="sidebar-item has-sub">
+         <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
+            <iconify-icon icon="mdi:hospital-building"></iconify-icon>
+            <span class="hide-menu">Puskesmas</span>
+            <i class="ti ti-chevron-down arrow"></i>
+         </a>
+         <ul class="collapse-menu">
+            <li><a href="module/admin/rpt_lb1">Laporan LB1</a></li>
+            <li><a href="module/admin/pkm_jejaring">Unit Jejaring</a></li>
+         </ul>
+      </li>
+      <?php endif; ?>
+
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Satu Sehat') {
                                     echo 'active';

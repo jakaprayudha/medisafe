@@ -53,4 +53,8 @@ if (klinikGigi()) {
       ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi'] + ($mtSelesai ? ['rawat_inap' => 'Rawat Inap'] : [])],
    ];
 }
+// produk Puskesmas: menu lengkap, odontogram lama diganti RME Gigi (untuk poli gigi)
+if (puskesmas()) {
+   $mtKelompok[0][2] = ['kunjungan' => 'Pemeriksaan Medis', 'rme_gigi' => 'RME Gigi', 'riwayat' => 'Riwayat Pengobatan', 'rme_new' => 'View RME (Baru)'];
+}
 require __DIR__ . '/menu_rme_tab.php';

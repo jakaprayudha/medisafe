@@ -151,6 +151,8 @@ require '../../controller/view.php';
                 <label class="btn btn-outline-primary" for="lpPraktik"><i class="fas fa-user-md"></i> Praktik Mandiri</label>
                 <input type="radio" class="btn-check" name="lini_produk" id="lpGigi" value="gigi">
                 <label class="btn btn-outline-primary" for="lpGigi"><i class="fas fa-tooth"></i> Klinik Gigi</label>
+                <input type="radio" class="btn-check" name="lini_produk" id="lpPkm" value="puskesmas">
+                <label class="btn btn-outline-primary" for="lpPkm"><i class="fas fa-hospital"></i> Puskesmas</label>
               </div>
               <small class="text-muted d-block mt-1" id="lpKet">Menu admin lengkap. Poli, dokter &amp; user diatur sendiri oleh admin klinik.</small>
             </div>
@@ -404,11 +406,12 @@ require '../../controller/view.php';
             if (!LP_SIAP) return '<span class="spinner-border spinner-border-sm text-muted"></span>';
             if (!(String(idc) in LP)) return '<span class="text-muted small">-</span>';
             const lini = LP[String(idc)] || 'klinik';
-            const ket = { klinik: ['text-muted', 'Menu lengkap'], praktik: ['text-primary', 'Menu ringkas'], gigi: ['text-info', 'RME Gigi'] }[lini] || ['text-muted', ''];
+            const ket = { klinik: ['text-muted', 'Menu lengkap'], praktik: ['text-primary', 'Menu ringkas'], gigi: ['text-info', 'RME Gigi'], puskesmas: ['text-warning', 'LB1 & jejaring'] }[lini] || ['text-muted', ''];
             return `<select class="form-select form-select-sm pilih-lini" data-idc="${idc}" style="min-width:150px">
                   <option value="klinik"${lini === 'klinik' ? ' selected' : ''}>Klinik</option>
                   <option value="praktik"${lini === 'praktik' ? ' selected' : ''}>Praktik Mandiri</option>
                   <option value="gigi"${lini === 'gigi' ? ' selected' : ''}>Klinik Gigi</option>
+                  <option value="puskesmas"${lini === 'puskesmas' ? ' selected' : ''}>Puskesmas</option>
                 </select><div class="small ${ket[0]}">${ket[1]}</div>`;
           }
         }, {
@@ -586,13 +589,14 @@ require '../../controller/view.php';
     }
     muatLP();
     function aturLini() {
-      const pr = $('#lpPraktik').is(':checked'), gg = $('#lpGigi').is(':checked');
+      const pr = $('#lpPraktik').is(':checked'), gg = $('#lpGigi').is(':checked'), pk = $('#lpPkm').is(':checked');
       $('#praktikFields').toggleClass('d-none', !pr);
       $('#praktikFields .pk-wajib').prop('required', pr);
-      $('#lblNamaFaskes').text(pr ? 'Nama Praktik' : gg ? 'Nama Klinik Gigi' : 'Nama Klinik (Faskes)');
-      $('#clinic_name').attr('placeholder', pr ? 'mis. Praktik dr. Nama Dokter' : gg ? 'mis. Klinik Gigi Senyum' : '');
+      $('#lblNamaFaskes').text(pr ? 'Nama Praktik' : gg ? 'Nama Klinik Gigi' : pk ? 'Nama Puskesmas' : 'Nama Klinik (Faskes)');
+      $('#clinic_name').attr('placeholder', pr ? 'mis. Praktik dr. Nama Dokter' : gg ? 'mis. Klinik Gigi Senyum' : pk ? 'mis. UPT Puskesmas Sukamaju' : '');
       $('#lpKet').html(pr ? 'Satu akun untuk dokter, menu ringkas. Poli, dokter, jadwal &amp; akun login langsung dibuat.'
         : gg ? 'Menu admin lengkap dengan <b>RME Gigi</b> (odontogram kumulatif, DMF-T, rencana perawatan). Poli Gigi langsung dibuat.'
+        : pk ? 'Menu admin lengkap + <b>Laporan LB1</b> &amp; <b>Unit Jejaring</b> (Pustu, Posyandu), RME Gigi untuk poli gigi. Poli Umum, Gigi &amp; KIA langsung dibuat.'
         : 'Menu admin lengkap. Poli, dokter &amp; user diatur sendiri oleh admin klinik.');
     }
     $(document).on('change', 'input[name="lini_produk"]', aturLini);
@@ -600,17 +604,18 @@ require '../../controller/view.php';
       const el = this, idc = $(el).data('idc'), lini = el.value, lama = LP[String(idc)] || 'klinik';
       const r = await Swal.fire({
         icon: 'question',
-        title: { praktik: 'Jadikan Praktik Mandiri?', gigi: 'Jadikan Klinik Gigi?' }[lini] || 'Jadikan Klinik?',
+        title: { praktik: 'Jadikan Praktik Mandiri?', gigi: 'Jadikan Klinik Gigi?', puskesmas: 'Jadikan Puskesmas?' }[lini] || 'Jadikan Klinik?',
         html: ({ praktik: 'Admin faskes ini akan memakai <b>menu ringkas praktik mandiri</b>.',
-          gigi: 'Menu RME poliklinik faskes ini memakai <b>RME Gigi</b> (odontogram, DMF-T, rencana perawatan); menu USG, persalinan, imunisasi &amp; Dinkes balita disembunyikan.' }[lini]
-          || 'Admin faskes ini akan memakai <b>menu klinik lengkap</b>.') + (lama === 'gigi' && lini !== 'gigi' ? '<br><small class="text-warning">RME Gigi disembunyikan; datanya tidak dihapus.</small>' : '')
+          gigi: 'Menu RME poliklinik faskes ini memakai <b>RME Gigi</b> (odontogram, DMF-T, rencana perawatan); menu USG, persalinan, imunisasi &amp; Dinkes balita disembunyikan.',
+          puskesmas: 'Admin faskes ini mendapat menu <b>Puskesmas</b> (Laporan LB1, Unit Jejaring); odontogram lama diganti <b>RME Gigi</b>.' }[lini]
+          || 'Admin faskes ini akan memakai <b>menu klinik lengkap</b>.') + (['gigi', 'puskesmas'].includes(lama) && !['gigi', 'puskesmas'].includes(lini) ? '<br><small class="text-warning">RME Gigi disembunyikan; datanya tidak dihapus.</small>' : '')
           + '<br><small class="text-muted">Tidak ada data yang dibuat atau dihapus.</small>',
         showCancelButton: true, confirmButtonText: 'Ya, ubah', cancelButtonText: 'Batal'
       });
       if (!r.isConfirmed) { el.value = lama; return; }
       el.disabled = true;
       $.post(LP_API, { id_customer: idc, lini: lini }, null, 'json')
-        .done(j => { LP[String(idc)] = j.lini; Swal.fire({ icon: 'success', title: 'Tersimpan', text: { praktik: 'Praktik Mandiri Dokter', gigi: 'Klinik Gigi' }[j.lini] || 'Klinik', timer: 1500, showConfirmButton: false }); })
+        .done(j => { LP[String(idc)] = j.lini; Swal.fire({ icon: 'success', title: 'Tersimpan', text: { praktik: 'Praktik Mandiri Dokter', gigi: 'Klinik Gigi', puskesmas: 'Puskesmas' }[j.lini] || 'Klinik', timer: 1500, showConfirmButton: false }); })
         .fail(x => { el.value = lama; Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal menyimpan lini produk', 'error'); })
         .always(() => { el.disabled = false; table.rows().invalidate().draw(false); });
     });
