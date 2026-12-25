@@ -122,7 +122,7 @@ Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
 
 ### Praktik mandiri dokter
 
-Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, `gigi`, `puskesmas`, atau `kecantikan`).
+Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, `gigi`, `puskesmas`, `kecantikan`, atau `hewan`).
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
@@ -135,7 +135,7 @@ Aturan:
 - Praktik yang rekanan BPJS tetap bisa langsung melayani pasien umum. Untuk pasien BPJS, dokter perlu dipetakan dulu ke dokter BPJS di Integrasi BPJS.
 - Pendaftaran praktik dibatalkan bila nomor faskes baru ternyata sudah punya user, poli, atau dokter.
 
-Lini produk berikutnya (klinik hewan, rumah sakit) belum dikerjakan.
+Lini produk berikutnya (rumah sakit) belum dikerjakan.
 
 Lihat [README](../README.md#praktik-mandiri-dokter).
 
@@ -208,12 +208,40 @@ Belum dikerjakan (tahap berikutnya): consent tindakan estetika dengan tanda tang
 
 Lihat [README](../README.md#klinik-kecantikan-rme-estetika--paket-treatment).
 
+### Klinik Hewan (RME Hewan, vaksin & penitipan)
+
+Lini produk keenam. Faskes yang diset **Klinik Hewan** memakai menu klinik lengkap ditambah grup menu **Klinik Hewan**, dan menu RME-nya berganti ke versi veteriner.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftarkan / ganti ke Klinik Hewan | Superadmin > Data Faskes > Tambah (pilih **Klinik Hewan**) atau kolom **Produk** | Faskes baru langsung mendapat Poli Hewan (antrean H). Ganti produk hanya mengganti menu; pasien lama tetap tercatat sebagai pasien manusia |
+| Pemilik & hewan | Klinik Hewan > Pemilik & Hewan | Satu pemilik (nama, HP/WA, alamat, NIK & email opsional) punya banyak hewan. Data hewan: nama, spesies, ras, jantan/betina, steril, warna, tanggal lahir atau perkiraan umur, microchip, alergi, tanda khusus, status hidup/meninggal. Tiap hewan mendapat nomor RM sendiri. Cari nama/telepon pemilik, nama hewan, RM, atau microchip |
+| Pendaftaran berobat | Admisi > Poliklinik (pendaftaran biasa) | Cari nama hewan, nama/telepon pemilik, RM, atau microchip; hasil pencarian menampilkan spesies, ras, dan nama pemilik |
+| RME Hewan | RME Poliklinik > Veteriner > RME Hewan | Kartu identitas hewan & pemilik dengan peringatan alergi. Berat, suhu, nadi, napas, CRT, BCS (1–9), mukosa, hidrasi (nilai di luar normal spesies diberi warna merah), anamnesis, pemeriksaan fisik, diagnosis & diagnosis banding, tindakan, terapi/resep, prognosis, saran untuk pemilik, kontrol. Riwayat pemeriksaan dan grafik tren berat |
+| Kalkulator dosis | RME Hewan > Kalkulator dosis | Berat × dosis (mg/kg) ÷ kekuatan sediaan (mg/ml atau mg/tablet) = volume / jumlah tablet; hasil bisa ditambahkan ke kolom terapi |
+| Vaksinasi | RME Hewan > Vaksinasi | Nama vaksin (saran per spesies, mis. Tricat, Rabies, DHPPi), nomor batch, jadwal berikutnya (tombol cepat +3 minggu, +4 minggu, +1 tahun). Riwayat vaksin dengan status terjadwal / segera / terlambat |
+| Pengingat vaksin | Klinik Hewan > Pengingat Vaksin | Daftar vaksin terlambat, hari ini, dan segera (s/d 7–60 hari ke depan) dengan nama & telepon pemilik. Tombol WhatsApp membuka WA di perangkat staf dengan pesan sudah terisi (tidak terkirim otomatis) |
+| Kandang & penitipan | Klinik Hewan > Kandang & Penitipan; check-in di RME Hewan | Master kandang (nama, ukuran, tarif per malam). Papan kandang menampilkan hewan yang menempati, lama inap, dan perkiraan biaya berjalan. Check-in (penitipan atau rawat inap) dari RME Hewan; check-out menambahkan tarif × jumlah malam ke tagihan kunjungan, atau selesai tanpa tagihan. Riwayat per bulan dengan total malam dan nilai ditagih |
+| Cetak | RME Hewan > Cetak | A4: kop klinik, identitas hewan & pemilik, alergi, pemeriksaan + nilai normal spesies, riwayat vaksinasi (sekaligus kartu vaksin), penitipan kunjungan itu, tanda tangan dokter hewan |
+
+Aturan:
+- Hewan tidak punya NIK atau nomor BPJS, jadi tidak pernah dikirim ke Satu Sehat atau BPJS.
+- RME Hewan hanya untuk dokter, perawat, bidan, dan admin faskes Klinik Hewan. Data pemilik & hewan juga bisa dikelola resepsionis; penitipan juga bisa dibuka resepsionis dan kasir. Master kandang hanya admin.
+- Hewan yang sudah pernah berkunjung tidak bisa dihapus, hanya diubah statusnya (mis. meninggal). Pemilik yang masih punya hewan tidak bisa dihapus.
+- Check-in ditolak bila tagihan kunjungan sudah lunas (daftarkan kunjungan baru), kandang sedang terisi atau nonaktif, atau hewan masih inap. Jumlah malam dihitung dari tanggal masuk sampai tanggal keluar (minimal 1). Check-out ke kunjungan yang sudah lunas hanya bisa tanpa tagihan.
+- Vaksin dan pemeriksaan pada kunjungan yang dibatalkan hanya bisa dilihat; vaksin hanya bisa dihapus dari kunjungan tempat dicatat. Semua perubahan tercatat di log.
+- Menu sidebar Klinik Hewan hanya tampil untuk admin; peran lain membuka fitur lewat RME atau tautan langsung.
+
+Belum dikerjakan (tahap berikutnya): grooming dengan booking slot, stok obat hewan & resep per kg yang terhubung ke farmasi, kartu pasien di halaman RME lain masih versi manusia, tombol "Pasien baru" di pendaftaran masih membuat pasien manusia (hewan baru lewat Pemilik & Hewan), pengingat vaksin otomatis lewat gateway WhatsApp, laporan kunjungan per spesies.
+
+Lihat [README](../README.md#klinik-hewan-rme-hewan-vaksin--penitipan).
+
 ### WA Blast & gateway WhatsApp
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
 | Gateway WhatsApp | Superadmin > WA Blast > Pengaturan Gateway (juga di Kesehatan Klien) | Fonnte (Token), **Watzap** (API Key + Number Key atau `ALL`), Wablas, atau Webhook. Dipakai bersama oleh WA Blast, pengingat kontrak, dan kirim tagihan. Token tidak ditampilkan lagi setelah disimpan. Ada tombol kirim tes |
-| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, puskesmas, klinik kecantikan, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
+| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, puskesmas, klinik kecantikan, klinik hewan, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
 | Riwayat & progres | Superadmin > WA Blast > Riwayat | Status per nomor (antri, terkirim, gagal + alasan), jeda, lanjutkan, batalkan, kirim ulang yang gagal |
 
 Aturan:
@@ -372,6 +400,7 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Klinik Hewan (26 Desember 2026): migrasi `20261227_klinik_hewan.sql` (tabel `hw_pemilik`, `hw_hewan`, `hw_periksa`, `hw_vaksin`, `hw_kandang`, `hw_inap`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Hewan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, nomor RM hewan, sinkron telepon pemilik, pencarian pendaftaran, pemeriksaan, vaksin & pengingat, check-in/check-out dengan tagihan, kandang terisi, kunjungan lunas/batal, hapus, cetak); skema `ms_patient` di uji lokal adalah tiruan, jadi pembuatan hewan baru perlu dicoba sekali di produksi. Belum diuji oleh klinik hewan sungguhan.
 - Klinik Kecantikan (25 Desember 2026): migrasi `20261226_klinik_kecantikan.sql` (tabel `est_paket`, `est_paket_pasien`, `est_sesi`, `est_treatment`, `est_foto`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Kecantikan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Pastikan folder `uploads/estetika/` di server bisa ditulis web server. Diuji secara lokal (validasi, jual/pakai/batal paket, kadaluarsa, habis, unggah dan akses foto lintas pasien/faskes, kunjungan batal, rekap terapis, cetak); belum diuji di HP dan oleh klinik kecantikan sungguhan.
 - Puskesmas (25 Desember 2026): migrasi `20261225c_puskesmas.sql` (tabel `pkm_jejaring`) sudah dijalankan di produksi. Belum ada faskes berproduk Puskesmas (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Faskes lama yang diganti ke Puskesmas tidak dibuatkan poli otomatis. LB1 diuji secara lokal dengan data buatan yang dihitung manual (neonatus, kasus lama dari awal tahun, kasus tahun lalu jadi baru, diagnosis sekunder, data pasien tidak lengkap, kunjungan batal, filter induk/Pustu); belum dicocokkan dengan LB1 manual puskesmas sungguhan.
 - Klinik Gigi & RME Gigi (25 Desember 2026): migrasi `20261225b_rme_gigi.sql` (tabel `gigi_status`, `gigi_pemeriksaan`, `gigi_rencana`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Gigi (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, odontogram dua kunjungan, DMF, rencana → tagihan, cetak, interaksi di browser headless); belum diuji di HP dan oleh dokter gigi di lapangan.

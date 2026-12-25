@@ -202,7 +202,7 @@ Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice
 
 ## Praktik mandiri dokter
 
-Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)), `puskesmas` (lihat [Puskesmas](#puskesmas-lb1--unit-jejaring)), atau `kecantikan` (lihat [Klinik Kecantikan](#klinik-kecantikan-rme-estetika--paket-treatment)).
+Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)), `puskesmas` (lihat [Puskesmas](#puskesmas-lb1--unit-jejaring)), `kecantikan` (lihat [Klinik Kecantikan](#klinik-kecantikan-rme-estetika--paket-treatment)), atau `hewan` (lihat [Klinik Hewan](#klinik-hewan-rme-hewan-vaksin--penitipan)).
 
 | Bagian | File |
 |---|---|
@@ -294,6 +294,32 @@ Aturan data:
 - Rekap terapis per bulan: jumlah sesi paket, nilai sesi (harga paket ÷ jumlah sesi), dan jumlah catatan treatment per nama terapis; kunjungan batal tidak dihitung.
 - Kunjungan batal (`visit_status=99`) hanya bisa dilihat. Semua perubahan dicatat `logAktivitas` modul `klinis` (RME) atau `master` (paket).
 - `createData()` faskes dengan `lini_produk=kecantikan` memanggil `lpSiapkanKecantikan()` dalam transaksi yang sama: `ms_poli` EST POLI ESTETIKA, antrean E. Ditolak bila nomor faskes sudah punya poli.
+
+## Klinik Hewan (RME Hewan, vaksin & penitipan)
+
+Faskes dengan `setting_clinic.lini_produk = 'hewan'` memakai menu admin lengkap ditambah grup **Klinik Hewan** di sidebar (`module/admin/menu/menu-admin.php`, hanya bila `klinikHewan()`). Menu RME (`menu_rme.php` / `menu_rmeb.php`) diganti kelompok Veteriner (RME Hewan, Pemeriksaan Umum, Riwayat), Obat, Penunjang, Tindakan (billing, plus anestesi/operasi bila klinik utama), dan Tindak Lanjut (edukasi); menu manusia (kebidanan, anak, gigi, rawat inap) disembunyikan.
+
+| Bagian | File |
+|---|---|
+| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_HEWAN`, `klinikHewan()`, `lpWajibHewanJson()` → 403 `BUKAN_KLINIK_HEWAN`, `LP_POLI_HEWAN`, `lpSiapkanHewan()`) |
+| Logika | `utility/hewan.php` (`HW_SPESIES`, `HW_NORMAL`, `HW_VAKSIN`, `HW_ANGKA`, `HW_TEKS`, `hwPemilikSimpan()`, `hwHewanSimpan()`, `hwDaftar()`, `hwSimpanPeriksa()`, `hwVaksinTambah()`, `hwPengingatVaksin()`, `hwKandangSimpan()`, `hwCheckIn()`, `hwCheckOut()`, `hwBatalInap()`, `hwInapRiwayat()`) |
+| Endpoint pemilik & vaksin | `controller/master/hwPasienController.php` (peran admin, receptionis, dokter, perawat, bidan). GET `aksi=daftar&cari=`, `aksi=vaksin&hari=0..90`; POST `aksi=simpan_pemilik\|hapus_pemilik\|simpan_hewan\|hapus_hewan` |
+| Endpoint RME | `controller/visit/rmeHewanController.php` (peran dokter, perawat, bidan, admin). GET `aksi=data&no=`; POST `aksi=simpan_periksa\|tambah_vaksin\|hapus_vaksin\|checkin\|checkout\|batal_inap` |
+| Endpoint penitipan | `controller/master/hwPenitipanController.php` (peran admin, dokter, perawat, bidan, receptionis, kasir; kandang hanya admin). GET `aksi=papan`, `aksi=riwayat&bulan=YYYY-MM`; POST `aksi=simpan_kandang\|hapus_kandang\|checkout\|batal` |
+| Pencarian pasien | `controller/admisi/patientSearchController.php`: bila `klinikHewan()`, juga mencari nama/telepon pemilik dan microchip, mengembalikan `keterangan` ("spesies · ras · pemilik"); ditampilkan di `module/admin/registrasi.php` |
+| Halaman | `module/admin/rme_hewan.php?no=&rm=&rme=`, `hw_pasien.php`, `hw_vaksin.php`, `hw_penitipan.php` |
+| Cetak | `module/admin/print/formulir_rme_hewan.php?no=` |
+| Migrasi | `20261227_klinik_hewan.sql` (`hw_pemilik`, `hw_hewan`, `hw_periksa`, `hw_vaksin`, `hw_kandang`, `hw_inap`; juga dibuat otomatis oleh `hwSiapkan()`) |
+
+Aturan data:
+- Setiap hewan = satu baris `ms_patient` (nama hewan, `patient_gender` Laki-laki = jantan / Perempuan = betina, `patient_datebirth`, nomor RM berikutnya dari `setting_clinic.nomor_rm_end` dalam transaksi, `patient_phone`/`patient_address` disalin dari pemilik). `patient_nik` dan `patient_bpjs` selalu kosong, sehingga hewan tidak pernah dikirim ke Satu Sehat (butuh `idsh` dari NIK) atau BPJS. Data khusus di `hw_hewan` (`UNIQUE id_customer, id_patient`).
+- Ubah telepon/alamat pemilik ikut memperbarui `ms_patient` semua hewannya. Tanggal lahir boleh dari perkiraan umur (tahun + bulan). Microchip unik per faskes.
+- Hapus hewan hanya bila belum punya kunjungan (baris `ms_patient` ikut dihapus); hapus pemilik hanya bila tidak punya hewan.
+- `hw_periksa` satu baris per kunjungan (`UNIQUE id_customer, visit_ID`), isi form di kolom JSON `data`, berat juga di kolom `berat` untuk tren. Angka divalidasi rentang `HW_ANGKA`; mukosa, hidrasi, prognosis dari daftar tetap.
+- `hw_vaksin`: tanggal = tanggal kunjungan, jadwal berikutnya harus setelahnya dan paling lama 3 tahun; satu nama vaksin sekali per kunjungan; hapus hanya dari kunjungan tempat dicatat. Pengingat = vaksin terakhir per hewan + nama vaksin yang jadwalnya dari 60 hari lalu s/d N hari ke depan; hewan meninggal dan kunjungan batal tidak ikut.
+- `hw_inap`: check-in ditolak bila kunjungan lunas/batal, kandang nonaktif/terisi (dikunci `FOR UPDATE`), atau hewan masih inap. Tarif per malam disalin saat check-in. Check-out: malam = selisih tanggal kalender (minimal 1); `tagih=1` menambah satu baris `pasien_billing` kategori `Lainnya` (harga = tarif, qty = malam) di kunjungan check-in, ditolak bila kunjungan itu sudah lunas; `tagih=0` selesai tanpa tagihan. Batal check-in tanpa tagihan.
+- Kunjungan batal (`visit_status=99`) hanya bisa dilihat. Perubahan dicatat `logAktivitas` modul `pasien` (pemilik/hewan), `klinis` (RME, inap), atau `master` (kandang); tagihan juga lewat `logTagihan`.
+- `createData()` faskes dengan `lini_produk=hewan` memanggil `lpSiapkanHewan()` dalam transaksi yang sama: `ms_poli` VET POLI HEWAN, antrean H. Ditolak bila nomor faskes sudah punya poli.
 
 ## WA Blast & gateway WhatsApp
 
