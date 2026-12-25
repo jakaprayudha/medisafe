@@ -104,7 +104,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
           <input type="hidden" name="id">
           <div class="row g-3">
             <div class="col-md-8"><label class="form-label required">Klinik</label><select class="form-select" name="id_customer" required></select>
-              <div class="form-text" id="tgKontrakInfo"></div></div>
+              <div class="form-text" id="tgKontrakInfo"></div><div class="d-flex flex-wrap gap-1 mt-1" id="tgPaket"></div></div>
             <div class="col-md-4"><label class="form-label required">Tanggal invoice</label><input type="date" class="form-control" name="tanggal" required></div>
             <div class="col-md-4"><label class="form-label required">Periode mulai</label><input type="date" class="form-control" name="periode_mulai" required></div>
             <div class="col-md-4"><label class="form-label required">Periode akhir</label><input type="date" class="form-control" name="periode_akhir" required></div>
@@ -212,7 +212,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
       const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       const tambahHari = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDate() + n); return iso(d); };
       const ST = { draft: 'Draft', terbit: 'Belum dibayar', lunas: 'Lunas', batal: 'Batal' };
-      let data = [], klinik = [], setting = {}, tunda = null, statusSimpan = 'draft';
+      let data = [], klinik = [], hargaProduk = {}, setting = {}, tunda = null, statusSimpan = 'draft';
       const mTg = new bootstrap.Modal(document.getElementById('tgModal'));
       const mLunas = new bootstrap.Modal(document.getElementById('tgLunasModal'));
       const mSet = new bootstrap.Modal(document.getElementById('tgSetModal'));
@@ -273,6 +273,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         return api({ aksi: 'klinik' }).then(j => {
           if (!j.success) return;
           klinik = j.data;
+          hargaProduk = j.harga || {};
           const opsi = klinik.map(k => `<option value="${k.id_customer}">${esc(k.clinic_name)}</option>`).join('');
           $('#fKlinik').append(opsi);
           $('[name="id_customer"]').html('<option value="">-- pilih klinik --</option>' + opsi);
@@ -290,14 +291,42 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
       function isiDariKlinik(idc) {
         const k = klinik.find(x => String(x.id_customer) === String(idc));
         const f = $('#tgForm')[0];
-        if (!k) { $('#tgKontrakInfo').text(''); return; }
-        $('#tgKontrakInfo').html(`Kontrak: ${k.contract_end ? esc(tgl(k.contract_start)) + ' – ' + esc(tgl(k.contract_end)) : 'belum diisi'} · nilai ${+k.contract_amount ? rp(k.contract_amount) : '-'}`);
+        if (!k) { $('#tgKontrakInfo').text(''); $('#tgPaket').empty(); return; }
+        $('#tgKontrakInfo').html(`Produk: <b>${esc(k.produk || '-')}</b> · Kontrak: ${k.contract_end ? esc(tgl(k.contract_start)) + ' – ' + esc(tgl(k.contract_end)) : 'belum diisi'} · nilai ${+k.contract_amount ? rp(k.contract_amount) : '-'}`);
+        renderPaket(k);
         if (f.id.value) return;
         f.periode_mulai.value = k.usul_mulai;
         f.periode_akhir.value = k.usul_akhir;
         if (+k.contract_amount) f.jumlah.value = Math.round(+k.contract_amount);
         hitung();
       }
+
+      // paket harga produk (Produk & Harga) -> isi jumlah sesuai lama periode; perhitungan sama dengan phJumlahPeriode()
+      const PER = { bulan: '/bln', tahun: '/thn', sekali: 'sekali' };
+      function bulanPeriode() {
+        const f = $('#tgForm')[0];
+        if (!f.periode_mulai.value || !f.periode_akhir.value || f.periode_akhir.value < f.periode_mulai.value) return 1;
+        const a = new Date(f.periode_mulai.value + 'T00:00:00'), b = new Date(f.periode_akhir.value + 'T00:00:00');
+        b.setDate(b.getDate() + 1);
+        let bln = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()), hr = b.getDate() - a.getDate();
+        if (hr < 0) { bln--; hr += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+        return Math.max(1, Math.min(60, bln + (hr >= 15 ? 1 : 0)));
+      }
+      function renderPaket(k) {
+        const L = hargaProduk[k.lini] || [];
+        $('#tgPaket').html(L.length ? '<span class="small text-muted me-1">Pakai harga:</span>' + L.map(p => `<button type="button" class="btn btn-sm btn-outline-secondary py-0" data-paket="${p.id}" title="${esc(p.keterangan || '')}">${esc(p.nama_paket)} · ${rp(p.harga)} ${PER[p.periode] || ''}</button>`).join('')
+          : `<span class="small text-muted">Belum ada harga untuk produk ${esc(k.produk || '')} — atur di menu Produk &amp; Harga.</span>`);
+      }
+      $(document).on('click', '#tgPaket [data-paket]', function() {
+        const f = $('#tgForm')[0];
+        const k = klinik.find(x => String(x.id_customer) === String(f.id_customer.value)); if (!k) return;
+        const p = (hargaProduk[k.lini] || []).find(x => String(x.id) === this.dataset.paket); if (!p) return;
+        const bln = bulanPeriode();
+        f.jumlah.value = p.periode === 'bulan' ? Math.round(p.harga * bln) : p.periode === 'tahun' ? Math.round(p.harga * bln / 12) : Math.round(p.harga);
+        if (!f.uraian.value.trim()) f.uraian.value = `Langganan MediSafe ${k.produk} – Paket ${p.nama_paket}`.slice(0, 255);
+        hitung();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: p.periode === 'sekali' ? 'Jumlah diisi biaya sekali bayar' : `Jumlah diisi untuk ${bln} bulan`, showConfirmButton: false, timer: 2200 });
+      });
 
       function bukaForm(t) {
         const f = $('#tgForm')[0];
@@ -313,7 +342,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
           f.tanggal.value = hari;
           f.jatuh_tempo.value = tambahHari(hari, +setting.tagihan_jatuh_tempo || 14);
           f.ppn_persen.value = +setting.tagihan_ppn || 0;
-          $('#tgKontrakInfo').text('');
+          $('#tgKontrakInfo').text(''); $('#tgPaket').empty();
         }
         hitung();
         mTg.show();
