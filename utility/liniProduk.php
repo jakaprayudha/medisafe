@@ -4,6 +4,8 @@
  *   'klinik'  = Medisafe Klinik (default): menu admin lengkap.
  *   'praktik' = Medisafe Praktik, untuk praktik mandiri dokter: satu akun (admin = dokternya sendiri) dengan menu ringkas
  *               (module/admin/menu/menu-praktik.php).
+ *   'gigi'    = Medisafe Klinik Gigi: menu admin lengkap, RME poliklinik memakai RME Gigi (module/admin/rme_gigi.php:
+ *               odontogram kumulatif, pemeriksaan intraoral, DMF-T, rencana perawatan) — lihat utility/rmeGigi.php.
  *
  * Diatur superadmin di module/administrator/master-faskes:
  *   - saat faskes baru didaftarkan sebagai praktik mandiri, lpSiapkanPraktik() langsung membuat Poli Umum, data dokter,
@@ -15,10 +17,13 @@
 
 const LP_KLINIK = 'klinik';
 const LP_PRAKTIK = 'praktik';
+const LP_GIGI = 'gigi';
 const LP_DAFTAR = [
    LP_KLINIK => 'Klinik',
    LP_PRAKTIK => 'Praktik Mandiri Dokter',
+   LP_GIGI => 'Klinik Gigi',
 ];
+const LP_PESAN_GIGI = 'RME Gigi hanya tersedia untuk produk Klinik Gigi. Hubungi admin MediSafe untuk mengaktifkannya.';
 
 /** Poli & jadwal bawaan praktik mandiri. Kode 001 = poli umum (sama dengan kode poli BPJS). */
 const LP_POLI_KODE = '001';
@@ -43,7 +48,7 @@ function lpSiapkanKolom(mysqli $db): void
 
 function lpNormal(?string $v): string
 {
-   return $v === LP_PRAKTIK ? LP_PRAKTIK : LP_KLINIK;
+   return isset(LP_DAFTAR[(string) $v]) ? (string) $v : LP_KLINIK;
 }
 
 /** Lini produk faskes langsung dari database. null bila profil faskes belum ada. */
@@ -70,6 +75,52 @@ function praktikMandiri(?mysqli $db = null, ?int $idc = null): bool
    $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
    if (!$db instanceof mysqli || $idc <= 0) return false;
    return $cache[$idc] ??= lpBaca($db, $idc) === LP_PRAKTIK;
+}
+
+/** Apakah faskes ini produk Klinik Gigi (RME Gigi aktif)? Di-cache per request. */
+function klinikGigi(?mysqli $db = null, ?int $idc = null): bool
+{
+   static $cache = [];
+   $db ??= $GLOBALS['koneksi'] ?? null;
+   $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
+   if (!$db instanceof mysqli || $idc <= 0) return false;
+   return $cache[$idc] ??= lpBaca($db, $idc) === LP_GIGI;
+}
+
+/** Hentikan endpoint JSON RME Gigi bila faskes bukan Klinik Gigi. */
+function lpWajibGigiJson(mysqli $db, int $idc): void
+{
+   if (klinikGigi($db, $idc)) return;
+   if (!headers_sent()) {
+      http_response_code(403);
+      header('Content-Type: application/json; charset=utf-8');
+   }
+   echo json_encode(['status' => 'error', 'code' => 'BUKAN_KLINIK_GIGI', 'message' => LP_PESAN_GIGI], JSON_UNESCAPED_UNICODE);
+   exit;
+}
+
+/**
+ * Siapkan Klinik Gigi yang baru dibuat: Poli Gigi (kode 002 = poli gigi BPJS, antrean G). Dokter, jadwal & user diatur
+ * admin klinik seperti klinik biasa. Dipanggil di dalam transaksi pendaftaran faskes; melempar Exception bila gagal.
+ */
+function lpSiapkanGigi(mysqli $db, int $idc): array
+{
+   if ($idc <= 0) throw new RuntimeException('Faskes tidak valid.');
+   $st = $db->prepare("SELECT 1 FROM ms_poli WHERE id_customer = ? LIMIT 1");
+   $st->bind_param('i', $idc);
+   $st->execute();
+   $ada = (bool) $st->get_result()->fetch_row();
+   $st->close();
+   if ($ada) throw new RuntimeException("ID faskes $idc sudah memiliki data poli. Pendaftaran dibatalkan.");
+   $kode = '002';
+   $nama = 'POLI GIGI';
+   $antri = 'G';
+   $st = $db->prepare("INSERT INTO ms_poli (poli_code, poli_name, poli_queue, id_customer) VALUES (?, ?, ?, ?)");
+   $st->bind_param('sssi', $kode, $nama, $antri, $idc);
+   if (!$st->execute()) throw new RuntimeException('Simpan poli gagal: ' . $st->error);
+   $id = (int) $db->insert_id;
+   $st->close();
+   return ['id_poli' => $id, 'poli' => $nama];
 }
 
 /**

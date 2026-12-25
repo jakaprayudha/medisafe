@@ -1,6 +1,7 @@
 <?php
 /** Menu atas RME poliklinik (rme=a). Tampilan: menu_rme_tab.php. Menu baru cukup ditambahkan di $mtKelompok. */
 require_once __DIR__ . '/../../utility/jenisKlinik.php';
+require_once __DIR__ . '/../../utility/liniProduk.php';
 $roles = $_SESSION['roles'] ?? '';
 $mtRme = 'a';
 $mtJudul = 'Menu RME poliklinik';
@@ -33,4 +34,23 @@ $mtKelompok = [
       'form_dinkes_balita' => 'Dinkes Balita',
    ] + ($mtSelesai ? ['rawat_inap' => 'Rawat Inap'] : [])],
 ];
+// produk Klinik Gigi: RME Gigi di depan, odontogram lama diganti RME Gigi, menu non-gigi (USG, persalinan, imunisasi,
+// Dinkes balita) disembunyikan. Halaman-halaman itu tetap bisa dibuka lewat URL.
+if (klinikGigi()) {
+   $mtKelompok = [
+      ['Gigi', 'ti-dental', [
+         'rme_gigi' => 'RME Gigi',
+         'kunjungan' => 'Pemeriksaan Medis',
+         'riwayat' => 'Riwayat Pengobatan',
+         'rme_new' => 'View RME (Baru)',
+      ]],
+      ['Obat', 'ti-pill', [
+         'permintaan_farmasi' => 'Permintaan Farmasi',
+         'resep' => 'Resep Luar',
+      ]],
+      ['Penunjang', 'ti-microscope', ['penunjang' => 'Laboratorium']],
+      ['Tindakan', 'ti-activity', ['billing' => 'Tindakan'] + (klinikUtama() ? ['anestesi' => 'Anestesi', 'operasi' => 'Operasi'] : [])],
+      ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi'] + ($mtSelesai ? ['rawat_inap' => 'Rawat Inap'] : [])],
+   ];
+}
 require __DIR__ . '/menu_rme_tab.php';

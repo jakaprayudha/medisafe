@@ -1,6 +1,7 @@
 <?php
 /** Menu atas RME poliklinik B (rme=b). Tampilan: menu_rme_tab.php. Menu baru cukup ditambahkan di $mtKelompok. */
 require_once __DIR__ . '/../../utility/jenisKlinik.php';
+require_once __DIR__ . '/../../utility/liniProduk.php';
 $mtRme = 'b';
 $mtJudul = 'Menu RME poliklinik';
 $mtSelesai = false;
@@ -29,4 +30,18 @@ $mtKelompok = [
       'rawat_inap' => 'Rawat Inap',
    ]],
 ];
+// produk Klinik Gigi: lihat menu_rme.php
+if (klinikGigi()) {
+   $mtKelompok = [
+      ['Gigi', 'ti-dental', [
+         'rme_gigi' => 'RME Gigi',
+         'pemeriksaan_b' => 'Pemeriksaan Medis',
+         'riwayat' => 'Riwayat Pengobatan',
+      ]],
+      ['Obat', 'ti-pill', ['permintaan_farmasi' => 'Permintaan Farmasi', 'resep' => 'Resep Luar']],
+      ['Penunjang', 'ti-microscope', ['penunjang' => 'Penunjang Medis']],
+      ['Tindakan', 'ti-activity', ['billing' => 'Biaya'] + (klinikUtama() ? ['anestesi' => 'Anestesi', 'operasi' => 'Operasi'] : [])],
+      ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi', 'rawat_inap' => 'Rawat Inap']],
+   ];
+}
 require __DIR__ . '/menu_rme_tab.php';
