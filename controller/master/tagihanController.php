@@ -82,7 +82,9 @@ try {
          tgBalas($t ? ['success' => true, 'data' => $t] : ['success' => false, 'message' => 'Tagihan tidak ditemukan'], $t ? 200 : 404);
       }
       if ($aksi === 'klinik') {
-         $rows = kkBaris($koneksi, "SELECT sc.id_customer, sc.clinic_name, mf.contract_start, mf.contract_end, mf.contract_amount, mf.pic_name
+         require_once __DIR__ . '/../../utility/produkHarga.php';
+         lpSiapkanKolom($koneksi);
+         $rows = kkBaris($koneksi, "SELECT sc.id_customer, sc.clinic_name, sc.lini_produk, mf.contract_start, mf.contract_end, mf.contract_amount, mf.pic_name
             FROM setting_clinic sc LEFT JOIN ms_faskes mf ON mf.id_clinic = sc.id WHERE sc.status != 99 ORDER BY sc.clinic_name");
          $out = [];
          foreach ($rows as $x) {
@@ -93,9 +95,13 @@ try {
             $mulai = $akhir ? date('Y-m-d', strtotime($akhir . ' +1 day')) : date('Y-m-d');
             $x['usul_mulai'] = $mulai;
             $x['usul_akhir'] = date('Y-m-d', strtotime($mulai . " +$bln months -1 day"));
+            $x['lini'] = lpNormal($x['lini_produk'] ?? null);
+            $x['produk'] = phNama($x['lini']);
+            unset($x['lini_produk']);
             $out[$x['id_customer']] = $x;
          }
-         tgBalas(['success' => true, 'data' => array_values($out)]);
+         // paket harga aktif per produk (utility/produkHarga.php) untuk pilihan cepat jumlah tagihan
+         tgBalas(['success' => true, 'data' => array_values($out), 'harga' => phHargaSemua($koneksi, true)]);
       }
       if ($aksi === 'setting') {
          $s = kkSetting($koneksi);

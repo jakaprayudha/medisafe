@@ -48,6 +48,16 @@
          </a>
       </li>
       <li class="sidebar-item">
+         <a class="sidebar-link <?php if ($title == 'Produk & Harga') {
+                                    echo 'active';
+                                 } ?>"
+            href="module/administrator/produk"
+            aria-expanded="false">
+            <iconify-icon icon="mdi:package-variant-closed"></iconify-icon>
+            <span class="hide-menu">Produk &amp; Harga</span>
+         </a>
+      </li>
+      <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Tagihan Langganan') {
                                     echo 'active';
                                  } ?>"
