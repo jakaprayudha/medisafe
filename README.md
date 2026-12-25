@@ -202,7 +202,7 @@ Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice
 
 ## Praktik mandiri dokter
 
-Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)), atau `puskesmas` (lihat [Puskesmas](#puskesmas-lb1--unit-jejaring)).
+Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)), `puskesmas` (lihat [Puskesmas](#puskesmas-lb1--unit-jejaring)), atau `kecantikan` (lihat [Klinik Kecantikan](#klinik-kecantikan-rme-estetika--paket-treatment)).
 
 | Bagian | File |
 |---|---|
@@ -269,6 +269,31 @@ Unit jejaring:
 - `pkm_jejaring.poli` berisi nama poli (`ms_poli.poli_name`, karena `pasien_visit.id_poli` menyimpan nama poli). Poli harus aktif milik faskes itu dan hanya boleh dipakai satu unit. Filter `unit=induk` mengecualikan semua poli milik unit; `unit=<id>` hanya poli unit itu (ditolak bila unit belum punya poli).
 - Hapus unit tidak menghapus kunjungan. Simpan/ubah/hapus dicatat `logAktivitas` modul `master`.
 - `createData()` faskes dengan `lini_produk=puskesmas` memanggil `lpSiapkanPuskesmas()` dalam transaksi yang sama: POLI UMUM 001 (A), POLI GIGI 002 (G), POLI KIA 003 (K). Ditolak bila nomor faskes sudah punya poli. Ganti produk lewat kolom Produk tidak membuat poli.
+
+## Klinik Kecantikan (RME Estetika & paket treatment)
+
+Faskes dengan `setting_clinic.lini_produk = 'kecantikan'` memakai menu admin lengkap ditambah grup **Klinik Kecantikan** di sidebar (`module/admin/menu/menu-admin.php`, hanya bila `klinikKecantikan()`). Menu RME (`menu_rme.php` / `menu_rmeb.php`) diganti kelompok Estetika (RME Estetika, Pemeriksaan Medis, Riwayat, View RME), Obat, Penunjang, Tindakan (billing, plus anestesi/operasi bila klinik utama), dan Tindak Lanjut (edukasi, rawat inap); odontogram, ANC, dan imunisasi disembunyikan.
+
+| Bagian | File |
+|---|---|
+| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_KECANTIKAN`, `klinikKecantikan()`, `lpWajibKecantikanJson()` → 403 `BUKAN_KLINIK_KECANTIKAN`, `LP_POLI_KECANTIKAN`, `lpSiapkanKecantikan()`) |
+| Logika | `utility/kecantikan.php` (`KS_FITZPATRICK`, `KS_TIPE_KULIT`, `KS_KELUHAN`, `KS_AREA`, `KS_TEKS`, `KS_FOTO_*`, `ksPaketSimpan()`, `ksJualPaket()`, `ksBatalPaket()`, `ksPakaiSesi()`, `ksBatalSesi()`, `ksStatusPaket()`, `ksSimpanTreatment()`, `ksFotoUnggah()`, `ksFotoKirim()`, `ksRekapTerapis()`, `ksPaketSemua()`) |
+| Endpoint RME | `controller/visit/rmeEstetikaController.php` (peran dokter, perawat, bidan, admin). GET `aksi=data&no=` (treatment, riwayat, paket pasien, paket dijual, foto, daftar terapis, opsi) dan `aksi=foto&no=&id=` (stream gambar). POST `aksi=simpan_treatment\|jual_paket\|batal_paket\|pakai_sesi\|batal_sesi\|unggah_foto\|hapus_foto` |
+| Endpoint master & laporan | `controller/master/estPaketController.php` (admin saja). GET `aksi=paket`, `aksi=pasien&cari=&status=`, `aksi=terapis&bulan=YYYY-MM`; POST `aksi=simpan\|hapus` |
+| Halaman | `module/admin/rme_estetika.php?no=&rm=&rme=`, `module/admin/est_paket.php`, `module/admin/est_paket_pasien.php` |
+| Cetak | `module/admin/print/formulir_rme_estetika.php?no=` |
+| Foto | `uploads/estetika/` (gitignored kecuali `.gitkeep`), nama acak `est_<32hex>.<ext>` |
+| Migrasi | `20261226_klinik_kecantikan.sql` (`est_paket`, `est_paket_pasien`, `est_sesi`, `est_treatment`, `est_foto`; juga dibuat otomatis oleh `ksSiapkan()`) |
+
+Aturan data:
+- `est_treatment` satu baris per kunjungan (`UNIQUE id_customer, visit_ID`), isi form di kolom JSON `data`. Keluhan dan area hanya boleh nilai dari daftar `KS_KELUHAN` / `KS_AREA`; teks dibatasi panjangnya (`KS_TEKS`).
+- `est_paket_pasien` menyalin nama, jumlah sesi, dan harga dari master saat dijual, jadi mengubah master tidak mengubah paket yang sudah terjual. `kadaluarsa` = tanggal kunjungan pembelian + `masa_hari` (0 = tanpa batas). Status tampil dihitung `ksStatusPaket()`: batal, habis (`sisa_sesi=0`), kadaluarsa (dibanding tanggal kunjungan pemakaian), atau aktif.
+- Jual paket berharga > 0 menambah baris `pasien_billing` "Paket X (N sesi)" kategori `Lainnya` di kunjungan itu (dicatat `logTagihan`); ditolak bila kunjungan sudah lunas. Batal penjualan hanya bila belum ada sesi terpakai dan tagihan kunjungan pembelian belum lunas; baris tagihannya ikut dihapus.
+- Pakai sesi: `sisa_sesi = sisa_sesi - 1 WHERE sisa_sesi > 0` (atomik), satu paket sekali per kunjungan (`UNIQUE id_paket_pasien, visit_ID`). Batal sesi hanya untuk sesi yang dicatat di kunjungan yang sedang dibuka.
+- Foto dicek dengan finfo + `getimagesize` (JPG/PNG/WEBP, maks 10 MB) dan hanya dikirim lewat controller bila foto milik pasien kunjungan itu di faskes yang sama (lain pasien 404, lain faskes 403). Hapus foto hanya dari kunjungan tempat foto diunggah.
+- Rekap terapis per bulan: jumlah sesi paket, nilai sesi (harga paket ÷ jumlah sesi), dan jumlah catatan treatment per nama terapis; kunjungan batal tidak dihitung.
+- Kunjungan batal (`visit_status=99`) hanya bisa dilihat. Semua perubahan dicatat `logAktivitas` modul `klinis` (RME) atau `master` (paket).
+- `createData()` faskes dengan `lini_produk=kecantikan` memanggil `lpSiapkanKecantikan()` dalam transaksi yang sama: `ms_poli` EST POLI ESTETIKA, antrean E. Ditolak bila nomor faskes sudah punya poli.
 
 ## WA Blast & gateway WhatsApp
 

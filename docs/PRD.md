@@ -122,7 +122,7 @@ Lihat [README](../README.md#pembayaran-online-tagihan-langganan).
 
 ### Praktik mandiri dokter
 
-Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, `gigi`, atau `puskesmas`).
+Lini produk kedua setelah Klinik, untuk dokter yang praktik sendiri. Satu kode program; yang membedakan hanya kolom `setting_clinic.lini_produk` (`klinik`, `praktik`, `gigi`, `puskesmas`, atau `kecantikan`).
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
@@ -135,7 +135,7 @@ Aturan:
 - Praktik yang rekanan BPJS tetap bisa langsung melayani pasien umum. Untuk pasien BPJS, dokter perlu dipetakan dulu ke dokter BPJS di Integrasi BPJS.
 - Pendaftaran praktik dibatalkan bila nomor faskes baru ternyata sudah punya user, poli, atau dokter.
 
-Lini produk berikutnya (klinik kecantikan, klinik hewan, rumah sakit) belum dikerjakan.
+Lini produk berikutnya (klinik hewan, rumah sakit) belum dikerjakan.
 
 Lihat [README](../README.md#praktik-mandiri-dokter).
 
@@ -182,12 +182,38 @@ Belum dikerjakan (tahap berikutnya): kegiatan Posyandu (penimbangan, SKDN), lapo
 
 Lihat [README](../README.md#puskesmas-lb1--unit-jejaring).
 
+### Klinik Kecantikan (RME Estetika & paket treatment)
+
+Lini produk kelima. Faskes yang diset **Klinik Kecantikan** memakai menu klinik lengkap ditambah grup menu **Klinik Kecantikan**, dan menu RME-nya berganti ke versi estetika.
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftarkan / ganti ke Klinik Kecantikan | Superadmin > Data Faskes > Tambah (pilih **Kecantikan**) atau kolom **Produk** | Faskes baru langsung mendapat Poli Estetika (antrean E). Ganti produk hanya mengganti menu |
+| RME Estetika | RME Poliklinik > Estetika > RME Estetika | Tipe kulit Fitzpatrick (I–VI), tipe kulit, keluhan (jerawat, flek, melasma, kerutan, dll.) dan area (wajah, pipi, dahi, leher, dll.), tindakan, produk/dosis/nomor batch, reaksi/efek samping, saran perawatan di rumah, terapis/dokter, tanggal kontrol, catatan. Riwayat treatment kunjungan sebelumnya tampil di samping |
+| Foto before–after | RME Estetika > Foto before-after | Unggah foto JPG/PNG/WEBP (maks 10 MB) berjenis before/after/progres per area. Galeri seluruh kunjungan pasien, filter area, dan bandingkan dua foto berdampingan |
+| Paket treatment pasien | RME Estetika > Paket treatment pasien | Jual paket (otomatis masuk tagihan kunjungan), **Pakai 1 sesi** dengan nama terapis, riwayat sesi, batalkan sesi, batalkan penjualan. Status aktif / habis / kadaluarsa / batal |
+| Master paket | Klinik Kecantikan > Paket Treatment | Nama, jumlah sesi (1–100), harga, masa berlaku (hari; 0 = tanpa batas), keterangan, aktif/nonaktif. Jumlah terjual per paket |
+| Paket pasien & rekap terapis | Klinik Kecantikan > Paket Pasien & Terapis | Daftar sisa sesi semua pasien (cari, filter status). Rekap per bulan per terapis: sesi paket, nilai sesi, dan jumlah treatment, sebagai dasar hitung komisi |
+| Cetak | RME Estetika > Cetak | A4: kop klinik, identitas, catatan treatment, foto kunjungan itu (ditambah foto before terakhir sebagai pembanding), paket aktif, tanda tangan |
+
+Aturan:
+- Hanya dokter, perawat, bidan, dan admin faskes Klinik Kecantikan yang bisa membuka dan mengisi RME Estetika. Master paket dan laporan hanya untuk admin.
+- Paket tidak bisa dijual pada kunjungan yang sudah lunas. Penjualan hanya bisa dibatalkan bila belum ada sesi terpakai dan tagihannya belum dibayar; baris tagihan ikut terhapus.
+- Satu paket hanya bisa dipakai satu sesi per kunjungan. Paket yang habis atau kadaluarsa tidak bisa dipakai. Pembatalan sesi hanya dari kunjungan tempat sesi itu dicatat.
+- Mengubah harga atau jumlah sesi di master tidak mengubah paket yang sudah terjual. Paket yang pernah terjual tidak bisa dihapus, hanya dinonaktifkan.
+- Foto pasien tidak bisa dibuka lewat link langsung; hanya pengguna faskes itu yang bisa melihatnya. Foto hanya bisa dihapus dari kunjungan tempat foto diunggah.
+- Kunjungan yang dibatalkan hanya bisa dilihat. Semua simpan, ubah, dan hapus tercatat di log.
+
+Belum dikerjakan (tahap berikutnya): consent tindakan estetika dengan tanda tangan, stok produk per batch yang terhubung ke pemakaian, komisi terapis otomatis (sementara dari rekap), membership/poin pelanggan, booking online, dan pengingat kontrol lewat WhatsApp.
+
+Lihat [README](../README.md#klinik-kecantikan-rme-estetika--paket-treatment).
+
 ### WA Blast & gateway WhatsApp
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
 | Gateway WhatsApp | Superadmin > WA Blast > Pengaturan Gateway (juga di Kesehatan Klien) | Fonnte (Token), **Watzap** (API Key + Number Key atau `ALL`), Wablas, atau Webhook. Dipakai bersama oleh WA Blast, pengingat kontrak, dan kirim tagihan. Token tidak ditampilkan lagi setelah disimpan. Ada tombol kirim tes |
-| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, puskesmas, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
+| Kirim blast | Superadmin > WA Blast > Kirim Blast | Penerima: PIC faskes (filter semua, aktif, rekanan BPJS, klinik umum, praktik mandiri, klinik gigi, puskesmas, klinik kecantikan, kontrak aktif, kontrak habis) dan/atau nomor manual (satu per baris, nama opsional). Pesan dengan variabel `{nama}` dan `{klinik}`, pratinjau, kirim uji, dan perkiraan waktu selesai |
 | Riwayat & progres | Superadmin > WA Blast > Riwayat | Status per nomor (antri, terkirim, gagal + alasan), jeda, lanjutkan, batalkan, kirim ulang yang gagal |
 
 Aturan:
@@ -346,6 +372,7 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Klinik Kecantikan (25 Desember 2026): migrasi `20261226_klinik_kecantikan.sql` (tabel `est_paket`, `est_paket_pasien`, `est_sesi`, `est_treatment`, `est_foto`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Kecantikan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Pastikan folder `uploads/estetika/` di server bisa ditulis web server. Diuji secara lokal (validasi, jual/pakai/batal paket, kadaluarsa, habis, unggah dan akses foto lintas pasien/faskes, kunjungan batal, rekap terapis, cetak); belum diuji di HP dan oleh klinik kecantikan sungguhan.
 - Puskesmas (25 Desember 2026): migrasi `20261225c_puskesmas.sql` (tabel `pkm_jejaring`) sudah dijalankan di produksi. Belum ada faskes berproduk Puskesmas (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Faskes lama yang diganti ke Puskesmas tidak dibuatkan poli otomatis. LB1 diuji secara lokal dengan data buatan yang dihitung manual (neonatus, kasus lama dari awal tahun, kasus tahun lalu jadi baru, diagnosis sekunder, data pasien tidak lengkap, kunjungan batal, filter induk/Pustu); belum dicocokkan dengan LB1 manual puskesmas sungguhan.
 - Klinik Gigi & RME Gigi (25 Desember 2026): migrasi `20261225b_rme_gigi.sql` (tabel `gigi_status`, `gigi_pemeriksaan`, `gigi_rencana`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Gigi (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, odontogram dua kunjungan, DMF, rencana → tagihan, cetak, interaksi di browser headless); belum diuji di HP dan oleh dokter gigi di lapangan.
   - Celah lama yang ditemukan, belum diperbaiki: `module/admin/print/get_sp_gigi.php` menyisipkan parameter `no` dan `rm` langsung ke query SQL.
