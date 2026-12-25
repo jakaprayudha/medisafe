@@ -110,6 +110,20 @@
          </ul>
       </li>
       <?php endif; ?>
+      <?php if (function_exists('klinikHewan') && klinikHewan()): // produk Klinik Hewan (utility/liniProduk.php) ?>
+      <li class="sidebar-item has-sub">
+         <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
+            <iconify-icon icon="mdi:paw"></iconify-icon>
+            <span class="hide-menu">Klinik Hewan</span>
+            <i class="ti ti-chevron-down arrow"></i>
+         </a>
+         <ul class="collapse-menu">
+            <li><a href="module/admin/hw_pasien">Pemilik &amp; Hewan</a></li>
+            <li><a href="module/admin/hw_vaksin">Pengingat Vaksin</a></li>
+            <li><a href="module/admin/hw_penitipan">Kandang &amp; Penitipan</a></li>
+         </ul>
+      </li>
+      <?php endif; ?>
       <?php if (function_exists('puskesmas') && puskesmas()): // produk Puskesmas (utility/liniProduk.php) ?>
       <li class="sidebar-item has-sub">
          <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
