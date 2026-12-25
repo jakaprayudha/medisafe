@@ -12,7 +12,7 @@ $no = trim((string) ($_GET['no'] ?? ''));
 $rm = trim((string) ($_GET['rm'] ?? ''));
 $rme = (string) ($_GET['rme'] ?? 'a');
 $h = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
-$gigiAktif = klinikGigi($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
+$gigiAktif = rmeGigiAktif($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
 $baris = [
    'Rahang atas — gigi tetap' => [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28],
    'Rahang atas — gigi susu' => [55, 54, 53, 52, 51, 61, 62, 63, 64, 65],

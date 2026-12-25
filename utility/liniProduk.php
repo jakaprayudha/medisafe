@@ -6,6 +6,8 @@
  *               (module/admin/menu/menu-praktik.php).
  *   'gigi'    = Medisafe Klinik Gigi: menu admin lengkap, RME poliklinik memakai RME Gigi (module/admin/rme_gigi.php:
  *               odontogram kumulatif, pemeriksaan intraoral, DMF-T, rencana perawatan) — lihat utility/rmeGigi.php.
+ *   'puskesmas' = Medisafe Puskesmas: menu admin lengkap + grup Puskesmas (Laporan LB1, Unit Jejaring — utility/puskesmas.php);
+ *               RME poliklinik memakai RME Gigi menggantikan odontogram lama (untuk poli gigi).
  *
  * Diatur superadmin di module/administrator/master-faskes:
  *   - saat faskes baru didaftarkan sebagai praktik mandiri, lpSiapkanPraktik() langsung membuat Poli Umum, data dokter,
@@ -18,12 +20,17 @@
 const LP_KLINIK = 'klinik';
 const LP_PRAKTIK = 'praktik';
 const LP_GIGI = 'gigi';
+const LP_PUSKESMAS = 'puskesmas';
 const LP_DAFTAR = [
    LP_KLINIK => 'Klinik',
    LP_PRAKTIK => 'Praktik Mandiri Dokter',
    LP_GIGI => 'Klinik Gigi',
+   LP_PUSKESMAS => 'Puskesmas',
 ];
-const LP_PESAN_GIGI = 'RME Gigi hanya tersedia untuk produk Klinik Gigi. Hubungi admin MediSafe untuk mengaktifkannya.';
+const LP_PESAN_GIGI = 'RME Gigi hanya tersedia untuk produk Klinik Gigi dan Puskesmas. Hubungi admin MediSafe untuk mengaktifkannya.';
+const LP_PESAN_PUSKESMAS = 'Fitur ini hanya tersedia untuk produk Puskesmas. Hubungi admin MediSafe untuk mengaktifkannya.';
+/** Poli bawaan Puskesmas baru: [kode (= kode poli BPJS), nama, huruf antrean]. Poli lain (KB, imunisasi, lansia, MTBS) ditambah admin. */
+const LP_POLI_PUSKESMAS = [['001', 'POLI UMUM', 'A'], ['002', 'POLI GIGI', 'G'], ['003', 'POLI KIA', 'K']];
 
 /** Poli & jadwal bawaan praktik mandiri. Kode 001 = poli umum (sama dengan kode poli BPJS). */
 const LP_POLI_KODE = '001';
@@ -87,10 +94,38 @@ function klinikGigi(?mysqli $db = null, ?int $idc = null): bool
    return $cache[$idc] ??= lpBaca($db, $idc) === LP_GIGI;
 }
 
-/** Hentikan endpoint JSON RME Gigi bila faskes bukan Klinik Gigi. */
+/** Apakah faskes ini Puskesmas? Di-cache per request. */
+function puskesmas(?mysqli $db = null, ?int $idc = null): bool
+{
+   static $cache = [];
+   $db ??= $GLOBALS['koneksi'] ?? null;
+   $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
+   if (!$db instanceof mysqli || $idc <= 0) return false;
+   return $cache[$idc] ??= lpBaca($db, $idc) === LP_PUSKESMAS;
+}
+
+/** RME Gigi boleh dipakai: Klinik Gigi dan Puskesmas (poli gigi). */
+function rmeGigiAktif(?mysqli $db = null, ?int $idc = null): bool
+{
+   return klinikGigi($db, $idc) || puskesmas($db, $idc);
+}
+
+/** Hentikan endpoint JSON khusus Puskesmas bila faskes bukan Puskesmas. */
+function lpWajibPuskesmasJson(mysqli $db, int $idc): void
+{
+   if (puskesmas($db, $idc)) return;
+   if (!headers_sent()) {
+      http_response_code(403);
+      header('Content-Type: application/json; charset=utf-8');
+   }
+   echo json_encode(['status' => 'error', 'code' => 'BUKAN_PUSKESMAS', 'message' => LP_PESAN_PUSKESMAS], JSON_UNESCAPED_UNICODE);
+   exit;
+}
+
+/** Hentikan endpoint JSON RME Gigi bila faskes bukan Klinik Gigi / Puskesmas. */
 function lpWajibGigiJson(mysqli $db, int $idc): void
 {
-   if (klinikGigi($db, $idc)) return;
+   if (rmeGigiAktif($db, $idc)) return;
    if (!headers_sent()) {
       http_response_code(403);
       header('Content-Type: application/json; charset=utf-8');
@@ -121,6 +156,27 @@ function lpSiapkanGigi(mysqli $db, int $idc): array
    $id = (int) $db->insert_id;
    $st->close();
    return ['id_poli' => $id, 'poli' => $nama];
+}
+
+/** Siapkan Puskesmas baru: Poli Umum, Gigi, KIA (LP_POLI_PUSKESMAS). Ditolak bila nomor faskes sudah punya poli. */
+function lpSiapkanPuskesmas(mysqli $db, int $idc): array
+{
+   if ($idc <= 0) throw new RuntimeException('Faskes tidak valid.');
+   $st = $db->prepare("SELECT 1 FROM ms_poli WHERE id_customer = ? LIMIT 1");
+   $st->bind_param('i', $idc);
+   $st->execute();
+   $ada = (bool) $st->get_result()->fetch_row();
+   $st->close();
+   if ($ada) throw new RuntimeException("ID faskes $idc sudah memiliki data poli. Pendaftaran dibatalkan.");
+   $st = $db->prepare("INSERT INTO ms_poli (poli_code, poli_name, poli_queue, id_customer) VALUES (?, ?, ?, ?)");
+   $nama = [];
+   foreach (LP_POLI_PUSKESMAS as [$kode, $poli, $antri]) {
+      $st->bind_param('sssi', $kode, $poli, $antri, $idc);
+      if (!$st->execute()) throw new RuntimeException('Simpan poli gagal: ' . $st->error);
+      $nama[] = $poli;
+   }
+   $st->close();
+   return ['poli' => $nama];
 }
 
 /**

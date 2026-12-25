@@ -14,7 +14,7 @@ $pencetak = (string) ($_SESSION['fullname'] ?? '');
 session_write_close();
 $no = trim((string) ($_GET['no'] ?? ''));
 if ($idc <= 0) { http_response_code(401); exit('Sesi berakhir, silakan login ulang.'); }
-if (!klinikGigi($koneksi, $idc)) { http_response_code(403); exit(LP_PESAN_GIGI); }
+if (!rmeGigiAktif($koneksi, $idc)) { http_response_code(403); exit(LP_PESAN_GIGI); }
 if ($no === '') { http_response_code(422); exit('Parameter kunjungan tidak lengkap.'); }
 $h = fn($v) => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
 

@@ -83,7 +83,7 @@ function wbDaftarFaskes(mysqli $k): array
          'nomor' => kkNomorWa((string) ($r['pic_phone'] ?? '')),
          'aktif' => (string) $r['status'] !== '0',
          'bpjs' => (int) $r['layanan_bpjs'] === 1,
-         'lini' => in_array($r['lini_produk'] ?? '', ['praktik', 'gigi'], true) ? $r['lini_produk'] : 'klinik',
+         'lini' => in_array($r['lini_produk'] ?? '', ['praktik', 'gigi', 'puskesmas'], true) ? $r['lini_produk'] : 'klinik',
          'kontrak' => $kontrak,
       ];
    }

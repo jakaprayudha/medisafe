@@ -44,4 +44,8 @@ if (klinikGigi()) {
       ['Tindak Lanjut', 'ti-clipboard-check', ['edukasi_pasien' => 'Edukasi', 'rawat_inap' => 'Rawat Inap']],
    ];
 }
+// produk Puskesmas: RME Gigi untuk poli gigi (lihat menu_rme.php)
+if (puskesmas()) {
+   $mtKelompok[0][2] = ['pemeriksaan_b' => 'Pemeriksaan Medis', 'rme_gigi' => 'RME Gigi', 'riwayat' => 'Riwayat Pengobatan'];
+}
 require __DIR__ . '/menu_rme_tab.php';
