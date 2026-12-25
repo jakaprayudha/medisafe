@@ -202,7 +202,7 @@ Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice
 
 ## Praktik mandiri dokter
 
-Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), atau `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)).
+Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu admin lengkap), `praktik` (menu ringkas untuk dokter yang praktik sendiri), `gigi` (lihat [Klinik Gigi & RME Gigi](#klinik-gigi--rme-gigi)), atau `puskesmas` (lihat [Puskesmas](#puskesmas-lb1--unit-jejaring)).
 
 | Bagian | File |
 |---|---|
@@ -219,11 +219,11 @@ Lini produk per faskes di `setting_clinic.lini_produk`: `klinik` (bawaan, menu a
 
 ## Klinik Gigi & RME Gigi
 
-Faskes dengan `setting_clinic.lini_produk = 'gigi'` memakai menu RME versi gigi. Klinik lain tidak berubah.
+Faskes dengan `setting_clinic.lini_produk = 'gigi'` memakai menu RME versi gigi. Puskesmas juga boleh memakai RME Gigi (`rmeGigiAktif()` = gigi atau puskesmas) untuk poli giginya. Klinik lain tidak berubah.
 
 | Bagian | File |
 |---|---|
-| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_GIGI`, `klinikGigi()`, `lpWajibGigiJson()` → 403 `BUKAN_KLINIK_GIGI`, `lpSiapkanGigi()`) |
+| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_GIGI`, `klinikGigi()`, `rmeGigiAktif()`, `lpWajibGigiJson()` → 403 `BUKAN_KLINIK_GIGI`, `lpSiapkanGigi()`) |
 | Logika RME Gigi | `utility/rmeGigi.php` (`RG_KODE`, `RG_PERMUKAAN`, `RG_PERIKSA*`, `rgStatusTerkini()`, `rgDmf()`, `rgSimpanGigi()`, `rgSimpanPeriksa()`, `rgRencanaTambah()`, `rgRencanaSelesai()`) |
 | Endpoint | `controller/visit/rmeGigiController.php` (peran dokter, perawat, bidan, admin) |
 | Halaman | `module/admin/rme_gigi.php?no=&rm=&rme=` |
@@ -244,6 +244,31 @@ Aturan data:
 - Hapus rencana hanya untuk rencana yang dibuat di kunjungan ini dan belum selesai; rencana lama dibatalkan. Kunjungan batal (`visit_status=99`) hanya bisa dilihat.
 - Pemetaan posisi gambar → huruf permukaan: kuadran kanan pasien tampil di kiri gambar, mesial menghadap garis tengah, bukal di sisi luar (atas untuk rahang atas).
 - `createData()` faskes dengan `lini_produk=gigi` memanggil `lpSiapkanGigi()` dalam transaksi yang sama: `ms_poli` 002 POLI GIGI, antrean G. Ditolak bila nomor faskes itu sudah punya poli.
+
+## Puskesmas (LB1 & unit jejaring)
+
+Faskes dengan `setting_clinic.lini_produk = 'puskesmas'` memakai menu admin lengkap ditambah grup **Puskesmas** di sidebar (`module/admin/menu/menu-admin.php`, hanya bila `puskesmas()`).
+
+| Bagian | File |
+|---|---|
+| Lini, gerbang, penyiapan | `utility/liniProduk.php` (`LP_PUSKESMAS`, `puskesmas()`, `lpWajibPuskesmasJson()` → 403 `BUKAN_PUSKESMAS`, `LP_POLI_PUSKESMAS`, `lpSiapkanPuskesmas()`) |
+| Logika LB1 & jejaring | `utility/puskesmas.php` (`PJ_JENIS`, `pjDaftar()`, `pjSimpan()`, `pjHapus()`, `LB1_UMUR`, `lb1Umur()`, `lb1Kode()`, `lb1Laporan()`) |
+| Endpoint LB1 | `controller/report/lb1Controller.php` (GET `format=json\|excel\|print`, `bulan=YYYY-MM`, `unit=''\|induk\|<id>`, `jenis=semua\|utama`, `kelompok=kode\|kategori`; admin saja) |
+| Endpoint jejaring | `controller/master/jejaringController.php` (GET daftar + poli; POST `aksi=simpan\|hapus`; admin saja) |
+| Halaman | `module/admin/rpt_lb1.php`, `module/admin/pkm_jejaring.php` |
+| Menu RME | `menu_rme.php` / `menu_rmeb.php`: bila `puskesmas()`, odontogram lama diganti `rme_gigi`; menu lain tetap |
+| Migrasi | `20261225c_puskesmas.sql` (`pkm_jejaring`; juga dibuat otomatis oleh `pjSiapkan()`) |
+
+LB1:
+- Sumber: `pasien_visit.diagnosa` (utama) dan `diagnosa_sekunder` (teks dipisah koma) bila `jenis=semua`; kunjungan `visit_status=99` tidak dihitung. Kode divalidasi pola ICD-10 dan dinormalkan huruf besar.
+- Kasus baru/lama dihitung dari riwayat (tidak ada field di form): kunjungan dibaca urut dari 1 Januari tahun laporan sampai akhir bulan; kasus **baru** bila pasien belum pernah punya kategori ICD 3 karakter yang sama pada tahun itu. Status ditentukan sekali per kategori per kunjungan (J06.0 dan J06.9 di kunjungan yang sama sama-sama baru). Riwayat dihitung lintas unit, filter unit hanya membatasi kunjungan bulan laporan.
+- Golongan umur dari `ms_patient.patient_datebirth` terhadap tanggal kunjungan: 0–7 hr, 8–28 hr, 1–11 bl, 1–4, 5–9, 10–14, 15–19, 20–44, 45–54, 55–59, 60–69, ≥70 th. Kolom umur hanya untuk kasus baru dengan jenis kelamin dan tanggal lahir diketahui; sisanya tetap masuk jumlah (`X`, `umur_x`) dan dilaporkan di ringkasan `tanpa_umur` / `tanpa_jk`.
+- Nama penyakit dari `icd_10` lewat `dgNama()` (`controller/report/topDiagnosisService.php`). Excel memakai `XlsxRingan` (header satu baris "umur L/P").
+
+Unit jejaring:
+- `pkm_jejaring.poli` berisi nama poli (`ms_poli.poli_name`, karena `pasien_visit.id_poli` menyimpan nama poli). Poli harus aktif milik faskes itu dan hanya boleh dipakai satu unit. Filter `unit=induk` mengecualikan semua poli milik unit; `unit=<id>` hanya poli unit itu (ditolak bila unit belum punya poli).
+- Hapus unit tidak menghapus kunjungan. Simpan/ubah/hapus dicatat `logAktivitas` modul `master`.
+- `createData()` faskes dengan `lini_produk=puskesmas` memanggil `lpSiapkanPuskesmas()` dalam transaksi yang sama: POLI UMUM 001 (A), POLI GIGI 002 (G), POLI KIA 003 (K). Ditolak bila nomor faskes sudah punya poli. Ganti produk lewat kolom Produk tidak membuat poli.
 
 ## WA Blast & gateway WhatsApp
 
