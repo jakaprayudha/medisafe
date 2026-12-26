@@ -18,6 +18,8 @@ $aksesMenu = amUserLogin($koneksi);
 // praktik mandiri dokter (setting_clinic.lini_produk = 'praktik'): admin memakai menu ringkas
 require_once __DIR__ . '/../../utility/liniProduk.php';
 $praktikMandiri = praktikMandiri($koneksi, (int) $id_customer);
+// menu di luar cakupan produk disembunyikan per item lewat lpMenu() (LP_MENU_TANPA); menu BPJS ikut cakupan produk juga
+if (!lpMenu('bpjs', $koneksi, (int) $id_customer)) $layananBpjs = false;
 ?>
 <!-- Sidebar Start -->
 <aside class="left-sidebar">

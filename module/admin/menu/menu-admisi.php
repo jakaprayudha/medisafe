@@ -17,6 +17,7 @@
            <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
            <span class="hide-menu">Aktivitas</span>
         </li>
+        <?php if (lpMenu('pasien_umum')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Registrasi Pasien Baru' or $title == 'Pasien Details') {
                                        echo 'active';
@@ -27,6 +28,7 @@
               <span class="hide-menu">Data Pasien</span>
            </a>
         </li>
+        <?php endif; ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Registrasi Polilklinik' or $title == 'Pendaftaran Pasien' or $title == 'List Pasien' and $_GET['type'] == 'Poliklinik') {
                                        echo 'active';
@@ -67,6 +69,7 @@
               <span class="hide-menu">UGD</span>
            </a>
         </li> -->
+        <?php if (lpMenu('ranap')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Registrasi Rawat Inap' or $title == 'Permintaan Pasien Rawat Inap') {
                                        echo 'active';
@@ -77,6 +80,7 @@
               <span class="hide-menu">Rawat Inap</span>
            </a>
         </li>
+        <?php endif; ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Counter Admisi') {
                                        echo 'active';
@@ -87,6 +91,7 @@
               <span class="hide-menu">Display Antrean</span>
            </a>
         </li>
+        <?php if (lpMenu('ranap')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Status Pulang Ranap') {
                                        echo 'active';
@@ -97,6 +102,7 @@
               <span class="hide-menu">Status Pulang Ranap</span>
            </a>
         </li>
+        <?php endif; ?>
 
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Display Tiket') {
@@ -118,6 +124,7 @@
               <span class="hide-menu">Panggilan</span>
            </a>
         </li>
+        <?php if (lpMenu('surat_medis')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Surat') {
                                        echo 'active';
@@ -128,6 +135,7 @@
               <span class="hide-menu">Surat</span>
            </a>
         </li>
+        <?php endif; ?>
         <!-- <li class="nav-small-cap">
            <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
            <span class="hide-menu">Daftar/Layanan (Pcare)</span>
@@ -186,5 +194,6 @@
               <span class="hide-menu">MCU</span>
            </a>
         </li> -->
+        <?php require __DIR__ . '/menu-lini.php'; // menu khusus lini produk (Klinik Hewan) ?>
      </ul>
   </nav>

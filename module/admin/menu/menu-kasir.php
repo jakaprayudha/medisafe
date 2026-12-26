@@ -57,5 +57,6 @@
               <span class="hide-menu">Pengeluaran</span>
            </a>
         </li> -->
+        <?php require __DIR__ . '/menu-lini.php'; // menu khusus lini produk (Klinik Hewan) ?>
      </ul>
   </nav>

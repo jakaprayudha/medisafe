@@ -23,11 +23,11 @@
             <li><a href="module/admin/poli">Poliklinik</a></li>
             <li><a href="module/admin/display">Display</a></li>
             <li><a href="module/admin/provider">Jenis Bayar</a></li>
-            <li><a href="module/admin/room">Kamar Rawat Inap</a></li>
+            <?php if (lpMenu('ranap')): ?><li><a href="module/admin/room">Kamar Rawat Inap</a></li><?php endif; ?>
             <li><a href="module/admin/doctor">Dokter</a></li>
             <?php if (!($layananBpjs ?? true)): ?><li><a href="module/admin/jadwal_dokter">Jadwal Dokter</a></li><?php endif; ?>
             <li><a href="module/admin/nurse">Tenaga Kesehatan</a></li>
-            <li><a href="module/admin/patient">Pasien</a></li>
+            <?php if (lpMenu('pasien_umum')): ?><li><a href="module/admin/patient">Pasien</a></li><?php endif; ?>
             <li><a href="module/admin/pharmacy">Farmasi</a></li>
             <li><a href="module/admin/tarif">Tarif</a></li>
             <li><a href="module/admin/user">User</a></li>
@@ -65,7 +65,7 @@
          <ul class="collapse-menu">
             <?php if ($layananBpjs ?? true): ?><li><a href="module/admin/setting_bpjs">Integrasi BPJS</a></li>
             <li><a href="module/admin/bpjs_status">Status Koneksi BPJS</a></li><?php endif; ?>
-            <li><a href="module/admin/setting_satusehat">Integrasi Satu Sehat</a></li>
+            <?php if (lpMenu('satusehat')): ?><li><a href="module/admin/setting_satusehat">Integrasi Satu Sehat</a></li><?php endif; ?>
             <li><a href="module/admin/setting_faskes">Faskes</a></li>
             <li><a href="module/admin/setting_margin">Margin Farmasi</a></li>
             <li><a href="module/admin/setting_surat">Penomoran Surat</a></li>
@@ -85,9 +85,9 @@
          <ul class="collapse-menu">
             <li><a href="module/admin/rpt_appointment">Appointment</a></li>
             <li><a href="module/admin/rpt_kunjungan_detail">Detail Kunjungan</a></li>
-            <li><a href="module/admin/rpt_diagnosis">Diagnosis ICD-10</a></li>
-            <li><a href="module/admin/rpt_ranap">Rawat Inap</a></li>
-            <li><a href="module/admin/rpt_rujukan">Rujukan</a></li>
+            <?php if (lpMenu('icd')): ?><li><a href="module/admin/rpt_diagnosis">Diagnosis ICD-10</a></li><?php endif; ?>
+            <?php if (lpMenu('ranap')): ?><li><a href="module/admin/rpt_ranap">Rawat Inap</a></li><?php endif; ?>
+            <?php if (lpMenu('rujukan')): ?><li><a href="module/admin/rpt_rujukan">Rujukan</a></li><?php endif; ?>
             <li><a href="module/admin/rpt_prosedur">Tindakan (Prosedur)</a></li>
             <li><a href="module/admin/rpt_farmasi">Farmasi (Stok)</a></li>
             <li><a href="module/admin/rpt_resep">Pelayanan Resep</a></li>
@@ -138,6 +138,7 @@
       </li>
       <?php endif; ?>
 
+      <?php if (lpMenu('satusehat')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Satu Sehat') {
                                     echo 'active';
@@ -148,6 +149,7 @@
             <span class="hide-menu">Monitoring Satu Sehat</span>
          </a>
       </li>
+      <?php endif; ?>
       <?php if ($layananBpjs ?? true): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Antrean Online') {
@@ -171,6 +173,7 @@
       </li>
       <?php endif; ?>
 
+      <?php if (lpMenu('dinkes')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Monitoring Dinkes') {
                                     echo 'active';
@@ -181,7 +184,9 @@
             <span class="hide-menu">Monitoring Dinkes</span>
          </a>
       </li>
+      <?php endif; ?>
 
+      <?php if (lpMenu('satusehat')): // IDSH = identitas Satu Sehat ?>
       <li class="sidebar-item has-sub">
          <a href="javascript:void(0)" class="sidebar-link" onclick="toggleSidebarMenu(this)">
             <iconify-icon icon="solar:folder-bold"></iconify-icon>
@@ -195,6 +200,7 @@
             <li><a href="module/admin/monitoring-visit">RME Visit Pasien</a></li>
          </ul>
       </li>
+      <?php endif; ?>
 
       <li class="sidebar-item">
          <a class="sidebar-link" href="module/admin/signature" aria-expanded="false">
@@ -230,6 +236,7 @@
          <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
          <span class="hide-menu">Admisi</span>
       </li>
+      <?php if (lpMenu('pasien_umum')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Registrasi Pasien Baru' or $title == 'Pasien Details') {
                                     echo 'active';
@@ -240,6 +247,7 @@
             <span class="hide-menu">Data Pasien</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Registrasi Polilklinik' or $title == 'Pendaftaran Pasien' or $title == 'List Pasien' and $_GET['type'] == 'Poliklinik') {
                                     echo 'active';
@@ -262,6 +270,7 @@
          </a>
       </li>
       <?php endif; ?>
+      <?php if (lpMenu('ranap')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Registrasi Rawat Inap' or $title == 'Permintaan Pasien Rawat Inap') {
                                     echo 'active';
@@ -272,6 +281,7 @@
             <span class="hide-menu">Rawat Inap</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Counter Admisi') {
                                     echo 'active';
@@ -289,6 +299,7 @@
             <span class="hide-menu">Ambil Antrean</span>
          </a>
       </li>
+      <?php if (lpMenu('ranap')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Status Pulang Ranap') {
                                     echo 'active';
@@ -299,6 +310,8 @@
             <span class="hide-menu">Status Pulang Ranap</span>
          </a>
       </li>
+      <?php endif; ?>
+      <?php if (lpMenu('surat_medis')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Surat') {
                                     echo 'active';
@@ -309,6 +322,7 @@
             <span class="hide-menu">Surat</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'eKYC TTE') {
                                     echo 'active';
@@ -334,6 +348,7 @@
          </a>
       </li>
 
+      <?php if (lpMenu('ranap')): ?>
       <li class="sidebar-item">
          <a class="sidebar-link <?php if ($title == 'Pemeriksaan Rawat Inap' or (isset($_GET['rme']) && $_GET['rme'] == 'c')) {
                                     echo 'active';
@@ -344,6 +359,7 @@
             <span class="hide-menu">Rawat Inap</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="nav-small-cap">
          <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
          <span class="hide-menu">Farmasi</span>
@@ -398,6 +414,7 @@
             <span class="hide-menu">Display Farmasi</span>
          </a>
       </li>
+      <?php if (lpMenu('lab')): ?>
       <li class="nav-small-cap">
          <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
          <span class="hide-menu">Laboratorium</span>
@@ -412,6 +429,7 @@
             <span class="hide-menu">Permintaan Pemeriksaan</span>
          </a>
       </li>
+      <?php endif; ?>
       <li class="nav-small-cap">
          <iconify-icon icon="solar:menu-dots-linear" class="nav-small-cap-icon fs-4"></iconify-icon>
          <span class="hide-menu">Kasir</span>
