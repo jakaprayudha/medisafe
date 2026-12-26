@@ -274,6 +274,27 @@ Aturan:
 
 Lihat [README](../README.md#wa-blast--gateway-whatsapp).
 
+### Menu sesuai produk
+
+Sidebar setiap peran (admin, pendaftaran, dokter, perawat/bidan, kasir, dan user yang menunya dipilih admin) hanya menampilkan menu yang masuk cakupan produk faskes.
+
+| Produk | Menu yang tidak ditampilkan | Menu tambahan |
+|---|---|---|
+| Klinik, Puskesmas | – | Puskesmas: Laporan LB1, Unit Jejaring |
+| Praktik Mandiri Dokter | Rawat inap, UGD | Menu ringkas praktik (admin) |
+| Klinik Gigi | Rawat inap, UGD, Laboratorium | – |
+| Klinik Kecantikan | Rawat inap, UGD, Laboratorium, BPJS / MobileJKN / antrean online, Laporan Rujukan | Paket Treatment, Paket Pasien & Terapis (admin) |
+| Klinik Hewan | Rawat inap manusia, UGD, BPJS, Satu Sehat (integrasi, monitoring, IDSH), Monitoring Dinkes, Laporan Rujukan & ICD-10, Surat Sakit / Surat, Data Pasien manusia | Pemilik & Hewan, Pengingat Vaksin (admin, pendaftaran, dokter, perawat/bidan), Kandang & Penitipan (ditambah kasir) |
+
+Aturan:
+- Klinik Hewan tetap punya Laboratorium. Rawat inap hewan memakai Kandang & Penitipan.
+- Klinik Kecantikan tidak menampilkan menu BPJS walaupun faskesnya rekanan BPJS, karena perawatan estetika tidak ditanggung BPJS.
+- Di halaman User, admin hanya bisa memilih menu yang masuk cakupan produk.
+- Hanya merapikan menu: halaman tetap bisa dibuka lewat alamat langsung, dan hak akses tetap diperiksa seperti biasa.
+- Cara melihatnya: superadmin membuka faskes demo produk lewat Produk & Harga > Buka aplikasi.
+
+Lihat [README](../README.md#menu-per-lini-produk).
+
 ### Hak akses menu per user
 
 | Fitur | Tempat | Catatan |
@@ -284,6 +305,7 @@ Lihat [README](../README.md#wa-blast--gateway-whatsapp).
 
 Batasan:
 - Tidak berlaku untuk akun admin (agar tidak terkunci) dan Console Antrean.
+- Menu di luar cakupan produk faskes (lihat Menu sesuai produk) tidak ditawarkan.
 - Menu khusus admin (User, Pengaturan, Log, Monitoring) tidak bisa diberikan ke peran lain. RME Dokter hanya untuk dokter; Surat Sakit untuk dokter, perawat, dan bidan; pengelolaan HRD untuk peran HRD. Menu BPJS hanya ditawarkan di faskes rekanan BPJS.
 - Tetap bisa dibuka semua user: Status Koneksi BPJS dan Absensi & Cuti Saya (ada di navbar), serta halaman Display antrean.
 - Halaman turunan (mis. detail pasien) dan API masih mengikuti peran, bukan pilihan menu ini.
@@ -422,6 +444,8 @@ Urutan sesuai prioritas yang disarankan.
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
 - Produk & harga (26 Desember 2026): migrasi `20261228_produk_harga.sql` (tabel `produk_harga`) sudah dijalankan di produksi; belum ada paket harga, isi lewat Superadmin > Produk & Harga. Diuji secara lokal (akses, validasi harga, paket ganda, jumlah faskes per produk termasuk baris ganda dan faskes terhapus, data harga di form tagihan); tombol "Pakai harga" belum dicoba langsung di browser.
+- Menu sesuai produk (26 Desember 2026): sidebar semua peran mengikuti cakupan produk faskes; sudah live, tanpa migrasi. Semua faskes produksi masih lini Klinik sehingga menunya tidak berubah. Diuji secara lokal dengan merender sidebar 6 produk × 5 peran dan satu user dengan menu pilihan; tampilan belum dicek langsung di browser.
+- Perbaikan Buka faskes demo (26 Desember 2026): tombol sempat gagal di produksi ("Respon server tidak valid") karena collation tabel `produk_demo` berbeda dengan `ms_users`. Migrasi `20261230_produk_kolasi.sql` sudah dijalankan (kedua tabel kini `utf8mb4_general_ci`) dan aplikasi juga menyamakannya otomatis. Pesan error endpoint produk kini terbaca. Belum dicoba ulang langsung di produksi.
 - Buka aplikasi per produk (26 Desember 2026): migrasi `20261229_produk_demo.sql` (tabel `produk_demo`) sudah dijalankan di produksi dan fitur sudah live. Belum ada faskes demo di produksi; faskes demo tiap produk baru dibuat saat superadmin pertama kali mengklik "Buka faskes demo". Diuji secara lokal untuk keenam produk: faskes demo terbentuk lengkap, pasien contoh muncul di Pemeriksaan, RME Hewan / Gigi / Estetika terbuka, penolakan akses (administrator, akun superadmin, user produk lain, user nonaktif, Rumah Sakit) dan tombol kembali berjalan. Modal dan tombolnya belum dicoba langsung di browser produksi.
 - Klinik Hewan (26 Desember 2026): migrasi `20261227_klinik_hewan.sql` (tabel `hw_pemilik`, `hw_hewan`, `hw_periksa`, `hw_vaksin`, `hw_kandang`, `hw_inap`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Hewan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, nomor RM hewan, sinkron telepon pemilik, pencarian pendaftaran, pemeriksaan, vaksin & pengingat, check-in/check-out dengan tagihan, kandang terisi, kunjungan lunas/batal, hapus, cetak); skema `ms_patient` di uji lokal adalah tiruan, jadi pembuatan hewan baru perlu dicoba sekali di produksi. Belum diuji oleh klinik hewan sungguhan.
 - Klinik Kecantikan (25 Desember 2026): migrasi `20261226_klinik_kecantikan.sql` (tabel `est_paket`, `est_paket_pasien`, `est_sesi`, `est_treatment`, `est_foto`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Kecantikan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Pastikan folder `uploads/estetika/` di server bisa ditulis web server. Diuji secara lokal (validasi, jual/pakai/batal paket, kadaluarsa, habis, unggah dan akses foto lintas pasien/faskes, kunjungan batal, rekap terapis, cetak); belum diuji di HP dan oleh klinik kecantikan sungguhan.

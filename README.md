@@ -195,7 +195,8 @@ Superadmin/administrator melihat semua lini produk dan mengatur paket harga per 
 | Migrasi | `20261228_produk_harga.sql` (`produk_harga`), `20261229_produk_demo.sql` (`produk_demo`); keduanya sudah dijalankan di produksi dan juga dibuat otomatis oleh `phSiapkan()` |
 
 Aturan data:
-- `PH_PRODUK` berisi lini dari `LP_DAFTAR` (klinik, praktik, gigi, puskesmas, kecantikan, hewan) ditambah `rumah_sakit` berstatus pengembangan; harga boleh diisi untuk semua, termasuk rumah sakit.
+- `produk_harga` dan `produk_demo` harus ber-collation sama dengan `ms_users` (produksi: `utf8mb4_general_ci`); `phSamakanKolasi()` menyamakannya otomatis karena JOIN `produk_demo.uid_user = ms_users.uid_user` gagal (1267) bila berbeda. Error endpoint produk dikirim sebagai JSON HTTP 200 `status: error` karena server produksi mengganti isi respons 500 dengan halaman HTML.
+- `PH_PRODUK` berisi lini dari `LP_DAFTAR` (klinik, praktik, gigi, puskesmas, kecantikan, hewan) ditambah `rumah_sakit` berstatus pengembangan (rumah sakit memakai produk terpisah, tidak dibangun di codebase ini); harga boleh diisi untuk semua, termasuk rumah sakit.
 - Jumlah faskes per produk: `COUNT(DISTINCT id_customer)` dari `setting_clinic` (baris ganda per id dihitung sekali), status 99 tidak dihitung, aktif = status 1. Nilai `lini_produk` yang tidak dikenal dihitung sebagai klinik (`lpNormal()`).
 - `produk_harga`: periode `bulan` | `tahun` | `sekali`; harga angka bulat 0–9.999.999.999 (titik hanya diterima sebagai pemisah ribuan, mis. `5.000.000`); kombinasi lini + nama paket + periode unik; produk paket tidak bisa dipindah. Hapus paket tidak mengubah tagihan yang sudah dibuat. Perubahan dicatat `logAktivitas` modul `pengaturan`, tipe `produk_harga`.
 - Jumlah tagihan dari paket (`phJumlahPeriode()` dan JS di `tagihan.php`): bulan → harga × bulan periode; tahun → harga × bulan / 12 (dibulatkan); sekali → harga. Bulan periode dihitung seperti `tgBulanKontrak()` (sisa ≥ 15 hari dibulatkan ke atas, 1–60 bulan). Uraian terisi "Langganan MediSafe {produk} – Paket {nama}" bila masih kosong.
@@ -368,6 +369,32 @@ Superadmin mengirim satu pesan ke banyak nomor lewat gateway WhatsApp bersama.
 
 ## Menu & tab
 
+### Menu per lini produk
+
+Sidebar setiap peran menyembunyikan menu di luar cakupan produk faskes (`setting_clinic.lini_produk`).
+
+| Bagian | File |
+|---|---|
+| Peta cakupan | `utility/liniProduk.php`: `LP_MENU_TANPA` (lini → kunci fitur yang disembunyikan), `lpMenu($kunci)` (true = tampil; tanpa faskes atau lini tidak terbaca = tampil, di-cache per request) |
+| Menu peran | `module/admin/menu/menu-admin.php`, `menu-admisi.php`, `menu-dokter.php`, `menu-perawat.php`: item dibungkus `<?php if (lpMenu('…')): ?>` |
+| Menu khusus lini untuk peran non-admin | `module/admin/menu/menu-lini.php` (disisipkan di menu admisi, dokter, perawat, kasir, akses). Saat ini Klinik Hewan: Pemilik & Hewan dan Pengingat Vaksin (receptionis, dokter, perawat, bidan), Kandang & Penitipan (ditambah kasir) |
+| BPJS | `module/admin/sidebar.php`: `$layananBpjs = false` bila `lpMenu('bpjs')` false, jadi semua menu BPJS lama ikut tersembunyi |
+| Menu pilihan per user | `utility/aksesMenu.php`: `AM_LINI` (halaman katalog → kunci); `amKatalog()` tidak menawarkan halaman di luar cakupan, sehingga form user dan `menu-akses.php` ikut tersaring |
+
+Kunci: `ranap`, `ugd`, `lab`, `bpjs`, `pcare`, `satusehat` (termasuk IDSH), `dinkes`, `rujukan`, `icd`, `surat_medis`, `pasien_umum`.
+
+| Lini | Disembunyikan |
+|---|---|
+| klinik, puskesmas | – |
+| praktik | ranap, ugd (admin praktik tetap memakai `menu-praktik.php`) |
+| gigi | ranap, ugd, lab |
+| kecantikan | ranap, ugd, lab, bpjs, pcare, rujukan |
+| hewan | ranap, ugd, bpjs, pcare, satusehat, dinkes, rujukan, icd, surat_medis, pasien_umum |
+
+- Menu baru yang hanya relevan untuk sebagian produk: bungkus dengan `lpMenu()` memakai kunci yang ada (atau tambah kunci baru di `LP_MENU_TANPA`), lalu bila halamannya ada di `AM_KATALOG` tambahkan juga ke `AM_LINI`.
+- Hanya merapikan menu: halaman tetap bisa dibuka lewat URL dan hak akses tetap dijaga controller (`requireRole`, `lpWajib*Json`).
+- Item menu yang masih berupa komentar HTML (UGD dan layanan PCare di `menu-admisi.php`) tidak dibungkus.
+
 ### Hak akses menu per user
 
 `ms_users.akses_menu`: `NULL` = menu bawaan peran (`module/admin/menu/menu-*.php`), selain itu JSON daftar halaman yang dipilih admin, mis. `["nurse/pemeriksaan","admin/kasir"]`.
@@ -380,7 +407,8 @@ Superadmin mengirim satu pesan ke banyak nomor lewat gateway WhatsApp bersama.
 | Form & simpan | `module/admin/user.php`, `controller/master/userController.php` (`?menu=1` = katalog per peran) |
 | Migrasi | `20261219c_akses_menu_user.sql` |
 
-- Menu baru untuk peran non-admin: tambahkan di `menu/menu-*.php` **dan** `AM_KATALOG`. Bila termasuk bawaan peran, cocokkan juga `amBawaan()`.
+- Menu baru untuk peran non-admin: tambahkan di `menu/menu-*.php` **dan** `AM_KATALOG`. Bila termasuk bawaan peran, cocokkan juga `amBawaan()`. Bila hanya untuk sebagian produk, tambahkan juga ke `AM_LINI`.
+- Katalog disaring cakupan produk (`AM_LINI` + `lpMenu()`, lihat [Menu per lini produk](#menu-per-lini-produk)); pilihan lama di luar cakupan tidak tampil di sidebar.
 - Jangan memasukkan halaman yang endpoint-nya dikunci `requireRole()` khusus admin; menunya akan tampil tetapi datanya ditolak.
 - Penjaga ini hanya untuk halaman menu yang memakai `controller/view.php`. Ini bukan pengganti `requireRole()`: API dan halaman turunan tidak ikut dibatasi.
 
