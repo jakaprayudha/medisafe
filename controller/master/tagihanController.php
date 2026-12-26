@@ -84,8 +84,10 @@ try {
       if ($aksi === 'klinik') {
          require_once __DIR__ . '/../../utility/produkHarga.php';
          lpSiapkanKolom($koneksi);
+         phSiapkan($koneksi);
+         // faskes demo produk (produk_demo, tombol "Buka aplikasi" di Produk & Harga) tidak ditagih
          $rows = kkBaris($koneksi, "SELECT sc.id_customer, sc.clinic_name, sc.lini_produk, mf.contract_start, mf.contract_end, mf.contract_amount, mf.pic_name
-            FROM setting_clinic sc LEFT JOIN ms_faskes mf ON mf.id_clinic = sc.id WHERE sc.status != 99 ORDER BY sc.clinic_name");
+            FROM setting_clinic sc LEFT JOIN ms_faskes mf ON mf.id_clinic = sc.id WHERE sc.status != 99 AND sc.id_customer NOT IN (SELECT id_customer FROM produk_demo) ORDER BY sc.clinic_name");
          $out = [];
          foreach ($rows as $x) {
             if (isset($out[$x['id_customer']])) continue;

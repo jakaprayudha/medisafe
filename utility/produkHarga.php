@@ -39,7 +39,21 @@ function phSiapkan(mysqli $k): void
    static $siap = false;
    if ($siap) return;
    $k->query(phDdl());
+   $k->query(pdDdl());
    $siap = true;
+}
+
+/** Faskes demo per produk (utility/produkDemo.php, tombol "Buka aplikasi"). DDL dipakai juga migrations/20261229_produk_demo.sql. */
+function pdDdl(): string
+{
+   return "CREATE TABLE IF NOT EXISTS produk_demo (
+      lini VARCHAR(20) NOT NULL PRIMARY KEY,
+      id_customer INT NOT NULL,
+      uid_user VARCHAR(64) NOT NULL,
+      dibuat_oleh VARCHAR(100) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_pd_idc (id_customer)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 }
 
 /** DDL (dipakai juga migrations/20261228_produk_harga.sql). */
@@ -94,19 +108,22 @@ function phHargaSemua(mysqli $k, bool $hanyaAktif = false): array
 function phProduk(mysqli $k): array
 {
    lpSiapkanKolom($k);
+   phSiapkan($k);
    $jumlah = [];
-   // setting_clinic bisa punya baris ganda per id_customer: hitung per id_customer
+   // setting_clinic bisa punya baris ganda per id_customer: hitung per id_customer; faskes demo (produk_demo) tidak dihitung
    foreach (phQ($k, "SELECT lini_produk, COUNT(DISTINCT id_customer) total, COUNT(DISTINCT CASE WHEN COALESCE(status, 1) = 1 THEN id_customer END) aktif
-         FROM setting_clinic WHERE COALESCE(status, 1) <> 99 GROUP BY lini_produk") as $r) {
+         FROM setting_clinic WHERE COALESCE(status, 1) <> 99 AND id_customer NOT IN (SELECT id_customer FROM produk_demo) GROUP BY lini_produk") as $r) {
       $l = lpNormal($r['lini_produk']);
       $jumlah[$l]['total'] = ($jumlah[$l]['total'] ?? 0) + (int) $r['total'];
       $jumlah[$l]['aktif'] = ($jumlah[$l]['aktif'] ?? 0) + (int) $r['aktif'];
    }
    $harga = phHargaSemua($k);
+   $demo = [];
+   foreach (phQ($k, "SELECT d.lini, d.id_customer FROM produk_demo d JOIN setting_clinic sc ON sc.id_customer = d.id_customer AND COALESCE(sc.status, 1) <> 99") as $r) $demo[$r['lini']] = (int) $r['id_customer'];
    $out = [];
    foreach (PH_PRODUK as $lini => $p) {
       $out[] = $p + ['lini' => $lini, 'nama' => phNama($lini), 'faskes' => (int) ($jumlah[$lini]['total'] ?? 0), 'faskes_aktif' => (int) ($jumlah[$lini]['aktif'] ?? 0),
-         'harga' => $harga[$lini] ?? []];
+         'harga' => $harga[$lini] ?? [], 'demo' => $demo[$lini] ?? null, 'bisa_buka' => isset(LP_DAFTAR[$lini])];
    }
    return $out;
 }
