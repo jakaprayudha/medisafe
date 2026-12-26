@@ -9,6 +9,7 @@
  * Yang dijaga di sini: isi sidebar dan pembukaan HALAMAN menu lewat URL. Endpoint API tetap mengikuti peran
  * (requireRole), tidak mengikuti pilihan menu ini.
  */
+require_once __DIR__ . '/liniProduk.php';   // lpMenu(): cakupan menu per lini produk (AM_LINI)
 
 /** Peran yang menunya bisa diatur. Admin tidak termasuk supaya tidak bisa terkunci; console tidak punya menu. */
 const AM_ROLE = ['dokter', 'perawat', 'bidan', 'receptionis', 'kasir', 'apoteker', 'analislab', 'hrd'];
@@ -83,6 +84,23 @@ const AM_KATALOG = [
    ],
 ];
 
+/** Cakupan lini produk per halaman katalog: kunci LP_MENU_TANPA (utility/liniProduk.php). Halaman di luar cakupan produk tidak ditawarkan. */
+const AM_LINI = [
+   'admisi/registrasi-new' => 'pasien_umum',
+   'admin/listpasienadmisi' => 'bpjs',
+   'admin/bpjs_status' => 'bpjs',
+   'admisi/registrasi-inap' => 'ranap',
+   'admin/status_pulang' => 'ranap',
+   'admin/form-letter' => 'surat_medis',
+   'doctor/pemeriksaan-rawat-inap' => 'ranap',
+   'nurse/pemeriksaan-rawat-inap' => 'ranap',
+   'letter/form-sick' => 'surat_medis',
+   'lab/permintaan-lab' => 'lab',
+   'admin/rpt_ranap' => 'ranap',
+   'admin/rpt_rujukan' => 'rujukan',
+   'admin/room' => 'ranap',
+];
+
 /** Halaman kembar: file yang isinya halaman lain di katalog. */
 const AM_ALIAS = ['admin/patient' => 'admisi/registrasi-new', 'admin/patient_details' => 'admisi/registrasi-new'];
 
@@ -121,6 +139,7 @@ function amKatalog(string $role, bool $bpjs): array
          $o = $m[2] ?? [];
          if (!empty($o['bpjs']) && !$bpjs) continue;
          if (isset($o['role']) && !in_array($role, $o['role'], true)) continue;
+         if (isset(AM_LINI[$hal]) && function_exists('lpMenu') && !lpMenu(AM_LINI[$hal])) continue;   // di luar cakupan produk faskes
          $out[$grup][$hal] = [$m[0], $m[1], $o];
       }
    }

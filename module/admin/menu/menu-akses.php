@@ -38,5 +38,6 @@ $amAktif = amAktif(array_merge([], ...array_map('array_keys', array_values($amGr
             </li>
          <?php endforeach; ?>
       <?php endforeach; ?>
+      <?php require __DIR__ . '/menu-lini.php'; // menu khusus lini produk (Klinik Hewan) ?>
    </ul>
 </nav>

@@ -162,6 +162,40 @@ function lpWajibHewanJson(mysqli $db, int $idc): void
    exit;
 }
 
+/**
+ * Cakupan menu sidebar per lini produk: kunci fitur yang DISEMBUNYIKAN karena di luar cakupan produk itu.
+ * Dipakai semua menu peran (module/admin/menu/*.php) lewat lpMenu(); lini yang tidak tercantum (klinik, puskesmas) = semua tampil.
+ *   ranap        rawat inap (kamar, registrasi & RME rawat inap, status pulang, laporan rawat inap)
+ *   ugd          registrasi UGD
+ *   lab          laboratorium (permintaan pemeriksaan)
+ *   bpjs         BPJS / MobileJKN / antrean online (sama dengan klinik umum, utility/layananBpjs.php)
+ *   pcare        layanan PCare admisi (skrining, kegiatan kelompok, MCU)
+ *   satusehat    Satu Sehat (integrasi, monitoring, IDSH dokter / pasien)
+ *   dinkes       Monitoring Dinkes
+ *   rujukan      laporan rujukan
+ *   icd          laporan diagnosis ICD-10
+ *   surat_medis  surat keterangan untuk manusia (surat sakit, form surat)
+ *   pasien_umum  data pasien manusia (Klinik Hewan memakai Pemilik & Hewan)
+ * Halaman tetap bisa dibuka lewat URL; ini hanya merapikan menu sesuai produk.
+ */
+const LP_MENU_TANPA = [
+   LP_PRAKTIK => ['ranap', 'ugd'],
+   LP_GIGI => ['ranap', 'ugd', 'lab'],
+   LP_KECANTIKAN => ['ranap', 'ugd', 'lab', 'bpjs', 'pcare', 'rujukan'],
+   LP_HEWAN => ['ranap', 'ugd', 'bpjs', 'pcare', 'satusehat', 'dinkes', 'rujukan', 'icd', 'surat_medis', 'pasien_umum'],
+];
+
+/** Apakah menu fitur $kunci tampil untuk lini produk faskes ini (LP_MENU_TANPA)? Tanpa faskes / lini tidak terbaca = tampil. */
+function lpMenu(string $kunci, ?mysqli $db = null, ?int $idc = null): bool
+{
+   static $cache = [];
+   $db ??= $GLOBALS['koneksi'] ?? null;
+   $idc ??= (int) ($_SESSION['id_customer'] ?? 0);
+   if (!$db instanceof mysqli || $idc <= 0) return true;
+   $lini = $cache[$idc] ??= (lpBaca($db, $idc) ?? LP_KLINIK);
+   return !in_array($kunci, LP_MENU_TANPA[$lini] ?? [], true);
+}
+
 /** RME Gigi boleh dipakai: Klinik Gigi dan Puskesmas (poli gigi). */
 function rmeGigiAktif(?mysqli $db = null, ?int $idc = null): bool
 {

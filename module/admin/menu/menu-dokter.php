@@ -27,6 +27,7 @@
               <span class="hide-menu">Poliklinik</span>
            </a>
         </li>
+        <?php if (lpMenu('ranap')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Pemeriksaan Rawat Inap' or (isset($_GET['rme']) && $_GET['rme'] == 'c')) {
                                        echo 'active';
@@ -37,6 +38,8 @@
               <span class="hide-menu">Rawat Inap</span>
            </a>
         </li>
+        <?php endif; ?>
+        <?php if (lpMenu('surat_medis')): ?>
         <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Surat Keterangan Sakit') {
                                        echo 'active';
@@ -47,6 +50,7 @@
               <span class="hide-menu">Surat Sakit</span>
            </a>
         </li>
+        <?php endif; ?>
         <!-- <li class="sidebar-item">
            <a class="sidebar-link <?php if ($title == 'Riwayat Visit Pasien') {
                                        echo 'active';
@@ -67,5 +71,6 @@
               <span class="hide-menu">Antrean</span>
            </a>
         </li> -->
+        <?php require __DIR__ . '/menu-lini.php'; // menu khusus lini produk (Klinik Hewan) ?>
      </ul>
   </nav>
