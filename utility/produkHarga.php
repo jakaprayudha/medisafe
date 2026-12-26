@@ -11,6 +11,8 @@ require_once __DIR__ . '/liniProduk.php';
 
 const PH_PERIODE = ['bulan' => 'per bulan', 'tahun' => 'per tahun', 'sekali' => 'sekali bayar'];
 const PH_RS = 'rumah_sakit';
+/** Collation tabel aplikasi di produksi (ms_users, setting_clinic); phSamakanKolasi() mengikuti ms_users.uid_user bila berbeda. */
+const PH_KOLASI = 'utf8mb4_general_ci';
 /** Ringkasan tiap produk untuk halaman daftar produk (lini = setting_clinic.lini_produk). */
 const PH_PRODUK = [
    LP_KLINIK => ['ikon' => 'mdi:hospital-building', 'warna' => '#5d87ff', 'status' => 'tersedia',
@@ -40,7 +42,34 @@ function phSiapkan(mysqli $k): void
    if ($siap) return;
    $k->query(phDdl());
    $k->query(pdDdl());
+   phSamakanKolasi($k);
    $siap = true;
+}
+
+/**
+ * Tabel baru bisa terbentuk dengan collation default server (MySQL 8/9: utf8mb4_0900_ai_ci), padahal tabel aplikasi di produksi
+ * utf8mb4_general_ci: JOIN produk_demo.uid_user = ms_users.uid_user gagal "Illegal mix of collations" (1267).
+ * Samakan produk_harga & produk_demo dengan collation ms_users.uid_user (tabel kecil, sekali per request bila berbeda).
+ * Migrasi: migrations/20261230_produk_kolasi.sql.
+ */
+function phSamakanKolasi(mysqli $k): void
+{
+   try {
+      $c = $k->query("SELECT CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ms_users' AND COLUMN_NAME = 'uid_user' LIMIT 1");
+      [$cs, $kol] = ($c ? $c->fetch_row() : null) ?: ['utf8mb4', PH_KOLASI];
+      if (!preg_match('/^[a-z0-9_]+$/', (string) $cs) || !preg_match('/^[a-z0-9_]+$/', (string) $kol)) return;
+      $st = $k->prepare("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME IN ('produk_harga', 'produk_demo') AND TABLE_COLLATION <> ?");
+      $st->bind_param('s', $kol);
+      $st->execute();
+      foreach ($st->get_result()->fetch_all(MYSQLI_NUM) as [$t]) {
+         $k->query("ALTER TABLE `$t` CONVERT TO CHARACTER SET $cs COLLATE $kol");
+      }
+      $st->close();
+   } catch (Throwable $e) {
+      error_log('[produkHarga] kolasi: ' . $e->getMessage());
+   }
 }
 
 /** Faskes demo per produk (utility/produkDemo.php, tombol "Buka aplikasi"). DDL dipakai juga migrations/20261229_produk_demo.sql. */
@@ -53,7 +82,7 @@ function pdDdl(): string
       dibuat_oleh VARCHAR(100) NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       KEY idx_pd_idc (id_customer)
-   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
 }
 
 /** DDL (dipakai juga migrations/20261228_produk_harga.sql). */
@@ -72,7 +101,7 @@ function phDdl(): string
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_ph_lini (lini, aktif, urutan)
-   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci";
 }
 
 function phQ(mysqli $k, string $sql, string $t = '', array $a = []): array
