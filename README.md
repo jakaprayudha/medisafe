@@ -192,7 +192,7 @@ Superadmin/administrator melihat semua lini produk dan mengatur paket harga per 
 | Halaman | `module/administrator/produk.php` (menu admin master **Produk & Harga**, `module/admin/menu/menu-administrator.php`) |
 | Form tagihan | `controller/master/tagihanController.php?aksi=klinik` mengembalikan `lini`/`produk` per klinik dan `harga` (paket aktif per lini); `module/administrator/tagihan.php` menampilkan tombol "Pakai harga" |
 | Buka aplikasi per produk | `utility/produkDemo.php` (`pdSiapkan()`, `pdBuat()`, `pdKunjunganHariIni()`), `utility/sesiSwitch.php` (`suPelaku()`, `suPasang()`, `suMasuk()`, dipakai juga `controller/session/switchUser.php`). Endpoint `produkController`: GET `aksi=faskes&lini=`; POST `aksi=demo` (lini) dan `aksi=masuk` (lini, uid_user), hanya superadmin yang tidak sedang switch |
-| Migrasi | `20261228_produk_harga.sql` (`produk_harga`), `20261229_produk_demo.sql` (`produk_demo`); keduanya juga dibuat otomatis oleh `phSiapkan()` |
+| Migrasi | `20261228_produk_harga.sql` (`produk_harga`), `20261229_produk_demo.sql` (`produk_demo`); keduanya sudah dijalankan di produksi dan juga dibuat otomatis oleh `phSiapkan()` |
 
 Aturan data:
 - `PH_PRODUK` berisi lini dari `LP_DAFTAR` (klinik, praktik, gigi, puskesmas, kecantikan, hewan) ditambah `rumah_sakit` berstatus pengembangan; harga boleh diisi untuk semua, termasuk rumah sakit.
