@@ -103,7 +103,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
 
       async function req(data) {
         const r = await fetch(API + (data ? '' : '?aksi=daftar'), data ? { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
-        const j = await r.json().catch(() => ({ message: 'Respon server tidak valid.' }));
+        const j = await r.json().catch(() => ({ message: 'Respon server tidak valid (HTTP ' + r.status + ').' }));
         if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal.');
         D = j.data; if (j.periode) PER = j.periode; if ('boleh_masuk' in j) BOLEH = !!j.boleh_masuk; render(); return j;
       }
@@ -156,7 +156,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         tombol.disabled = true;
         try {
           const r = await fetch(API, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' });
-          const j = await r.json().catch(() => ({ message: 'Respon server tidak valid.' }));
+          const j = await r.json().catch(() => ({ message: 'Respon server tidak valid (HTTP ' + r.status + ').' }));
           if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal.');
           await Swal.fire({ icon: 'success', title: 'Membuka aplikasi…', text: j.message, timer: 1800, showConfirmButton: false });
           location.href = j.redirect || 'module/admin';
@@ -180,7 +180,7 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         pbModal.show();
         try {
           const r = await fetch(API + '?aksi=faskes&lini=' + encodeURIComponent(p.lini), { credentials: 'same-origin', cache: 'no-store' });
-          const j = await r.json();
+          const j = await r.json().catch(() => ({ message: 'Respon server tidak valid (HTTP ' + r.status + ').' }));
           if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal memuat faskes.');
           PB.faskes = j.data; pbRender();
         } catch (err) { $id('pbList').innerHTML = `<div class="text-danger small">${esc(err.message)}</div>`; }

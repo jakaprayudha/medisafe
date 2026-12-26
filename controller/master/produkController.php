@@ -108,11 +108,12 @@ try {
    }
    phBalas(['status' => 'error', 'message' => 'Aksi tidak dikenal'], 400);
 } catch (mysqli_sql_exception $e) {
-   error_log('[produk] ' . $e->getMessage());
-   phBalas(['status' => 'error', 'message' => 'Terjadi kesalahan database.'], 500);
+   // HTTP 200 + status error: server produksi mengganti isi respons 500 dengan halaman HTML, pesan JSON jadi tidak terbaca
+   error_log('[produk] ' . $aksi . ': ' . $e->getMessage());
+   phBalas(['status' => 'error', 'message' => 'Terjadi kesalahan database (' . $e->getCode() . ').']);
 } catch (RuntimeException $e) {
    phBalas(['status' => 'error', 'message' => $e->getMessage()], 422);
 } catch (Throwable $e) {
-   error_log('[produk] ' . $e->getMessage());
-   phBalas(['status' => 'error', 'message' => 'Terjadi kesalahan server.'], 500);
+   error_log('[produk] ' . $aksi . ': ' . $e->getMessage());
+   phBalas(['status' => 'error', 'message' => 'Terjadi kesalahan server.']);
 }
