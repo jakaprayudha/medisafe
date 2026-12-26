@@ -181,6 +181,32 @@ Aturan "kunjungan ini rujukan" hanya ada di `utility/rujukanPasien.php` (`rjSyar
 - Berkas unggahan dibaca dari `pasien_visit` (`file_spp`, `file_fkpp`, `file_informed`, cadangan `sep_file`/`fkpp_file`), `pasien_dokumen_klaim_lainnya`, `pasien_dokumen`, dan `buku_kia`. Jenis KTP/KK/BPJS ditebak dari judul (`dtKategori()`). `dtPath()` hanya menerima path di bawah `uploads/`.
 - Tab Dokumen melewati tabel surat yang belum ada (error 1146), jadi aman di klinik yang belum pernah membuat surat tertentu.
 
+## Produk & harga
+
+Superadmin/administrator melihat semua lini produk dan mengatur paket harga per produk. Harga menjadi pilihan cepat di form Tagihan Langganan; nilai kontrak per faskes tetap di Data Faskes (`ms_faskes.contract_amount`).
+
+| Bagian | File |
+|---|---|
+| Daftar produk, harga, perhitungan | `utility/produkHarga.php` (`PH_PRODUK`, `PH_PERIODE`, `PH_RS`, `phProduk()`, `phHargaSemua()`, `phHargaSimpan()`, `phHargaHapus()`, `phJumlahPeriode()`) |
+| Endpoint | `controller/master/produkController.php` (`requireRole` superadmin, administrator). GET `aksi=daftar`; POST `aksi=simpan` (id, lini, nama_paket, periode, harga, keterangan, aktif, urutan) dan `aksi=hapus` |
+| Halaman | `module/administrator/produk.php` (menu admin master **Produk & Harga**, `module/admin/menu/menu-administrator.php`) |
+| Form tagihan | `controller/master/tagihanController.php?aksi=klinik` mengembalikan `lini`/`produk` per klinik dan `harga` (paket aktif per lini); `module/administrator/tagihan.php` menampilkan tombol "Pakai harga" |
+| Buka aplikasi per produk | `utility/produkDemo.php` (`pdSiapkan()`, `pdBuat()`, `pdKunjunganHariIni()`), `utility/sesiSwitch.php` (`suPelaku()`, `suPasang()`, `suMasuk()`, dipakai juga `controller/session/switchUser.php`). Endpoint `produkController`: GET `aksi=faskes&lini=`; POST `aksi=demo` (lini) dan `aksi=masuk` (lini, uid_user), hanya superadmin yang tidak sedang switch |
+| Migrasi | `20261228_produk_harga.sql` (`produk_harga`), `20261229_produk_demo.sql` (`produk_demo`); keduanya juga dibuat otomatis oleh `phSiapkan()` |
+
+Aturan data:
+- `PH_PRODUK` berisi lini dari `LP_DAFTAR` (klinik, praktik, gigi, puskesmas, kecantikan, hewan) ditambah `rumah_sakit` berstatus pengembangan; harga boleh diisi untuk semua, termasuk rumah sakit.
+- Jumlah faskes per produk: `COUNT(DISTINCT id_customer)` dari `setting_clinic` (baris ganda per id dihitung sekali), status 99 tidak dihitung, aktif = status 1. Nilai `lini_produk` yang tidak dikenal dihitung sebagai klinik (`lpNormal()`).
+- `produk_harga`: periode `bulan` | `tahun` | `sekali`; harga angka bulat 0–9.999.999.999 (titik hanya diterima sebagai pemisah ribuan, mis. `5.000.000`); kombinasi lini + nama paket + periode unik; produk paket tidak bisa dipindah. Hapus paket tidak mengubah tagihan yang sudah dibuat. Perubahan dicatat `logAktivitas` modul `pengaturan`, tipe `produk_harga`.
+- Jumlah tagihan dari paket (`phJumlahPeriode()` dan JS di `tagihan.php`): bulan → harga × bulan periode; tahun → harga × bulan / 12 (dibulatkan); sekali → harga. Bulan periode dihitung seperti `tgBulanKontrak()` (sisa ≥ 15 hari dibulatkan ke atas, 1–60 bulan). Uraian terisi "Langganan MediSafe {produk} – Paket {nama}" bila masih kosong.
+
+Buka aplikasi (tombol di tiap kartu produk, kecuali Rumah Sakit):
+- **Faskes demo**: satu per lini, dicatat di `produk_demo` (lini → id_customer, uid_user admin). Dibuat saat pertama dibuka (di bawah `GET_LOCK`): `setting_clinic` "DEMO MediSafe – {produk}" dengan `layanan_bpjs` 0 dan tanpa `ms_faskes` (tanpa kontrak), poli dari `lpSiapkan*` (klinik: Poli Umum), dokter + jadwal 7 hari 00:00–23:59, akun admin `demo.{lini}.{idc}` dengan password acak yang tidak disimpan (praktik: `lpSiapkanPraktik()`, akun dokter = admin). Setiap dibuka, `pdKunjunganHariIni()` memastikan ada pasien contoh (Klinik Hewan: pemilik + kucing lewat `utility/hewan.php`) dan kunjungan hari ini di tiap poli demo (Puskesmas: Poli Umum + Poli Gigi), lengkap dengan `antrian_poli`. Setelah masuk, superadmin diarahkan ke `module/doctor/pemeriksaan`.
+- Bila faskes demo dihapus (status 99) atau akun adminnya hilang, klik berikutnya membuat faskes demo baru.
+- Faskes demo tidak dihitung di jumlah faskes produk, tidak muncul di pilihan klinik Tagihan Langganan (`tagihanController?aksi=klinik`), dan tidak muncul di daftar faskes nyata pada modal. Faskes demo tetap terlihat di Data Faskes.
+- **Faskes nyata**: daftar faskes ber-lini sama (lini tidak dikenal dihitung klinik) beserta user aktif non-superadmin/administrator; `aksi=masuk` memeriksa ulang lini faskes user dan status faskes.
+- Keduanya memakai `suMasuk()`: akun asal di `$_SESSION['switch_dari']`, `logAktivitas` auth/switch_user dan `auditCatat` masuk_sebagai ("Buka aplikasi {produk}"). Kembali lewat tombol di navbar (`switchUser` aksi=kembali). Administrator bisa melihat halaman produk, tetapi tidak bisa membuka aplikasi (sama dengan aturan masuk sebagai).
+
 ## Pembayaran online tagihan langganan
 
 Admin klinik membayar `tagihan_langganan` berstatus terbit lewat Xendit (Invoice API) atau Midtrans (Snap, redirect), sesuai pilihan superadmin.

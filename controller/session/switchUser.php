@@ -19,6 +19,7 @@ session_start();
 require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/auditAkses.php';
+require_once __DIR__ . '/../../utility/sesiSwitch.php';   // suPelaku, suPasang, suMasuk
 header('Content-Type: application/json; charset=utf-8');
 
 const SU_TUJUAN_TERLARANG = ['superadmin', 'administrator'];
@@ -28,47 +29,6 @@ function suJawab(array $d, int $kode = 200): void
    http_response_code($kode);
    echo json_encode($d, JSON_UNESCAPED_UNICODE);
    exit;
-}
-
-/** Akun yang sebenarnya melakukan switch: akun asal bila sedang switch, selain itu akun session. */
-function suPelaku(): array
-{
-   $a = $_SESSION['switch_dari'] ?? null;
-   if (is_array($a) && !empty($a['uid_user'])) return $a;
-   return [
-      'uid_user' => (string) ($_SESSION['uid_user'] ?? ''),
-      'username' => (string) ($_SESSION['username'] ?? ''),
-      'fullname' => (string) ($_SESSION['fullname'] ?? ''),
-      'roles' => (string) ($_SESSION['roles'] ?? ''),
-      'id_customer' => (int) ($_SESSION['id_customer'] ?? 0),
-      'status' => (string) ($_SESSION['status'] ?? '1'),
-      'kode_dokter' => $_SESSION['kode_dokter'] ?? null,
-   ];
-}
-
-/** Pasang session untuk user $u (format baris ms_users / suPelaku). */
-function suPasang(mysqli $db, array $u): void
-{
-   session_regenerate_id(true);
-   $_SESSION['uid_user'] = $u['uid_user'];
-   $_SESSION['username'] = $u['username'];
-   $_SESSION['roles'] = $u['roles'];
-   $_SESSION['id_customer'] = $u['id_customer'];
-   $_SESSION['status'] = $u['status'] ?? '1';
-   $_SESSION['fullname'] = $u['fullname'];
-   unset($_SESSION['kode_dokter']);
-   if (array_key_exists('kode_dokter', $u)) {
-      if ($u['kode_dokter'] !== null) $_SESSION['kode_dokter'] = $u['kode_dokter'];
-   } elseif ($u['roles'] === 'dokter') {
-      // sama dengan controller/auth.php
-      $nama = (string) $u['fullname'];
-      $kd = (string) ($u['kdDokter'] ?? '');
-      $st = $db->prepare("SELECT doctor_code FROM ms_doctor WHERE doctor_name = ? OR doctor_code = ? LIMIT 1");
-      $st->bind_param('ss', $nama, $kd);
-      $st->execute();
-      $_SESSION['kode_dokter'] = $st->get_result()->fetch_assoc()['doctor_code'] ?? null;
-      $st->close();
-   }
 }
 
 $pelaku = suPelaku();
@@ -134,17 +94,5 @@ if ($tolak) {
    suJawab(['status' => 'error', 'message' => $tolak], 403);
 }
 
-$sebelum = ['username' => $_SESSION['username'] ?? null, 'roles' => $_SESSION['roles'] ?? null, 'id_customer' => $_SESSION['id_customer'] ?? null];
-if (!$sedangSwitch) $_SESSION['switch_dari'] = $pelaku;   // simpan akun asal sekali saja (switch berantai tetap kembali ke akun pertama)
-suPasang($koneksi, $tujuan);
-// dicatat di faskes tujuan (tempat aksi selama switch terjadi); pelaku_asli = akun asal
-logAktivitas($koneksi, 'auth', 'switch_user', ['tipe' => 'user', 'id' => $tujuan['uid_user'], 'label' => $tujuan['username']],
-   $pelaku['username'] . ' masuk sebagai ' . $tujuan['username'] . ' (' . $tujuan['roles'] . ')', $sebelum,
-   ['username' => $tujuan['username'], 'roles' => $tujuan['roles'], 'id_customer' => $tujuan['id_customer']], (int) $tujuan['id_customer']);
-if ((int) $tujuan['id_customer'] !== $idcPelaku) {
-   // jejak juga di faskes asal pelaku
-   logAktivitas($koneksi, 'auth', 'switch_user', ['tipe' => 'user', 'id' => $tujuan['uid_user'], 'label' => $tujuan['username']],
-      $pelaku['username'] . ' masuk sebagai ' . $tujuan['username'] . ' di faskes ' . $tujuan['id_customer'], $sebelum, null, $idcPelaku);
-}
-auditCatat($koneksi, 'masuk_sebagai', 'controller/session/switchUser.php', (int) $tujuan['id_customer'], 'Masuk sebagai ' . $tujuan['username'] . ' (' . $tujuan['roles'] . ')');
+suMasuk($koneksi, $tujuan, 'controller/session/switchUser.php');
 suJawab(['status' => 'success', 'message' => 'Berhasil switch ke ' . $tujuan['fullname'], 'redirect' => 'module/admin']);

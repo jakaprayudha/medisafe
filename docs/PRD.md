@@ -103,6 +103,27 @@ Rasio rujukan = jumlah rujukan ÷ kunjungan yang tidak batal pada periode, dokte
 
 Lihat [README](../README.md#rujukan--dokumen-pasien).
 
+### Produk & harga
+
+| Fitur | Tempat | Catatan |
+|---|---|---|
+| Daftar produk | Superadmin > Produk & Harga | Kartu untuk tiap lini produk: Klinik, Praktik Mandiri Dokter, Klinik Gigi, Puskesmas, Klinik Kecantikan, Klinik Hewan, dan Rumah Sakit (dalam pengembangan). Tiap kartu berisi ringkasan fitur, kode produk, dan jumlah faskes pemakainya (total dan aktif) |
+| Paket harga | Superadmin > Produk & Harga > + Paket | Beberapa paket per produk: nama paket, periode (per bulan, per tahun, atau sekali bayar untuk implementasi/pelatihan), harga, keterangan, aktif/nonaktif, urutan. Form menampilkan padanan harga bulanan ↔ tahunan. Bisa diubah dan dihapus |
+| Buka aplikasi | Superadmin > Produk & Harga > tombol "Buka aplikasi {produk}" | Membuka tampilan produk itu untuk mengecek menu dan RME-nya. Pilihan: **Faskes demo** (dibuat otomatis saat pertama dibuka, berisi poli, dokter, jadwal, dan pasien contoh yang terdaftar hari ini, lalu langsung ke daftar Pemeriksaan sehingga RME Gigi / Estetika / Hewan / umum bisa dicoba), atau **masuk ke faskes nyata** pemakai produk itu sebagai salah satu user-nya. Rumah Sakit belum bisa dibuka |
+| Pakai harga di tagihan | Superadmin > Tagihan Langganan > Buat tagihan | Setelah memilih klinik, tampil produk klinik itu dan tombol paket harganya. Klik paket: jumlah terisi sesuai lama periode tagihan (bulanan × jumlah bulan, tahunan × bulan/12, sekali bayar apa adanya) dan uraian terisi otomatis bila kosong. Jumlah tetap bisa diubah manual |
+
+Aturan:
+- Hanya superadmin dan administrator yang bisa membuka dan mengubah harga.
+- Harga angka bulat; titik hanya dianggap pemisah ribuan. Satu produk tidak boleh punya dua paket dengan nama dan periode yang sama.
+- Paket nonaktif tidak muncul di form tagihan. Mengubah atau menghapus harga tidak mengubah tagihan yang sudah dibuat. Semua perubahan tercatat di log.
+- Buka aplikasi hanya untuk superadmin. Masuk tercatat di log dan Audit Akses atas nama superadmin; kembali lewat tombol "Kembali" di navbar.
+- Faskes demo khusus uji coba: tidak ditagih, tidak dihitung sebagai pemakai produk, tidak terhubung BPJS / Satu Sehat, dan tidak bisa dipakai login biasa. Pasien contoh didaftarkan ulang setiap hari saat dibuka. Kalau faskes demo dihapus dari Data Faskes, klik berikutnya membuat yang baru.
+- Nilai kontrak per faskes tetap diatur di Data Faskes dan tetap dipakai tagihan otomatis (perpanjangan kontrak dan menjelang akhir kontrak); harga produk hanya usulan di form tagihan manual.
+
+Belum dikerjakan: harga per jenis klinik (pratama/utama) atau per jumlah user, diskon/promo per paket, dan pengisian nilai kontrak Data Faskes otomatis dari paket.
+
+Lihat [README](../README.md#produk--harga).
+
 ### Pembayaran online tagihan langganan
 
 | Fitur | Tempat | Catatan |
@@ -400,6 +421,7 @@ Urutan sesuai prioritas yang disarankan.
 ## Catatan rilis
 
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
+- Produk & harga (26 Desember 2026): migrasi `20261228_produk_harga.sql` (tabel `produk_harga`) sudah dijalankan di produksi; belum ada paket harga, isi lewat Superadmin > Produk & Harga. Diuji secara lokal (akses, validasi harga, paket ganda, jumlah faskes per produk termasuk baris ganda dan faskes terhapus, data harga di form tagihan); tombol "Pakai harga" belum dicoba langsung di browser. Tombol "Buka aplikasi" (faskes demo per produk dan masuk ke faskes nyata) menyusul dengan migrasi `20261229_produk_demo.sql`; diuji lokal untuk keenam produk (RME tiap produk terbuka di faskes demo).
 - Klinik Hewan (26 Desember 2026): migrasi `20261227_klinik_hewan.sql` (tabel `hw_pemilik`, `hw_hewan`, `hw_periksa`, `hw_vaksin`, `hw_kandang`, `hw_inap`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Hewan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Diuji secara lokal (validasi, nomor RM hewan, sinkron telepon pemilik, pencarian pendaftaran, pemeriksaan, vaksin & pengingat, check-in/check-out dengan tagihan, kandang terisi, kunjungan lunas/batal, hapus, cetak); skema `ms_patient` di uji lokal adalah tiruan, jadi pembuatan hewan baru perlu dicoba sekali di produksi. Belum diuji oleh klinik hewan sungguhan.
 - Klinik Kecantikan (25 Desember 2026): migrasi `20261226_klinik_kecantikan.sql` (tabel `est_paket`, `est_paket_pasien`, `est_sesi`, `est_treatment`, `est_foto`) sudah dijalankan di produksi. Belum ada faskes berproduk Klinik Kecantikan (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Pastikan folder `uploads/estetika/` di server bisa ditulis web server. Diuji secara lokal (validasi, jual/pakai/batal paket, kadaluarsa, habis, unggah dan akses foto lintas pasien/faskes, kunjungan batal, rekap terapis, cetak); belum diuji di HP dan oleh klinik kecantikan sungguhan.
 - Puskesmas (25 Desember 2026): migrasi `20261225c_puskesmas.sql` (tabel `pkm_jejaring`) sudah dijalankan di produksi. Belum ada faskes berproduk Puskesmas (39 faskes masih `klinik`); aktifkan lewat Data Faskes. Faskes lama yang diganti ke Puskesmas tidak dibuatkan poli otomatis. LB1 diuji secara lokal dengan data buatan yang dihitung manual (neonatus, kasus lama dari awal tahun, kasus tahun lalu jadi baru, diagnosis sekunder, data pasien tidak lengkap, kunjungan batal, filter induk/Pustu); belum dicocokkan dengan LB1 manual puskesmas sungguhan.

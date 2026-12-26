@@ -28,6 +28,11 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
     .pr-pk .hg { font-weight: 700; color: #0f172a; white-space: nowrap; }
     .pr-pk.off { opacity: .5; }
     .pr-pk .ak a { color: #94a3b8; } .pr-pk .ak a:hover { color: #5d87ff; }
+    .pr-buka { margin-bottom: 10px; }
+    .pb-demo { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 12px; padding: 12px; }
+    .pb-fk { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: .85rem; }
+    .pb-fk:last-child { border-bottom: 0; }
+    .pb-list { max-height: 45vh; overflow: auto; }
   </style>
 </head>
 
@@ -42,7 +47,8 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
             <div>
               <h4 class="fw-semibold mb-1">Produk &amp; Harga</h4>
-              <div class="text-muted small">Daftar lini produk MediSafe, jumlah faskes pemakainya, dan paket harga. Harga di sini menjadi pilihan cepat saat membuat Tagihan Langganan; nilai kontrak tiap faskes tetap diatur di Data Faskes.</div>
+              <div class="text-muted small">Daftar lini produk MediSafe, jumlah faskes pemakainya, dan paket harga. Harga di sini menjadi pilihan cepat saat membuat Tagihan Langganan; nilai kontrak tiap faskes tetap diatur di Data Faskes.
+                Tombol <b>Buka aplikasi</b> membuka tampilan produk itu (faskes demo berisi pasien contoh, atau faskes nyata pemakainya) untuk mengecek RME dan menunya.</div>
             </div>
             <div class="small text-end" id="prRing"></div>
           </div>
@@ -68,6 +74,22 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
     <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary" id="prSimpan">Simpan</button></div>
   </form></div></div>
 
+  <div class="modal fade" id="pbModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="pbJudul">Buka aplikasi</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+    <div class="modal-body">
+      <div class="pb-demo mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="flex-grow-1"><b>Faskes demo</b> <span class="badge bg-primary-subtle text-primary" id="pbStatus"></span>
+            <div class="small text-muted">Faskes khusus uji coba (tidak ditagih, tidak terhubung BPJS / Satu Sehat). Berisi poli, dokter, jadwal, dan pasien contoh yang terdaftar hari ini, jadi RME produk ini bisa langsung dicoba dari menu Pemeriksaan.</div></div>
+          <button class="btn btn-primary" id="pbDemo"><i class="ti ti-player-play"></i> Buka faskes demo</button>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2 mb-1"><b class="flex-grow-1">Faskes yang memakai produk ini</b><input class="form-control form-control-sm" style="max-width:220px" id="pbCari" placeholder="Cari faskes…"></div>
+      <div class="small text-muted mb-2">Masuk sebagai user faskes itu: data asli klinik, semua aksi tercatat atas nama Anda. Kembali lewat tombol di navbar.</div>
+      <div class="pb-list" id="pbList"></div>
+    </div>
+  </div></div></div>
+
   <?php require '../admin/library.php'; ?>
   <script>
     (function() {
@@ -77,13 +99,13 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
       const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       const rp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
       const f = $id('prForm'), modal = new bootstrap.Modal($id('prModal'));
-      let D = [], PER = {};
+      let D = [], PER = {}, BOLEH = false, PB = null;
 
       async function req(data) {
         const r = await fetch(API + (data ? '' : '?aksi=daftar'), data ? { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
         const j = await r.json().catch(() => ({ message: 'Respon server tidak valid.' }));
         if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal.');
-        D = j.data; if (j.periode) PER = j.periode; render(); return j;
+        D = j.data; if (j.periode) PER = j.periode; if ('boleh_masuk' in j) BOLEH = !!j.boleh_masuk; render(); return j;
       }
       function render() {
         const tot = D.reduce((s, p) => s + p.faskes, 0), akt = D.reduce((s, p) => s + p.faskes_aktif, 0);
@@ -94,6 +116,9 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
             <div class="flex-grow-1"><h5>${esc(p.nama)}</h5><div class="pr-fk text-muted"><code>${esc(p.lini)}</code> · ${p.status === 'tersedia' ? `<b>${p.faskes}</b> faskes (${p.faskes_aktif} aktif)` : '<span class="badge bg-secondary-subtle text-secondary">dalam pengembangan</span>'}</div></div>
           </div>
           <div class="pr-ket">${esc(p.ket)}</div>
+          <div class="pr-buka">${p.bisa_buka
+            ? `<button class="btn btn-sm w-100 text-white" style="background:${esc(p.warna)}" data-buka="${esc(p.lini)}" ${BOLEH ? '' : 'disabled title="Hanya superadmin"'}><i class="ti ti-external-link"></i> Buka aplikasi ${esc(p.nama)}</button>`
+            : '<button class="btn btn-sm btn-light w-100" disabled><i class="ti ti-lock"></i> Aplikasi belum tersedia</button>'}</div>
           <div class="pr-harga">
             <div class="d-flex align-items-center mb-1"><span class="fw-semibold small flex-grow-1">Paket harga</span><button class="btn btn-sm btn-outline-primary" data-tambah="${esc(p.lini)}"><i class="ti ti-plus"></i> Paket</button></div>
             ${p.harga.length ? p.harga.map(h => `<div class="pr-pk ${+h.aktif ? '' : 'off'}">
@@ -125,7 +150,51 @@ if (!isset($_SESSION['uid_user']) || !in_array($_SESSION['roles'] ?? '', ['super
         try { const j = await req(Object.assign({ aksi: 'simpan' }, Object.fromEntries(new FormData(f)))); modal.hide(); Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: j.message, showConfirmButton: false, timer: 2000 }); }
         catch (err) { Swal.fire('Gagal', err.message, 'error'); } finally { b.disabled = false; }
       });
+      const pbModal = new bootstrap.Modal($id('pbModal'));
+      const PERAN = { admin: 'Admin', dokter: 'Dokter', perawat: 'Perawat', bidan: 'Bidan', receptionis: 'Pendaftaran', kasir: 'Kasir', farmasi: 'Farmasi', apoteker: 'Apoteker', lab: 'Lab' };
+      async function pbPost(data, tombol) {
+        tombol.disabled = true;
+        try {
+          const r = await fetch(API, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' });
+          const j = await r.json().catch(() => ({ message: 'Respon server tidak valid.' }));
+          if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal.');
+          await Swal.fire({ icon: 'success', title: 'Membuka aplikasi…', text: j.message, timer: 1800, showConfirmButton: false });
+          location.href = j.redirect || 'module/admin';
+        } catch (err) { tombol.disabled = false; Swal.fire('Gagal', err.message, 'error'); }
+      }
+      function pbRender() {
+        const q = $id('pbCari').value.trim().toLowerCase();
+        const L = PB.faskes.filter(f => !q || f.nama.toLowerCase().includes(q) || String(f.id_customer) === q);
+        $id('pbList').innerHTML = !PB.faskes.length ? '<div class="small text-muted py-2">Belum ada faskes yang memakai produk ini. Gunakan faskes demo.</div>'
+          : !L.length ? '<div class="small text-muted py-2">Tidak ada yang cocok.</div>'
+          : L.map(f => `<div class="pb-fk"><div class="flex-grow-1"><b>${esc(f.nama)}</b> <span class="text-muted">#${f.id_customer}</span>${+f.aktif ? '' : ' <span class="badge bg-warning-subtle text-warning">nonaktif</span>'}</div>
+            ${f.user.length ? `<select class="form-select form-select-sm" style="max-width:260px" data-fk="${f.id_customer}">${f.user.map(u => `<option value="${esc(u.uid_user)}">${esc(PERAN[u.roles] || u.roles)} · ${esc(u.nama)}</option>`).join('')}</select>
+              <button class="btn btn-sm btn-outline-primary text-nowrap" data-masuk="${f.id_customer}">Masuk</button>` : '<span class="small text-muted">Belum ada user aktif</span>'}</div>`).join('');
+      }
+      async function pbBuka(p) {
+        $id('pbJudul').textContent = 'Buka aplikasi ' + p.nama;
+        $id('pbStatus').textContent = p.demo ? 'sudah ada · #' + p.demo : 'dibuat saat pertama dibuka';
+        $id('pbCari').value = '';
+        $id('pbList').innerHTML = '<div class="text-muted small">Memuat…</div>';
+        PB = { lini: p.lini, faskes: [] };
+        pbModal.show();
+        try {
+          const r = await fetch(API + '?aksi=faskes&lini=' + encodeURIComponent(p.lini), { credentials: 'same-origin', cache: 'no-store' });
+          const j = await r.json();
+          if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal memuat faskes.');
+          PB.faskes = j.data; pbRender();
+        } catch (err) { $id('pbList').innerHTML = `<div class="text-danger small">${esc(err.message)}</div>`; }
+      }
+      $id('pbCari').addEventListener('input', () => PB && pbRender());
+      $id('pbDemo').addEventListener('click', e => pbPost({ aksi: 'demo', lini: PB.lini }, e.currentTarget));
+      $id('pbList').addEventListener('click', e => {
+        const b = e.target.closest('[data-masuk]'); if (!b) return;
+        const sel = $id('pbList').querySelector(`select[data-fk="${b.dataset.masuk}"]`);
+        pbPost({ aksi: 'masuk', lini: PB.lini, uid_user: sel.value }, b);
+      });
       $id('prGrid').addEventListener('click', async e => {
+        const bk = e.target.closest('[data-buka]');
+        if (bk) return pbBuka(D.find(p => p.lini === bk.dataset.buka));
         const t = e.target.closest('[data-tambah]'), u = e.target.closest('[data-ubah]'), h = e.target.closest('[data-hapus]');
         if (t) return buka(D.find(p => p.lini === t.dataset.tambah), null);
         if (u) { const [p, x] = cariH(u.dataset.ubah); return buka(p, x); }
