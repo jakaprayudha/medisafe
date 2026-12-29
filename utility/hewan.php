@@ -442,6 +442,19 @@ function hwKeterangan(mysqli $k, int $idc, string $pasien): ?array
    return $r;
 }
 
+/** Data hewan untuk kartu pasien RME (module/admin/card-pasien.php lewat getPatientCard.php). null bila bukan hewan. */
+function hwKartu(mysqli $k, int $idc, string $pasien): ?array
+{
+   hwSiapkan($k);
+   $r = hwQ($k, "SELECT h.spesies, h.ras, h.warna, h.steril, h.microchip, h.tanda_khusus, h.alergi, h.status, h.tgl_meninggal,
+         o.nama AS pemilik, o.telepon AS telepon_pemilik
+      FROM hw_hewan h LEFT JOIN hw_pemilik o ON o.id = h.id_pemilik AND o.id_customer = h.id_customer
+      WHERE h.id_customer = ? AND h.id_patient = ? LIMIT 1", 'is', [$idc, $pasien])[0] ?? null;
+   if (!$r) return null;
+   $r['steril'] = $r['steril'] === null ? null : (int) $r['steril'];
+   return $r;
+}
+
 function hwDaftar(mysqli $k, int $idc, string $cari = ''): array
 {
    hwSiapkan($k);

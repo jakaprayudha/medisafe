@@ -53,6 +53,18 @@ $stmt->execute();
 
 $data = $stmt->get_result()->fetch_assoc();
 
+// Klinik Hewan: identitas hewan & pemilik, tanpa NIK/BPJS/Satu Sehat
+require_once __DIR__ . '/../../utility/liniProduk.php';
+if ($data && klinikHewan($koneksi, (int) $id_customer)) {
+   require_once __DIR__ . '/../../utility/hewan.php';
+   $data['hewan'] = hwKartu($koneksi, (int) $id_customer, (string) $data['id_patient']);
+   $data['patient_nik'] = null;
+   $data['patient_bpjs'] = null;
+   $data['idsh'] = null;
+   $data['Sprolanis'] = null;
+   $data['SPRB'] = null;
+}
+
 echo json_encode([
    "status" => "success",
    "data" => $data
