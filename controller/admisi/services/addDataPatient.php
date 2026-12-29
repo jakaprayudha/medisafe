@@ -23,6 +23,8 @@ function apJawab(array $d): void
 }
 
 $idc = (int) $idcustomer;
+require_once __DIR__ . '/../../../utility/liniProduk.php';
+if (klinikHewan($koneksi, $idc)) apJawab(['status' => 'error', 'success' => false, 'message' => LP_PESAN_HEWAN_PASIEN]);
 $dicari = preg_replace('/\D/', '', (string) ($_POST['noKartu'] ?? ''));
 $nikInput = preg_replace('/\D/', '', (string) ($_POST['nik'] ?? ''));
 $nik = strlen($nikInput) === 16 ? $nikInput : (strlen($dicari) === 16 ? $dicari : '');

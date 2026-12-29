@@ -408,6 +408,40 @@ function hwHewanHapus(mysqli $k, int $idc, string $pasien): array
 }
 
 /** Daftar pemilik + hewannya. Cari nama/telepon pemilik, nama hewan, nomor RM, atau microchip. Maks 100 pemilik. */
+/**
+ * Cari hewan (pasien) untuk pendaftaran: nama hewan, nomor RM, nama / telepon pemilik, microchip.
+ * Dipakai controller/admisi/patientSearchController.php (modal registrasi) dan controller/admisi/services/pendaftaranPasien.php.
+ * Setiap baris berisi kolom ms_patient + keterangan "Kucing · Persia · pemilik Budi".
+ */
+function hwCariPasien(mysqli $k, int $idc, string $q, int $batas = 20): array
+{
+   hwSiapkan($k);
+   $q = trim($q);
+   $like = '%' . addcslashes($q, '%_\\') . '%';
+   $awal = addcslashes($q, '%_\\') . '%';
+   $digit = preg_replace('/\D/', '', $q);
+   $telp = strlen($digit) >= 4 ? '%' . (str_starts_with($digit, '62') ? substr($digit, 2) : ltrim($digit, '0')) . '%' : '-';
+   $batas = max(1, min(50, $batas));
+   return hwQ($k, "SELECT p.id_patient, p.patient_name, p.nomor_rm, p.patient_datebirth, p.patient_nik, p.patient_bpjs, p.patient_gender,
+         CONCAT_WS(' · ', h.spesies, NULLIF(h.ras, ''), CONCAT('pemilik ', o.nama), IF(h.status = 'meninggal', 'meninggal', NULL)) AS keterangan
+      FROM ms_patient p
+      LEFT JOIN hw_hewan h ON h.id_patient = p.id_patient AND h.id_customer = p.id_customer
+      LEFT JOIN hw_pemilik o ON o.id = h.id_pemilik AND o.id_customer = h.id_customer
+      WHERE p.id_customer = ? AND (p.patient_name LIKE ? OR p.nomor_rm = ? OR o.nama LIKE ? OR o.telepon LIKE ? OR h.microchip = ?)
+      ORDER BY (p.nomor_rm = ?) DESC, (p.patient_name LIKE ?) DESC, p.patient_name
+      LIMIT $batas", 'isssssss', [$idc, $like, $q, $like, $telp, $q, $q, $awal]);
+}
+
+/** Keterangan hewan untuk satu pasien (spesies, ras, pemilik, telepon pemilik), atau null bila bukan hewan terdaftar. */
+function hwKeterangan(mysqli $k, int $idc, string $pasien): ?array
+{
+   hwSiapkan($k);
+   $r = hwQ($k, "SELECT h.spesies, h.ras, h.status, h.alergi, o.nama AS pemilik, o.telepon FROM hw_hewan h
+      LEFT JOIN hw_pemilik o ON o.id = h.id_pemilik AND o.id_customer = h.id_customer
+      WHERE h.id_customer = ? AND h.id_patient = ? LIMIT 1", 'is', [$idc, $pasien])[0] ?? null;
+   return $r;
+}
+
 function hwDaftar(mysqli $k, int $idc, string $cari = ''): array
 {
    hwSiapkan($k);

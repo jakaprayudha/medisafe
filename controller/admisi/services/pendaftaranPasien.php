@@ -5,6 +5,8 @@
  * GET ?aksi=cari&q=...      cari pasien faskes: nama / RM / NIK / no. BPJS (15 hasil, terakhir berkunjung)
  * GET ?aksi=detail&id=...   data lokal pasien (cepat, tanpa BPJS) + kunjungan aktif hari ini (cegah daftar dobel)
  * GET ?aksi=bpjs&id=...     cek kepesertaan BPJS (PCare /peserta) berdasarkan no. kartu / NIK pasien
+ * Klinik Hewan: cari memakai hwCariPasien() (nama hewan, RM, nama / telepon pemilik, microchip); cari & detail
+ * mengirim 'hewan' => true dan 'ket' (spesies · ras · pemilik), 'umur_teks' (mis. "2 th 3 bl"); tanpa cek BPJS.
  *
  * Dulu: memilih pasien selalu menunggu API BPJS (s.d. 10 dtk) memakai NIK/BPJS hasil pencarian -> pasien tanpa NIK &
  * BPJS (nomor "-") tidak bisa didaftarkan, dan fallback "Daftar Umum" mewajibkan NIK 16 digit. Sekarang memakai
@@ -55,11 +57,16 @@ function ppPasien(mysqli $db, int $idc, int $id): ?array
 }
 
 $aksi = (string) ($_GET['aksi'] ?? '');
+require_once __DIR__ . '/../../../utility/liniProduk.php';
+$hewan = klinikHewan($koneksi, $idc);
+if ($hewan) require_once __DIR__ . '/../../../utility/hewan.php';
 
 if ($aksi === 'cari') {
    $q = trim((string) ($_GET['q'] ?? ''));
    if (mb_strlen($q) < 2) ppJawab(['success' => true, 'data' => []]);
-   if (preg_match('/^\d{4,}$/', $q)) {
+   if ($hewan) {
+      $rows = hwCariPasien($koneksi, $idc, $q, 15);
+   } elseif (preg_match('/^\d{4,}$/', $q)) {
       // angka: RM tepat / awalan NIK, BPJS, RM (index NIK & BPJS terpakai)
       $rows = ppQ($koneksi, "SELECT id_patient, nomor_rm, patient_name, patient_nik, patient_bpjs, patient_datebirth, patient_gender
          FROM ms_patient WHERE id_customer = ? AND (nomor_rm = ? OR patient_nik LIKE CONCAT(?, '%') OR patient_bpjs LIKE CONCAT(?, '%') OR nomor_rm LIKE CONCAT(?, '%'))
@@ -78,7 +85,7 @@ if ($aksi === 'cari') {
       foreach (ppQ($koneksi, "SELECT id_patient, MAX(visit_date) t FROM pasien_visit WHERE id_patient IN (" . implode(',', array_fill(0, count($ids), '?')) . ")
          AND id_customer = ? AND visit_status <> 99 GROUP BY id_patient", str_repeat('s', count($ids)) . 'i', array_merge($ids, [$idc])) as $r) $akhir[$r['id_patient']] = $r['t'];
    }
-   ppJawab(['success' => true, 'data' => array_map(fn($r) => [
+   ppJawab(['success' => true, 'data' => array_map(fn($r) => array_merge([
       'id' => (int) $r['id_patient'],
       'nama' => (string) $r['patient_name'],
       'rm' => (string) $r['nomor_rm'],
@@ -88,7 +95,17 @@ if ($aksi === 'cari') {
       'umur' => ppUmur($r['patient_datebirth']),
       'jk' => ppJk($r['patient_gender']),
       'terakhir' => $akhir[(string) $r['id_patient']] ?? null,
-   ], $rows)]);
+   ], $hewan ? ['hewan' => true, 'umur' => null, 'umur_teks' => hwUmur($r['patient_datebirth']), 'ket' => (string) ($r['keterangan'] ?? '')] : []), $rows)]);
+}
+
+/** Tambahan data detail untuk Klinik Hewan: keterangan hewan & pemilik, umur hewan, tanpa NIK/BPJS. */
+function ppHewan(mysqli $db, int $idc, array $p): array
+{
+   $h = hwKeterangan($db, $idc, (string) $p['id_patient']);
+   $ket = $h ? implode(' · ', array_filter([$h['spesies'], $h['ras'], $h['status'] === 'meninggal' ? 'meninggal' : ''])) : '';
+   return ['hewan' => true, 'umur' => null, 'umur_teks' => hwUmur($p['patient_datebirth']), 'ket' => $ket,
+      'pemilik' => (string) ($h['pemilik'] ?? ''), 'telepon_pemilik' => (string) ($h['telepon'] ?? ''), 'alergi' => (string) ($h['alergi'] ?? ''),
+      'nik' => '', 'nik_mentah' => '', 'bpjs' => '', 'bpjs_mentah' => ''];
 }
 
 $id = (int) ($_GET['id'] ?? 0);
@@ -99,7 +116,7 @@ if ($aksi === 'detail') {
    $hariIni = date('Y-m-d');
    $aktif = ppQ($koneksi, "SELECT visit_ID, id_poli, id_doctor, visit_antrian, visit_status, visit_time FROM pasien_visit
       WHERE id_patient = ? AND id_customer = ? AND visit_date = ? AND visit_status <> 99 ORDER BY id_visit", 'sis', [(string) $id, $idc, $hariIni]);
-   ppJawab(['success' => true, 'data' => [
+   ppJawab(['success' => true, 'data' => array_merge([
       'id_patient' => (int) $p['id_patient'],
       'nama' => (string) $p['patient_name'],
       'rm' => (string) $p['nomor_rm'],
@@ -115,9 +132,10 @@ if ($aksi === 'detail') {
       'prolanis' => (string) $p['Sprolanis'],
       'prb' => (string) $p['SPRB'],
       'kunjungan_hari_ini' => $aktif,
-   ]]);
+   ], $hewan ? ppHewan($koneksi, $idc, $p) : [])]);
 }
 
+if ($aksi === 'bpjs' && $hewan) ppJawab(['success' => false, 'message' => 'Klinik Hewan tidak memakai BPJS.'], 422);
 if ($aksi === 'bpjs') {
    require_once __DIR__ . '/../../../vendor/autoload.php';
    require_once __DIR__ . '/servicebpjs.php';

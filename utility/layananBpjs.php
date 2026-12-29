@@ -50,6 +50,11 @@ function bpjsAktif(?mysqli $db = null, ?int $idc = null): bool
    } catch (Throwable $e) {
       // kolom belum dibuat: anggap aktif
    }
+   // Klinik Hewan tidak pernah melayani BPJS, apa pun nilai saklarnya
+   if ($aktif) {
+      require_once __DIR__ . '/liniProduk.php';
+      if (klinikHewan($db, $idc)) $aktif = false;
+   }
    return $cache[$idc] = $aktif;
 }
 

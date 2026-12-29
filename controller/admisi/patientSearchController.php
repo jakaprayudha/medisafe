@@ -21,20 +21,7 @@ $awal = addcslashes($search, '%_\\') . '%';
 if (klinikHewan($koneksi, $id_customer)) {
    require_once __DIR__ . '/../../utility/hewan.php';
    hwSiapkan($koneksi);
-   $digit = preg_replace('/\D/', '', $search);
-   $telp = strlen($digit) >= 4 ? '%' . (str_starts_with($digit, '62') ? substr($digit, 2) : ltrim($digit, '0')) . '%' : '-';
-   $stmt = $koneksi->prepare("SELECT p.id_patient, p.patient_name, p.nomor_rm, p.patient_datebirth, p.patient_nik, p.patient_bpjs, p.patient_gender,
-         CONCAT_WS(' · ', h.spesies, NULLIF(h.ras, ''), CONCAT('pemilik ', o.nama), IF(h.status = 'meninggal', 'meninggal', NULL)) AS keterangan
-      FROM ms_patient p
-      LEFT JOIN hw_hewan h ON h.id_patient = p.id_patient AND h.id_customer = p.id_customer
-      LEFT JOIN hw_pemilik o ON o.id = h.id_pemilik AND o.id_customer = h.id_customer
-      WHERE p.id_customer = ? AND (p.patient_name LIKE ? OR p.nomor_rm = ? OR o.nama LIKE ? OR o.telepon LIKE ? OR h.microchip = ?)
-      ORDER BY (p.nomor_rm = ?) DESC, (p.patient_name LIKE ?) DESC, p.patient_name
-      LIMIT 20");
-   $stmt->bind_param("isssssss", $id_customer, $like, $search, $like, $telp, $search, $search, $awal);
-   $stmt->execute();
-   $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-   $stmt->close();
+   $data = hwCariPasien($koneksi, (int) $id_customer, (string) $search, 20);
    echo json_encode(['status' => 'success', 'data' => $data], JSON_UNESCAPED_UNICODE);
    exit;
 }

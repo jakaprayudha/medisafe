@@ -39,6 +39,8 @@ const LP_PESAN_GIGI = 'RME Gigi hanya tersedia untuk produk Klinik Gigi dan Pusk
 const LP_PESAN_KECANTIKAN = 'Fitur ini hanya tersedia untuk produk Klinik Kecantikan. Hubungi admin MediSafe untuk mengaktifkannya.';
 /** Poli bawaan Klinik Kecantikan baru (bukan layanan BPJS, jadi kode bukan kode poli BPJS). */
 const LP_POLI_KECANTIKAN = ['EST', 'POLI ESTETIKA', 'E'];
+/** Klinik Hewan: pasien = hewan, dibuat lewat Pemilik & Hewan / tombol Hewan baru di pendaftaran (bukan form pasien manusia). */
+const LP_PESAN_HEWAN_PASIEN = 'Klinik Hewan: tambahkan hewan lewat tombol "Hewan baru" di Pendaftaran atau menu Pemilik & Hewan.';
 const LP_PESAN_HEWAN = 'Fitur ini hanya tersedia untuk produk Klinik Hewan. Hubungi admin MediSafe untuk mengaktifkannya.';
 /** Poli bawaan Klinik Hewan baru (bukan layanan BPJS). */
 const LP_POLI_HEWAN = ['VET', 'POLI HEWAN', 'H'];

@@ -12,6 +12,14 @@ $st->close();
 require_once __DIR__ . '/../../utility/layananBpjs.php';
 $layananBpjs = bpjsAktif($koneksi, $idcustomer);
 if (!$layananBpjs) $useLocalDokter = true;
+// Klinik Hewan: pasien = hewan (utility/hewan.php). Tanpa BPJS; pasien baru = "Hewan baru" (pemilik + hewan), bukan form pasien manusia.
+require_once __DIR__ . '/../../utility/liniProduk.php';
+$klinikHewan = klinikHewan($koneksi, $idcustomer);
+if ($klinikHewan) {
+  require_once __DIR__ . '/../../utility/hewan.php';
+  $layananBpjs = false;
+  $useLocalDokter = true;
+}
 session_write_close();
 date_default_timezone_set('Asia/Jakarta');
 ?>
@@ -96,10 +104,15 @@ date_default_timezone_set('Asia/Jakarta');
                 <span class="pd-icon bg-success-subtle text-success"><i class="fas fa-stethoscope"></i></span>
                 <div class="min-w-0 flex-grow-1">
                   <h5 class="fw-semibold mb-0">Pendaftaran Poliklinik</h5>
-                  <div class="text-muted small">Cari pasien, cek kepesertaan BPJS, lalu daftarkan ke poli &amp; dokter.</div>
+                  <div class="text-muted small"><?= $klinikHewan ? 'Cari hewan atau pemiliknya, lalu daftarkan ke poli &amp; dokter hewan.' : 'Cari pasien, cek kepesertaan BPJS, lalu daftarkan ke poli &amp; dokter.' ?></div>
                 </div>
+                <?php if ($klinikHewan): ?>
+                <button type="button" class="btn btn-primary btn-sm" id="btnHewanBaru"><i class="fas fa-paw me-1"></i>Hewan baru</button>
+                <a class="btn btn-outline-secondary btn-sm" href="module/admin/hw_pasien"><i class="fas fa-users me-1"></i>Pemilik &amp; Hewan</a>
+                <?php else: ?>
                 <button type="button" class="btn btn-outline-primary btn-sm" id="btnCariBPJS"><i class="fas fa-id-card me-1"></i>Pasien baru (cek BPJS)</button>
                 <a class="btn btn-outline-secondary btn-sm" href="module/admisi/registrasi-new"><i class="fas fa-user-plus me-1"></i>Pasien baru (manual)</a>
+                <?php endif; ?>
                 <a class="btn btn-light btn-sm" href="module/admisi/registrasi-poliklinik"><i class="fas fa-list me-1"></i>Daftar registrasi</a>
               </div>
             </div>
@@ -110,10 +123,10 @@ date_default_timezone_set('Asia/Jakarta');
             <div class="card-body">
               <div class="pd-cari">
                 <i class="fas fa-search"></i>
-                <input type="search" id="pdCari" class="form-control" placeholder="Cari pasien: nama, nomor RM, NIK, atau no. BPJS…" autocomplete="off" autofocus>
+                <input type="search" id="pdCari" class="form-control" placeholder="<?= $klinikHewan ? 'Cari hewan: nama hewan, nomor RM, nama / telepon pemilik, atau microchip…' : 'Cari pasien: nama, nomor RM, NIK, atau no. BPJS…' ?>" autocomplete="off" autofocus>
                 <div class="pd-hasil d-none" id="pdHasil"></div>
               </div>
-              <div class="small text-muted mt-2"><i class="fas fa-keyboard me-1"></i>Gunakan ↑ ↓ lalu Enter untuk memilih. Pasien belum ada? Klik <b>Pasien baru</b> di atas.</div>
+              <div class="small text-muted mt-2"><i class="fas fa-keyboard me-1"></i>Gunakan ↑ ↓ lalu Enter untuk memilih. <?= $klinikHewan ? 'Hewan belum terdaftar? Klik <b>Hewan baru</b> di atas.' : 'Pasien belum ada? Klik <b>Pasien baru</b> di atas.' ?></div>
             </div>
           </div>
 
@@ -133,12 +146,12 @@ date_default_timezone_set('Asia/Jakarta');
                         <button type="button" class="btn btn-sm btn-light" id="pdGanti" title="Ganti pasien"><i class="fas fa-rotate"></i></button>
                       </div>
                       <dl class="pd-info row g-0 mb-0">
-                        <div class="col-6"><dt>NIK</dt><dd id="pdNik">-</dd></div>
-                        <div class="col-6"><dt>No. BPJS</dt><dd id="pdBpjs">-</dd></div>
+                        <div class="col-6"><dt><?= $klinikHewan ? 'Pemilik' : 'NIK' ?></dt><dd id="pdNik">-</dd></div>
+                        <div class="col-6"><dt><?= $klinikHewan ? 'Spesies' : 'No. BPJS' ?></dt><dd id="pdBpjs">-</dd></div>
                         <div class="col-6"><dt>Tanggal lahir</dt><dd id="pdLahir">-</dd></div>
                         <div class="col-6"><dt>Jenis kelamin</dt><dd id="pdJk">-</dd></div>
                       </dl>
-                      <label class="form-label small fw-semibold mt-3 mb-1" for="pdHp">No. HP <span class="text-muted fw-normal">(wajib untuk antrean BPJS)</span></label>
+                      <label class="form-label small fw-semibold mt-3 mb-1" for="pdHp"><?= $klinikHewan ? 'No. HP pemilik' : 'No. HP <span class="text-muted fw-normal">(wajib untuk antrean BPJS)</span>' ?></label>
                       <input type="tel" inputmode="tel" id="pdHp" class="form-control form-control-sm" placeholder="08xxxxxxxxxx" maxlength="15">
                     </div>
                   </div>
@@ -231,6 +244,7 @@ date_default_timezone_set('Asia/Jakarta');
                             <span class="input-group-text">°C</span>
                           </div>
                         </div>
+                        <?php if (!$klinikHewan): ?>
                         <div class="col-md-4">
                           <label class="form-label small fw-semibold" for="tinggiBadan">Tinggi Badan</label>
                           <div class="input-group">
@@ -238,13 +252,15 @@ date_default_timezone_set('Asia/Jakarta');
                             <span class="input-group-text">cm</span>
                           </div>
                         </div>
+                        <?php endif; ?>
                         <div class="col-md-4">
                           <label class="form-label small fw-semibold" for="beratBadan">Berat Badan</label>
                           <div class="input-group">
-                            <input type="number" inputmode="decimal" class="form-control" name="beratBadan" id="beratBadan" step="0.1" min="0.5" max="350">
+                            <input type="number" inputmode="decimal" class="form-control" name="beratBadan" id="beratBadan" step="<?= $klinikHewan ? '0.01' : '0.1' ?>" min="<?= $klinikHewan ? '0.01' : '0.5' ?>" max="<?= $klinikHewan ? '1500' : '350' ?>">
                             <span class="input-group-text">kg</span>
                           </div>
                         </div>
+                        <?php if (!$klinikHewan): ?>
                         <div class="col-md-4">
                           <label class="form-label small fw-semibold" for="bmi">BMI</label>
                           <input type="text" class="form-control bg-light" id="bmi" name="bmi" readonly tabindex="-1">
@@ -260,6 +276,7 @@ date_default_timezone_set('Asia/Jakarta');
                             <span class="input-group-text">cm</span>
                           </div>
                         </div>
+                        <?php endif; ?>
                       </div>
                       <hr>
                       <h6 class="text-primary fw-semibold mb-3">Tanda Vital</h6>
@@ -281,14 +298,14 @@ date_default_timezone_set('Asia/Jakarta');
                         <div class="col-md-6">
                           <label class="form-label small fw-semibold" for="respRate">Respiratory Rate</label>
                           <div class="input-group">
-                            <input type="number" inputmode="decimal" class="form-control" name="respRate" id="respRate" min="4" max="80">
+                            <input type="number" inputmode="decimal" class="form-control" name="respRate" id="respRate" min="4" max="<?= $klinikHewan ? 200 : 80 ?>">
                             <span class="input-group-text">/menit</span>
                           </div>
                         </div>
                         <div class="col-md-6">
                           <label class="form-label small fw-semibold" for="heartRate">Heart Rate</label>
                           <div class="input-group">
-                            <input type="number" inputmode="decimal" class="form-control" name="heartRate" id="heartRate" min="20" max="250">
+                            <input type="number" inputmode="decimal" class="form-control" name="heartRate" id="heartRate" min="20" max="<?= $klinikHewan ? 600 : 250 ?>">
                             <span class="input-group-text">BPM</span>
                           </div>
                         </div>
@@ -356,9 +373,124 @@ date_default_timezone_set('Asia/Jakarta');
 
   <?php require '../admin/library.php'; ?>
   <script src="controller/admisi/helper.js"></script>
-  <script>window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>; window.LAYANAN_BPJS = <?= $layananBpjs ? 'true' : 'false' ?>;</script>
+  <script>window.USE_LOCAL_DOKTER = <?= $useLocalDokter ? 'true' : 'false' ?>; window.LAYANAN_BPJS = <?= $layananBpjs ? 'true' : 'false' ?>; window.KLINIK_HEWAN = <?= $klinikHewan ? 'true' : 'false' ?>;</script>
   <script src="assets/js/sidikJari.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/sidikJari.js') ?>"></script>
   <script src="controller/admisi/pendaftaran.js?v=<?= @filemtime(__DIR__ . '/../../controller/admisi/pendaftaran.js') ?>"></script>
+<?php if ($klinikHewan): ?>
+  <!-- Klinik Hewan: Hewan baru = pemilik (terdaftar / baru) + hewan -> controller/master/hwPasienController.php, lalu langsung dipilih untuk didaftarkan -->
+  <div class="modal fade" id="hbModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+    <div class="modal-dialog modal-lg"><form class="modal-content" id="hbForm" autocomplete="off" novalidate>
+      <div class="modal-header"><h5 class="modal-title"><i class="fas fa-paw text-primary me-2"></i>Hewan baru</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div>
+      <div class="modal-body">
+        <div class="fw-semibold mb-2">1. Pemilik</div>
+        <div class="btn-group btn-group-sm mb-2" role="group">
+          <input type="radio" class="btn-check" name="hb_mode" id="hbLama" value="lama" checked><label class="btn btn-outline-primary" for="hbLama">Pemilik terdaftar</label>
+          <input type="radio" class="btn-check" name="hb_mode" id="hbBaruP" value="baru"><label class="btn btn-outline-primary" for="hbBaruP">Pemilik baru</label>
+        </div>
+        <div id="hbPLama">
+          <input type="search" class="form-control form-control-sm" id="hbCariP" placeholder="Cari nama atau telepon pemilik (min. 2 huruf)…">
+          <div class="list-group list-group-flush border rounded mt-1" id="hbListP" style="max-height:180px;overflow:auto"></div>
+          <div class="small mt-1" id="hbPilihP"></div>
+        </div>
+        <div class="row g-2 d-none" id="hbPBaru">
+          <div class="col-md-5"><label class="form-label small mb-1">Nama pemilik *</label><input class="form-control form-control-sm" name="p_nama" maxlength="100"></div>
+          <div class="col-md-3"><label class="form-label small mb-1">Telepon / WA *</label><input class="form-control form-control-sm" name="p_telepon" inputmode="tel" maxlength="20" placeholder="08…"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Alamat</label><input class="form-control form-control-sm" name="p_alamat" maxlength="255"></div>
+        </div>
+        <hr>
+        <div class="fw-semibold mb-2">2. Hewan</div>
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small mb-1">Nama hewan *</label><input class="form-control form-control-sm" name="nama" maxlength="100"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Spesies *</label><select class="form-select form-select-sm" name="spesies"><option value="">Pilih…</option>
+            <?php foreach (HW_SPESIES as $sp): ?><option><?= htmlspecialchars($sp) ?></option><?php endforeach; ?></select></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Jenis kelamin *</label><select class="form-select form-select-sm" name="jk"><option value="">Pilih…</option><option value="J">Jantan</option><option value="B">Betina</option></select></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Tanggal lahir</label><input type="date" class="form-control form-control-sm" name="tgl_lahir" max="<?= date('Y-m-d') ?>"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">atau perkiraan umur</label><div class="input-group input-group-sm"><input type="number" class="form-control" name="umur_tahun" min="0" max="60" placeholder="th"><input type="number" class="form-control" name="umur_bulan" min="0" max="11" placeholder="bl"></div></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Ras</label><input class="form-control form-control-sm" name="ras" maxlength="100"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Warna</label><input class="form-control form-control-sm" name="warna" maxlength="50"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Microchip</label><input class="form-control form-control-sm" name="microchip" maxlength="30"></div>
+          <div class="col-md-4"><label class="form-label small mb-1">Alergi</label><input class="form-control form-control-sm" name="alergi" maxlength="255"></div>
+        </div>
+        <div class="small text-muted mt-2">Nomor RM dibuat otomatis. Data lengkap (steril, tanda khusus) bisa dilengkapi di menu Pemilik &amp; Hewan.</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary" id="hbSimpan"><i class="fas fa-check me-1"></i>Simpan &amp; daftarkan</button></div>
+    </form></div>
+  </div>
+  <script>
+    (function() {
+      'use strict';
+      const API = 'controller/master/hwPasienController.php';
+      const $id = i => document.getElementById(i);
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const f = $id('hbForm'), modal = new bootstrap.Modal($id('hbModal'));
+      let pemilik = null, tCari = null;   // pemilik terpilih {id, nama, telepon}; tetap dipakai bila hewan gagal disimpan (tidak dobel)
+      async function post(data) {
+        const r = await fetch(API, { method: 'POST', body: new URLSearchParams(data), credentials: 'same-origin' });
+        const j = await r.json().catch(() => ({ message: 'Respon server tidak valid (HTTP ' + r.status + ').' }));
+        if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal menyimpan.');
+        return j;
+      }
+      const mode = () => f.querySelector('[name=hb_mode]:checked').value;
+      function aturMode() {
+        $id('hbPLama').classList.toggle('d-none', mode() !== 'lama');
+        $id('hbPBaru').classList.toggle('d-none', mode() !== 'baru');
+      }
+      function tampilPilih() {
+        $id('hbPilihP').innerHTML = pemilik ? `<span class="badge bg-success-subtle text-success"><i class="fas fa-check me-1"></i>${esc(pemilik.nama)}${pemilik.telepon ? ' · ' + esc(pemilik.telepon) : ''}</span>` : '<span class="text-muted">Belum memilih pemilik.</span>';
+      }
+      async function cariP() {
+        const q = $id('hbCariP').value.trim();
+        if (q.length < 2) { $id('hbListP').innerHTML = ''; return; }
+        try {
+          const r = await fetch(API + '?aksi=daftar&cari=' + encodeURIComponent(q), { credentials: 'same-origin', cache: 'no-store' });
+          const j = await r.json();
+          if (!r.ok || j.status !== 'success') throw new Error(j.message || 'Gagal mencari.');
+          $id('hbListP').innerHTML = j.data.length ? j.data.map(o => `<button type="button" class="list-group-item list-group-item-action py-1 small" data-p='${esc(JSON.stringify({ id: o.id, nama: o.nama, telepon: o.telepon }))}'>
+              <b>${esc(o.nama)}</b> <span class="text-muted">${esc(o.telepon || '')}</span><div class="text-muted">${o.hewan.length ? o.hewan.map(h => esc(h.nama) + ' (' + esc(h.spesies) + ')').join(', ') : 'belum ada hewan'}</div></button>`).join('')
+            : '<div class="list-group-item small text-muted">Tidak ditemukan. Pilih "Pemilik baru".</div>';
+        } catch (e) { $id('hbListP').innerHTML = `<div class="list-group-item small text-danger">${esc(e.message)}</div>`; }
+      }
+      $id('hbCariP').addEventListener('input', () => { clearTimeout(tCari); tCari = setTimeout(cariP, 250); });
+      $id('hbListP').addEventListener('click', e => {
+        const b = e.target.closest('[data-p]'); if (!b) return;
+        pemilik = JSON.parse(b.dataset.p); tampilPilih();
+      });
+      f.querySelectorAll('[name=hb_mode]').forEach(x => x.addEventListener('change', aturMode));
+      window.HB_BUKA = function(q) {
+        f.reset(); pemilik = null; tampilPilih(); aturMode();
+        $id('hbListP').innerHTML = '';
+        q = String(q || '').trim();
+        if (q) {
+          // teks pencarian: angka -> telepon pemilik baru, selain itu dicoba sebagai nama pemilik terdaftar
+          if (/^[0-9+\s-]{6,}$/.test(q)) { $id('hbBaruP').checked = true; aturMode(); f.p_telepon.value = q; }
+          else { $id('hbCariP').value = q; cariP(); }
+        }
+        modal.show();
+      };
+      $id('btnHewanBaru').addEventListener('click', () => window.HB_BUKA(''));
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        const b = $id('hbSimpan'); b.disabled = true;
+        try {
+          if (mode() === 'baru' && !pemilik) {
+            const j = await post({ aksi: 'simpan_pemilik', id: 0, nama: f.p_nama.value, telepon: f.p_telepon.value, alamat: f.p_alamat.value });
+            pemilik = { id: j.id, nama: f.p_nama.value.trim(), telepon: f.p_telepon.value.trim() };
+            // pemilik sudah tersimpan: bila hewan gagal, simpan ulang memakai pemilik ini (tidak membuat pemilik dobel)
+            $id('hbLama').checked = true; aturMode(); tampilPilih();
+          }
+          if (!pemilik) throw new Error('Pilih pemilik terdaftar atau isi pemilik baru.');
+          const d = { aksi: 'simpan_hewan', id_patient: '', id_pemilik: pemilik.id };
+          ['nama', 'spesies', 'jk', 'tgl_lahir', 'umur_tahun', 'umur_bulan', 'ras', 'warna', 'microchip', 'alergi'].forEach(k => d[k] = f[k].value);
+          const j = await post(d);
+          modal.hide();
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: j.message, showConfirmButton: false, timer: 2500 });
+          if (typeof window.PD_PILIH === 'function') window.PD_PILIH(j.id_patient);
+        } catch (err) { Swal.fire('Gagal', err.message, 'error'); } finally { b.disabled = false; }
+      });
+      if (new URLSearchParams(location.search).get('hewan_baru') === '1') window.HB_BUKA('');
+    })();
+  </script>
+  <?php endif; ?>
 </body>
 
 </html>

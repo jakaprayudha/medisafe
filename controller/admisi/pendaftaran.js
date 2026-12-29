@@ -31,6 +31,10 @@
         if (!hasil.length) {
             if (window.KIOSK_MODE) {
                 box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="small text-muted mt-1">Jika Anda pasien baru atau belum terdaftar, silakan langsung menuju <b>Loket Pendaftaran</b> untuk konfirmasi.</div></div>`;
+            } else if (window.KLINIK_HEWAN) {
+                // Klinik Hewan: hewan baru dibuat bersama pemiliknya (modal #hbModal di module/admisi/pendaftaran.php)
+                box.innerHTML = `<div class="pd-kosong">Hewan / pemilik "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
+                  <button type="button" class="btn btn-sm btn-primary" data-baru="hewan"><i class="fas fa-paw me-1"></i>Hewan baru</button></div></div>`;
             } else {
                 box.innerHTML = `<div class="pd-kosong">Pasien "<b>${esc(q)}</b>" tidak ditemukan.<div class="mt-2 d-flex gap-2 justify-content-center">
                   <button type="button" class="btn btn-sm btn-primary" data-baru="bpjs"><i class="fas fa-id-card me-1"></i>Pasien baru (cek BPJS)</button>
@@ -42,8 +46,9 @@
               <div class="min-w-0 flex-grow-1">
                 <div class="fw-semibold text-truncate">${sorot(r.nama, q)}</div>
                 <div class="small text-muted text-truncate"><span class="pd-rm">${sorot(r.rm || '-', q)}</span>
-                  ${r.umur !== null ? ' · ' + r.umur + ' th' : ''}${r.jk ? ' · ' + (r.jk === 'Laki-laki' ? 'L' : 'P') : ''}
-                  ${r.nik ? ' · NIK ' + sorot(r.nik, q) : ''}${r.bpjs ? ' · BPJS ' + sorot(r.bpjs, q) : ''}</div>
+                  ${r.hewan ? (r.umur_teks && r.umur_teks !== '-' ? ' · ' + esc(r.umur_teks) : '') + (r.jk ? ' · ' + (r.jk === 'Laki-laki' ? 'Jantan' : 'Betina') : '') + (r.ket ? ' · ' + sorot(r.ket, q) : '')
+                    : (r.umur !== null ? ' · ' + r.umur + ' th' : '') + (r.jk ? ' · ' + (r.jk === 'Laki-laki' ? 'L' : 'P') : '')
+                      + (r.nik ? ' · NIK ' + sorot(r.nik, q) : '') + (r.bpjs ? ' · BPJS ' + sorot(r.bpjs, q) : '')}</div>
               </div>
               <span class="small text-muted text-nowrap d-none d-md-inline">${r.terakhir ? 'Terakhir ' + tglIndo(r.terakhir) : 'Belum pernah berkunjung'}</span>
             </div>`).join('');
@@ -80,7 +85,9 @@
         const it = e.target.closest('.pd-item');
         if (it) { e.preventDefault(); pilihPasien(hasil[+it.dataset.i].id); return; }
         if (e.target.closest('[data-kiosk-baru]')) { e.preventDefault(); if (typeof window.ON_KIOSK_PASIEN_BARU === 'function') window.ON_KIOSK_PASIEN_BARU(); return; }
-        if (e.target.closest('[data-baru]')) { e.preventDefault(); bukaPasienBaru($id('pdCari').value.trim()); }
+        const baru = e.target.closest('[data-baru]');
+        if (baru && baru.dataset.baru === 'hewan') { e.preventDefault(); if (typeof window.HB_BUKA === 'function') window.HB_BUKA($id('pdCari').value.trim()); return; }
+        if (baru) { e.preventDefault(); bukaPasienBaru($id('pdCari').value.trim()); }
     });
     $id('pdCari').addEventListener('blur', () => setTimeout(() => $id('pdHasil').classList.add('d-none'), 150));
     $id('pdCari').addEventListener('focus', function () { if (this.value.trim().length >= 2 && hasil.length) renderHasil(qTerakhir); });
@@ -114,6 +121,7 @@
             Swal.fire('Gagal', (x.responseJSON && x.responseJSON.message) || 'Gagal memuat data pasien.', 'error');
         });
     }
+    window.PD_PILIH = id => pilihPasien(id);   // dipakai modal Hewan baru (Klinik Hewan) setelah hewan tersimpan
     function tampilPasien() {
         $id('pdAva').textContent = inisial(P.nama);
         $id('pdAva').classList.toggle('p', P.jk === 'Perempuan');
@@ -123,6 +131,13 @@
         $id('pdBpjs').textContent = P.bpjs || (P.bpjs_mentah ? P.bpjs_mentah + ' (tidak valid)' : '-');
         $id('pdLahir').textContent = tglIndo(P.lahir);
         $id('pdJk').textContent = P.jk || '-';
+        if (P.hewan) {
+            // Klinik Hewan: kolom NIK / BPJS menampilkan pemilik & spesies (label diganti di module/admisi/pendaftaran.php)
+            $id('pdSub').innerHTML = `<span class="pd-rm">${esc(P.rm || '-')}</span>${P.umur_teks && P.umur_teks !== '-' ? ' · ' + esc(P.umur_teks) : ''}`;
+            $id('pdNik').textContent = (P.pemilik || '-') + (P.telepon_pemilik ? ' · ' + P.telepon_pemilik : '');
+            $id('pdBpjs').textContent = P.ket || '-';
+            $id('pdJk').textContent = P.jk === 'Perempuan' ? 'Betina' : P.jk ? 'Jantan' : '-';
+        }
         $id('pdHp').value = P.hp || '';
         // sidik jari (Fingerspot) — hanya di halaman yang memuat assets/js/sidikJari.js dan punya #pdSidikJari
         if (window.SidikJari && $id('pdSidikJari')) window.SidikJari.panel($id('pdSidikJari'), P.id_patient, P.nama);
@@ -147,7 +162,9 @@
         // klinik umum (layanan BPJS nonaktif): tidak cek kepesertaan, semua pasien didaftarkan sebagai pasien umum
         if (window.LAYANAN_BPJS === false) {
             B = { aktif: false };
-            bpjsBox('info', '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Klinik umum — pasien didaftarkan sebagai <b>pasien umum</b>.</div>');
+            bpjsBox('info', window.KLINIK_HEWAN
+                ? '<div class="small"><i class="fas fa-paw me-1 text-muted"></i>Klinik Hewan — biaya ditanggung <b>pemilik</b> (umum / tunai).</div>'
+                : '<div class="small"><i class="fas fa-circle-info me-1 text-muted"></i>Klinik umum — pasien didaftarkan sebagai <b>pasien umum</b>.</div>');
             terapkanPenjamin();
             if (typeof window.ON_KIOSK_STATE === 'function') window.ON_KIOSK_STATE('bpjs', { P, B });
             return;
@@ -452,8 +469,9 @@
         const hp = $id('pdHp').value.replace(/\D/g, '');
         if ($id('typePasien').value === 'BPJS' && hp.length < 10) tandai($id('pdHp'), 'no. HP (min. 10 digit) untuk antrean BPJS');
         // tanda vital opsional; bila diisi harus dalam rentang wajar
-        const VITAL = [['sistole', 'sistole', 50, 300], ['diastole', 'diastole', 20, 200], ['heartRate', 'nadi', 20, 250], ['respRate', 'respirasi', 4, 80], ['suhu', 'suhu', 30, 45],
-            ['saturasiOksigen', 'SpO₂', 50, 100], ['tinggiBadan', 'tinggi badan', 30, 250], ['beratBadan', 'berat badan', 0.5, 350], ['lingkarPerut', 'lingkar perut', 20, 250]];
+        const HW = window.KLINIK_HEWAN === true; // hewan: hamster s.d. sapi
+        const VITAL = [['sistole', 'sistole', 50, 300], ['diastole', 'diastole', 20, 200], ['heartRate', 'nadi', 20, HW ? 600 : 250], ['respRate', 'respirasi', 4, HW ? 200 : 80], ['suhu', 'suhu', 30, 45],
+            ['saturasiOksigen', 'SpO₂', 50, 100], ['tinggiBadan', 'tinggi badan', 30, 250], ['beratBadan', 'berat badan', HW ? 0.01 : 0.5, HW ? 1500 : 350], ['lingkarPerut', 'lingkar perut', 20, 250]];
         const salah = [];
         VITAL.forEach(([k, nm, a, b]) => {
             const el = $id(k);
