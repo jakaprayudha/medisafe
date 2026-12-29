@@ -1,3 +1,8 @@
+<?php
+// Klinik Hewan: isi kartu diganti identitas hewan & pemilik (data dari getPatientCard.php -> hewan)
+if (!function_exists('klinikHewan')) require_once __DIR__ . '/../../utility/liniProduk.php';
+$pcHewan = isset($koneksi) && $koneksi instanceof mysqli && klinikHewan($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
+?>
 <div class="card shadow-sm border-0 mb-3" id="patientCard">
    <div class="card-body">
       <div class="d-flex align-items-center justify-content-between">
@@ -45,6 +50,9 @@
             <?php endforeach; ?>
          </div>
       <?php endif; ?>
+      <?php if ($pcHewan): ?>
+         <div class="d-flex flex-wrap gap-1 mt-2 d-none" id="pc_hw_tanda"></div>
+      <?php endif; ?>
       <div id="pc_error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
       <hr class="my-3">
       <div class="patient-info-grid mt-3">
@@ -55,7 +63,7 @@
             </div>
 
             <div class="info-content">
-               <div class="info-label">Gender</div>
+               <div class="info-label"><?= $pcHewan ? 'Jenis kelamin' : 'Gender' ?></div>
                <div class="info-value" id="pc_gender">-</div>
             </div>
          </div>
@@ -88,7 +96,7 @@
             </div>
 
             <div class="info-content">
-               <div class="info-label">Dokter</div>
+               <div class="info-label"><?= $pcHewan ? 'Dokter hewan' : 'Dokter' ?></div>
                <div class="info-value" id="pc_dokter">-</div>
             </div>
          </div>
@@ -104,6 +112,39 @@
             </div>
          </div>
 
+<?php if ($pcHewan): ?>
+         <div class="patient-info-item">
+            <div class="info-icon bg-secondary-subtle text-secondary"><i class="fas fa-user"></i></div>
+            <div class="info-content">
+               <div class="info-label">Pemilik</div>
+               <div class="info-value" id="pc_hw_pemilik">-</div>
+            </div>
+         </div>
+
+         <div class="patient-info-item">
+            <div class="info-icon bg-dark-subtle text-dark"><i class="fas fa-paw"></i></div>
+            <div class="info-content">
+               <div class="info-label">Spesies</div>
+               <div class="info-value" id="pc_hw_spesies">-</div>
+            </div>
+         </div>
+
+         <div class="patient-info-item">
+            <div class="info-icon bg-danger-subtle text-danger"><i class="fas fa-triangle-exclamation"></i></div>
+            <div class="info-content">
+               <div class="info-label">Alergi</div>
+               <div class="info-value" id="pc_hw_alergi">-</div>
+            </div>
+         </div>
+
+         <div class="patient-info-item">
+            <div class="info-icon bg-info-subtle text-info"><i class="fas fa-microchip"></i></div>
+            <div class="info-content">
+               <div class="info-label">Microchip · Steril</div>
+               <div class="info-value" id="pc_hw_chip">-</div>
+            </div>
+         </div>
+<?php else: ?>
          <div class="patient-info-item">
             <div class="info-icon bg-secondary-subtle text-secondary">
                <i class="fas fa-id-card"></i>
@@ -147,6 +188,7 @@
                <div class="info-value" id="patient_prolanis">-</div>
             </div>
          </div>
+<?php endif; ?>
       </div>
    </div>
 </div>
@@ -320,6 +362,35 @@
 
 <script>
    window._patientRendered = false;
+   window.PC_HEWAN = <?= $pcHewan ? 'true' : 'false' ?>;
+
+   // Klinik Hewan: isi kartu dari data.hewan (pemilik, spesies, alergi, microchip, status)
+   function renderKartuHewan(data) {
+      const h = data.hewan || {};
+      const isi = v => (v === null || v === undefined || String(v).trim() === '' || v === 'null') ? '' : String(v).trim();
+      const jk = isi(data.patient_gender);
+      setText("pc_gender", /^(L|Laki|J)/i.test(jk) ? "Jantan" : (/^(P|Perempuan|B)/i.test(jk) ? "Betina" : "-"));
+      setText("pc_hw_pemilik", [isi(h.pemilik), isi(h.telepon_pemilik)].filter(Boolean).join(" · ") || "-");
+      setText("pc_hw_spesies", [isi(h.spesies), isi(h.ras), isi(h.warna)].filter(Boolean).join(" · ") || "-");
+      const elAl = document.getElementById("pc_hw_alergi");
+      if (elAl) {
+         elAl.textContent = isi(h.alergi) || "Tidak ada";
+         elAl.classList.toggle("text-danger", !!isi(h.alergi));
+      }
+      const steril = h.steril === 1 ? "Steril" : (h.steril === 0 ? "Belum steril" : "");
+      setText("pc_hw_chip", [isi(h.microchip), steril].filter(Boolean).join(" · ") || "-");
+      const tanda = document.getElementById("pc_hw_tanda");
+      if (tanda) {
+         const b = [];
+         const esc = v => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+         if (isi(h.alergi)) b.push(`<span class="badge bg-danger"><i class="fas fa-triangle-exclamation me-1"></i>Alergi: ${esc(isi(h.alergi))}</span>`);
+         if (h.status === 'meninggal') b.push(`<span class="badge bg-dark"><i class="fas fa-cross me-1"></i>Meninggal${isi(h.tgl_meninggal) ? ' ' + esc(isi(h.tgl_meninggal)) : ''}</span>`);
+         if (isi(h.tanda_khusus)) b.push(`<span class="badge bg-light text-dark border"><i class="fas fa-tag me-1"></i>${esc(isi(h.tanda_khusus))}</span>`);
+         tanda.innerHTML = b.join('');
+         tanda.classList.toggle("d-none", !b.length);
+      }
+      ["logobpjs", "logosatusehat"].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add("d-none"); });
+   }
 
    function safeVal(val) {
       return val && val !== "null" ? val : "-";
@@ -474,6 +545,7 @@
       }
 
       setText("pc_birth_date", birthDate);
+      if (window.PC_HEWAN) renderKartuHewan(data);
 
       // ===============================
       // 🔥 STATUS
