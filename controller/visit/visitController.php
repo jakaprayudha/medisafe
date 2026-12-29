@@ -34,6 +34,9 @@ function createVisit()
 
    $created_user = "Tanpa Identitas";
    $baru = ($_POST['pasien_baru'] ?? '') === '1';
+   // Klinik Hewan: "pasien tanpa identitas" akan membuat pasien manusia -> ditolak
+   require_once __DIR__ . '/../../utility/liniProduk.php';
+   if ($baru && klinikHewan($koneksi, $id_customer)) $jawab(['status' => 'error', 'message' => LP_PESAN_HEWAN_PASIEN]);
    $id_patient = (int) ($_POST['id_patient'] ?? 0);
    $visit_date = (string) ($_POST['visit_date'] ?? '');
    $visit_time = (string) ($_POST['visit_time'] ?? '');

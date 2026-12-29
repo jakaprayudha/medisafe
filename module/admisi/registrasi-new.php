@@ -1,6 +1,12 @@
 <?php
 $title = 'Pasien';
 require '../../controller/view.php';
+// Klinik Hewan: data pasien = pemilik & hewan (module/admin/hw_pasien), bukan form pasien manusia
+require_once __DIR__ . '/../../utility/liniProduk.php';
+if (klinikHewan($koneksi, (int) ($_SESSION['id_customer'] ?? 0))) {
+  header('Location: ../admin/hw_pasien');
+  exit;
+}
 ?>
 <!doctype html>
 <html lang="en">

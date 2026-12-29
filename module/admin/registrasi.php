@@ -5,6 +5,7 @@ if (!ini_get('zlib.output_compression') && extension_loaded('zlib') && !headers_
 require '../../controller/view.php';
 date_default_timezone_set('Asia/Jakarta');
 require_once __DIR__ . '/../../controller/visit/registrasiService.php';
+require_once __DIR__ . '/../../utility/liniProduk.php';   // klinikHewan(): menu Daftar versi Klinik Hewan
 // data awal (tab Menunggu hari ini) + pilihan filter langsung disisipkan:
 // dulu butuh 4 request tambahan setelah halaman tampil, masing-masing membuka session & koneksi DB baru
 $rgAwal = null;
@@ -752,10 +753,15 @@ session_write_close();
                     <i class="fas fa-plus me-1"></i> Daftar
                   </button>
                   <ul class="dropdown-menu dropdown-menu-end shadow">
+                    <?php if (function_exists('klinikHewan') && klinikHewan()): // Klinik Hewan: hewan baru = pemilik + hewan (modal di module/admisi/pendaftaran) ?>
+                    <li><a class="dropdown-item" href="module/admisi/pendaftaran"><i class="fas fa-stethoscope me-2 text-success"></i> Hewan terdaftar ke poliklinik</a></li>
+                    <li><a class="dropdown-item" href="module/admisi/pendaftaran?hewan_baru=1"><i class="fas fa-paw me-2 text-primary"></i> Hewan baru</a></li>
+                    <?php else: ?>
                     <li><a class="dropdown-item" href="module/admisi/pendaftaran"><i class="fas fa-stethoscope me-2 text-success"></i> Pasien lama ke poliklinik</a></li>
                     <li><a class="dropdown-item" href="module/admisi/registrasi-new"><i class="fas fa-user-plus me-2 text-primary"></i> Pasien baru</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item poli-btn" href="javascript:;"><i class="fas fa-user-secret me-2 text-danger"></i> Tanpa identitas</a></li>
+                    <?php endif; ?>
                   </ul>
                 </div>
               </div>

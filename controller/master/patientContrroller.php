@@ -67,6 +67,13 @@ function createData($id_customer)
    global $koneksi;
 
    header('Content-Type: application/json');
+   // Klinik Hewan: pasien = hewan (utility/hewan.php), tidak lewat form pasien manusia
+   require_once __DIR__ . '/../../utility/liniProduk.php';
+   if (klinikHewan($koneksi, (int) $id_customer)) {
+      http_response_code(422);
+      echo json_encode(['status' => 'error', 'message' => LP_PESAN_HEWAN_PASIEN], JSON_UNESCAPED_UNICODE);
+      exit;
+   }
 
    // ================== AMBIL DATA ==================
    $raw  = file_get_contents("php://input");

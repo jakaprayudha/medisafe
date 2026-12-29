@@ -119,6 +119,16 @@ $vitalRentang = [
     'beratBadan' => ['Berat badan', 0.5, 350],
     'lingkarPerut' => ['Lingkar perut', 20, 250]
 ];
+require_once __DIR__ . '/../../../utility/liniProduk.php';
+if (klinikHewan($koneksi, (int) $idcustomer)) {
+    // rentang hewan (hamster s.d. sapi); tinggi badan & lingkar perut tidak dipakai
+    $vitalRentang['heartRate'][2] = 600;
+    $vitalRentang['respRate'][2] = 200;
+    $vitalRentang['beratBadan'][1] = 0.01;
+    $vitalRentang['beratBadan'][2] = 1500;
+    unset($vitalRentang['tinggiBadan'], $vitalRentang['lingkarPerut']);
+    $tinggiBadan = 0; $lingkarPerut = 0; $bmi = ''; $bmiKet = '';
+}
 $vitalSalah = [];
 foreach ($vitalRentang as $k => [$nm, $min, $max]) {
     $v = str_replace(',', '.', trim((string) ($_POST[$k] ?? '')));
@@ -166,7 +176,7 @@ $diastoleLokal = $lokal($diastole);
 $nadiLokal = $lokal($heartRate);
 $respLokal = $lokal($respRate);
 $tbLokal = $lokal($tinggiBadan);
-$bbLokal = $lokal($beratBadan);
+$bbLokal = $lokal($_POST['beratBadan'] ?? ''); // desimal (mis. 3.5 kg), bukan hasil (int)
 $lpLokal = $lokal($lingkarPerut);
 $suhuLokal = $lokal($suhu);
 $satLokal = $lokal($saturasi);

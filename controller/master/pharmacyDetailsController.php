@@ -109,30 +109,12 @@ if ($row['sumber'] === 'faskes') {
 }
 
 // ---------- master bawaan: salin ke faskes + sembunyikan bawaan ----------
-$koneksi->begin_transaction();
 try {
    $user = (string) ($_SESSION['fullname'] ?? ($_SESSION['username'] ?? ''));
-   $stmt = $koneksi->prepare("INSERT INTO ms_pharmacy_parrent (id_customer_real, parent_id, status_log, user) VALUES (?, ?, 'UPDATE', ?)");
-   $stmt->bind_param("iis", $idc, $id, $user);
-   if (!$stmt->execute()) throw new RuntimeException($stmt->error);
-   $stmt->close();
-
-   $baru = $row;
-   unset($baru['id_pharmacy'], $baru['created_at'], $baru['sumber']);
-   $baru['id_customer'] = $idc;
-   foreach ($data as $k => $v) $baru[$k] = $v;
-   $kolom = array_keys($baru);
-   $stmt = $koneksi->prepare("INSERT INTO ms_pharmacy (" . implode(',', $kolom) . ") VALUES (" . implode(',', array_fill(0, count($kolom), '?')) . ")");
-   $vals = array_values($baru);
-   $stmt->bind_param(str_repeat('s', count($kolom)), ...$vals);
-   if (!$stmt->execute()) throw new RuntimeException($stmt->error);
-   $newId = $koneksi->insert_id;
-   $stmt->close();
-   $koneksi->commit();
-   pdLog($koneksi, (int) $newId, $row, $data, 'Obat master bawaan disalin jadi obat faskes (#' . $id . ' → #' . $newId . ')');
+   $newId = obatSalinFaskes($koneksi, $row, $idc, $data, $user);
+   pdLog($koneksi, $newId, $row, $data, 'Obat master bawaan disalin jadi obat faskes (#' . $id . ' → #' . $newId . ')');
    jawab(["success" => true, "message" => "Data obat disimpan sebagai salinan khusus faskes Anda", "new_id" => $newId, "harga_jual" => $hargaOtomatis]);
 } catch (Throwable $e) {
-   $koneksi->rollback();
    error_log('[pharmacyDetailsController] ' . $e->getMessage());
    jawab(["success" => false, "message" => "Gagal menyimpan data obat"], 500);
 }

@@ -112,7 +112,7 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
                       <small class="text-muted me-1" id="pharmacyCode"></small>
                       <span class="badge bg-light text-dark" id="pharmacyKategori"></span>
                       <span id="pharmacyStatus"></span>
-                      <span class="badge bg-secondary-subtle text-secondary d-none" id="pharmacyShared"><i class="fas fa-lock me-1"></i>Master bersama (hanya lihat)</span>
+                      <span class="badge bg-secondary-subtle text-secondary d-none" id="pharmacyShared"><i class="fas fa-globe me-1"></i>Master bawaan</span>
                     </div>
                   </div>
                 </div>
@@ -263,7 +263,7 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
                     <button type="submit" class="btn btn-primary w-100" id="btnSimpanStockAwal"><i class="fas fa-save me-1"></i> Simpan Stok Dasar</button>
                   </form>
                   <div class="alert alert-light border small mt-3 mb-0 d-none" id="sharedInfo">
-                    <i class="fas fa-lock me-1"></i> Obat master bersama: stok dasar dan penerimaan hanya bisa diubah pada obat milik klinik.
+                    <i class="fas fa-circle-info me-1"></i> Obat master bawaan: saat stok dasar atau penerimaan disimpan, obat otomatis disalin menjadi obat klinik Anda (master bawaan disembunyikan untuk klinik ini).
                   </div>
                 </div>
               </div>
@@ -528,7 +528,7 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
         $('#pharmacyKategori').text(d.kategori || '-');
         const s = STATUS[d.status_code] || STATUS.normal;
         $('#pharmacyStatus').html(`<span class="badge ${s[0]}"><i class="fas ${s[1]} me-1"></i>${esc(d.status_stock)}</span>`);
-        $('#pharmacyShared, #sharedInfo').toggleClass('d-none', !!d.bisa_ubah);
+        $('#pharmacyShared, #sharedInfo').toggleClass('d-none', !d.master_bawaan);
         $('#stockAwalForm :input, .btn-tambah-penerimaan').prop('disabled', !d.bisa_ubah);
         $('#stockUnit, .modal-unit').text(satuan);
         $('#inputStockAwal').val(d.stok_dasar);
@@ -605,6 +605,13 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
         load();
       });
 
+      // master bawaan yang baru disalin jadi obat klinik: buka halaman stok salinannya
+      function pindahSalinan(res) {
+        if (!res || !res.new_id) return false;
+        Swal.fire('Berhasil', res.message, 'success').then(() => { location.href = 'module/admin/pharmacy_stock?no=' + encodeURIComponent(res.new_id); });
+        return true;
+      }
+
       // ---------- stok dasar ----------
       $('#stockAwalForm').on('submit', function(e) {
         e.preventDefault();
@@ -630,6 +637,7 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
               stock_awal: nilai
             }, null, 'json')
             .done(res => {
+              if (pindahSalinan(res)) return;
               Swal.fire('Berhasil', res.message, 'success');
               load();
             })
@@ -691,6 +699,7 @@ $marginFaskes = marginFaskes($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
         $.post(api, $.param(data), null, 'json')
           .done(res => {
             $('#modalPenerimaan').modal('hide');
+            if (pindahSalinan(res)) return;
             Swal.fire('Berhasil', res.message, 'success');
             load();
           })
