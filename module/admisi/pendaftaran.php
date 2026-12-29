@@ -233,7 +233,7 @@ date_default_timezone_set('Asia/Jakarta');
 
                     <!-- Urutan & susunan mengikuti form lama (controller/admisi/pages/viewpendaftaran.php):
                          Pemeriksaan Fisik lalu Tanda Vital. Opsional; bila diisi harus dalam rentang wajar. -->
-                    <div id="pdVitalBox">
+                    <div id="pdVitalBox"<?= $klinikHewan ? ' data-vs-off' : '' ?>><?php /* hewan: rentang manusia vitalSign.js tidak berlaku, dicek pendaftaran.js + server */ ?>
                       <hr>
                       <h6 class="text-primary fw-semibold mb-3">Pemeriksaan Fisik</h6>
                       <div class="row g-3 mb-3">
