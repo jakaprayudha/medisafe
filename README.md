@@ -164,6 +164,15 @@ Racikan untuk pasien di bawah 18 tahun dari umur dan berat badan, di `module/adm
 - Isian dosis disimpan sebagai JSON di `rck_anak` (`permintaan_pharmacy` dan `ms_racikan_template`); template tidak menyimpan umur dan berat badan.
 - `raSiapkan()` menjalankan `ALTER`, jadi jangan dipanggil di dalam transaksi.
 
+## Stok farmasi per obat
+
+Halaman `module/admin/pharmacy_stock?no=ID` (endpoint `controller/pharmacy/pharmacyStockController.php`), angka dari `farmasiStokReport()` yang sama dengan Laporan Farmasi.
+
+- Master obat klinik = obat milik klinik (`ms_pharmacy.id_customer`) + master bawaan (`id_customer = 0`) yang belum diganti/dihapus klinik itu (`ms_pharmacy_parrent`).
+- Master bawaan tidak pernah diubah langsung. Saat stok dasar (`action=stock_awal`) atau penerimaan (`action=penerimaan`) disimpan pada master bawaan, `obatSalinFaskes()` (`controller/master/pharmacyAkses.php`) menyalinnya jadi obat klinik dalam satu transaksi dan mencatat `ms_pharmacy_parrent` status `UPDATE` (master disembunyikan untuk klinik itu saja). Respon membawa `new_id`; halaman pindah ke stok salinan. Halaman Detail obat (`pharmacyDetailsController.php`) memakai fungsi yang sama.
+- `action=detail` mengembalikan `master_bawaan` (badge "Master bawaan" + info) dan `bisa_ubah` (true untuk obat klinik dan master bawaan yang tampil). Obat milik klinik lain → 404.
+- Riwayat resep yang memakai id master bawaan tidak ikut pindah ke salinan; stok dasar salinan diisi dari stok opname.
+
 ## Rujukan & dokumen pasien
 
 Aturan "kunjungan ini rujukan" hanya ada di `utility/rujukanPasien.php` (`rjSyarat()`, `rjJenisKode()`, `RJ_JENIS`). Tab Rujukan dan Laporan Rujukan sama-sama memakainya; bila aturan berubah, ubah di sana saja.
@@ -333,7 +342,9 @@ Faskes dengan `setting_clinic.lini_produk = 'hewan'` memakai menu admin lengkap 
 | Endpoint pemilik & vaksin | `controller/master/hwPasienController.php` (peran admin, receptionis, dokter, perawat, bidan). GET `aksi=daftar&cari=`, `aksi=vaksin&hari=0..90`; POST `aksi=simpan_pemilik\|hapus_pemilik\|simpan_hewan\|hapus_hewan` |
 | Endpoint RME | `controller/visit/rmeHewanController.php` (peran dokter, perawat, bidan, admin). GET `aksi=data&no=`; POST `aksi=simpan_periksa\|tambah_vaksin\|hapus_vaksin\|checkin\|checkout\|batal_inap` |
 | Endpoint penitipan | `controller/master/hwPenitipanController.php` (peran admin, dokter, perawat, bidan, receptionis, kasir; kandang hanya admin). GET `aksi=papan`, `aksi=riwayat&bulan=YYYY-MM`; POST `aksi=simpan_kandang\|hapus_kandang\|checkout\|batal` |
-| Pencarian pasien | `controller/admisi/patientSearchController.php`: bila `klinikHewan()`, juga mencari nama/telepon pemilik dan microchip, mengembalikan `keterangan` ("spesies · ras · pemilik"); ditampilkan di `module/admin/registrasi.php` |
+| Pencarian pasien | `hwCariPasien()` di `utility/hewan.php` (nama hewan, RM, nama/telepon pemilik, microchip; kolom `keterangan` "spesies · ras · pemilik"). Dipakai `controller/admisi/patientSearchController.php` (modal `module/admin/registrasi.php`) dan `controller/admisi/services/pendaftaranPasien.php` `aksi=cari` |
+| Pendaftaran pasien baru | `module/admisi/pendaftaran.php` (+ `controller/admisi/pendaftaran.js`): tombol **Hewan baru** / `?hewan_baru=1` membuka `#hbModal` (pemilik terdaftar lewat `hwPasienController aksi=daftar`, atau pemilik baru) → `simpan_pemilik` (id pemilik disimpan agar ulang simpan tidak membuat pemilik dobel) → `simpan_hewan` → `window.PD_PILIH(id_patient)`. `pendaftaranPasien.php aksi=detail` menambah `hewan`, `pemilik`, `telepon_pemilik`, `ket`, `alergi`, `umur_teks` (`hwKeterangan()`), `aksi=bpjs` ditolak. Dropdown Daftar di `registrasi.php` diganti "Hewan terdaftar" / "Hewan baru" |
+| Penjaga pasien manusia | Klinik Hewan tidak bisa membuat pasien manusia: `patientContrroller.php` POST → 422, `addDataPatient.php`, `visitController.php` `pasien_baru=1` (tanpa identitas) ditolak dengan `LP_PESAN_HEWAN_PASIEN`; `module/admisi/registrasi-new.php` (juga lewat `module/admin/patient.php`) dialihkan ke `module/admin/hw_pasien` |
 | Halaman | `module/admin/rme_hewan.php?no=&rm=&rme=`, `hw_pasien.php`, `hw_vaksin.php`, `hw_penitipan.php` |
 | Cetak | `module/admin/print/formulir_rme_hewan.php?no=` |
 | Migrasi | `20261227_klinik_hewan.sql` (`hw_pemilik`, `hw_hewan`, `hw_periksa`, `hw_vaksin`, `hw_kandang`, `hw_inap`; juga dibuat otomatis oleh `hwSiapkan()`) |
@@ -347,6 +358,8 @@ Aturan data:
 - `hw_inap`: check-in ditolak bila kunjungan lunas/batal, kandang nonaktif/terisi (dikunci `FOR UPDATE`), atau hewan masih inap. Tarif per malam disalin saat check-in. Check-out: malam = selisih tanggal kalender (minimal 1); `tagih=1` menambah satu baris `pasien_billing` kategori `Lainnya` (harga = tarif, qty = malam) di kunjungan check-in, ditolak bila kunjungan itu sudah lunas; `tagih=0` selesai tanpa tagihan. Batal check-in tanpa tagihan.
 - Kunjungan batal (`visit_status=99`) hanya bisa dilihat. Perubahan dicatat `logAktivitas` modul `pasien` (pemilik/hewan), `klinis` (RME, inap), atau `master` (kandang); tagihan juga lewat `logTagihan`.
 - `createData()` faskes dengan `lini_produk=hewan` memanggil `lpSiapkanHewan()` dalam transaksi yang sama: `ms_poli` VET POLI HEWAN, antrean H. Ditolak bila nomor faskes sudah punya poli.
+- `bpjsAktif()` (`utility/layananBpjs.php`) selalu `false` untuk Klinik Hewan, apa pun nilai `setting_clinic.layanan_bpjs`, sehingga pendaftaran, poli, dan dokter memakai jalur klinik umum (penjamin umum, tanpa PCare/Antrean).
+- Tanda vital di pendaftaran hewan: tanpa tinggi badan, BMI, dan lingkar perut; rentang berat 0,01–1500 kg, nadi s/d 600, napas s/d 200 (di `pendaftaran.js` dan `prosesPendaftaranTunggal.php`). `#pdVitalBox` diberi `data-vs-off` agar batas manusia `vitalSign.js` tidak berlaku. Berat disimpan desimal ke `pasien_visit.berat_badan` (sebelumnya dibulatkan `(int)`, juga untuk klinik lain).
 
 ## WA Blast & gateway WhatsApp
 
@@ -480,7 +493,7 @@ Cara kerja `vitalSign.js`:
 - Keterangan "di luar normal dewasa" hanya informasi; dilewati bila halaman punya penanda normal sendiri (`[data-min][data-max]` pada pembungkus, seperti triase).
 - Kecualikan kolom/area/tombol dengan `data-vs-off`, atau tombol dengan `data-vs-lewati`. API: `window.vitalSign.cek(el)`, `.bolehSimpan(lingkup, form)`.
 
-Angka batas ada di dua tempat (`VS_BATAS` di PHP dan `BATAS` di JS); ubah keduanya bersamaan.
+Angka batas ada di dua tempat (`VS_BATAS` di PHP dan `BATAS` di JS); ubah keduanya bersamaan. Pendaftaran Klinik Hewan memakai rentang hewan sendiri (`data-vs-off` di `#pdVitalBox`, lihat [Klinik Hewan](#klinik-hewan-rme-hewan-vaksin--penitipan)).
 
 ## Status koneksi BPJS
 
