@@ -12,6 +12,7 @@
 include '../../database/connect.php';
 require_once __DIR__ . '/../report/farmasiStokService.php';
 require_once __DIR__ . '/../master/marginHarga.php';
+require_once __DIR__ . '/../master/pharmacyAkses.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
@@ -66,6 +67,30 @@ function obatMilikKlinik(mysqli $koneksi, int $idObat, string $idCustomer): bool
    return $ada;
 }
 
+/**
+ * Pastikan obat bisa diubah klinik. Obat milik klinik: id tetap. Obat master bawaan yang tampil untuk
+ * klinik ini: disalin dulu jadi obat klinik (pola sama dengan Detail obat), $ubah langsung diisi pada
+ * salinan. Mengembalikan [id_obat_yang_dipakai, id_salinan_baru|null].
+ */
+function obatBisaUbah(mysqli $koneksi, int $idObat, string $idCustomer, array $ubah = []): array
+{
+   if (obatMilikKlinik($koneksi, $idObat, $idCustomer)) return [$idObat, null];
+   $row = obatFaskes($koneksi, $idObat, (int) $idCustomer);
+   if (!$row || $row['sumber'] !== 'global') {
+      jawab(false, ['message' => 'Obat tidak ditemukan pada master klinik ini.'], 404);
+   }
+   try {
+      $user = (string) ($_SESSION['fullname'] ?? ($_SESSION['username'] ?? ''));
+      $baru = obatSalinFaskes($koneksi, $row, (int) $idCustomer, $ubah, $user);
+   } catch (Throwable $e) {
+      error_log('[pharmacyStock] salin master: ' . $e->getMessage());
+      jawab(false, ['message' => 'Obat master bawaan gagal disalin ke klinik.'], 500);
+   }
+   logAktivitas($koneksi, 'stok', 'ubah', ['tipe' => 'obat', 'id' => $baru, 'label' => (string) (($row['pharmacy_name_trade'] ?? '') ?: ($row['pharmacy_name_generic'] ?? '-'))],
+      'Obat master bawaan disalin jadi obat faskes (#' . $idObat . ' → #' . $baru . ') dari halaman Stok', null, $ubah ?: null);
+   return [$baru, $baru];
+}
+
 try {
    switch ($_SERVER['REQUEST_METHOD']) {
       case 'GET':
@@ -107,7 +132,9 @@ function getDetailStock(mysqli $koneksi, string $idCustomer): void
    }
 
    $obat['stok_dasar'] = (float) $obat['stok_dasar'];
-   $obat['bisa_ubah'] = obatMilikKlinik($koneksi, $idObat, $idCustomer);
+   // master bawaan tetap bisa diatur stoknya: saat disimpan otomatis disalin jadi obat klinik
+   $obat['master_bawaan'] = !obatMilikKlinik($koneksi, $idObat, $idCustomer);
+   $obat['bisa_ubah'] = true;
    $obat['nama_dagang_kode'] = farmasiStokSubNama($obat);
    $obat['kategori'] = farmasiStokIsi($obat['pharmacy_category']) ?: '-';
    $obat['satuan'] = farmasiStokIsi($obat['pharmacy_unit']) ?: '';
@@ -230,10 +257,15 @@ function setStockAwal(mysqli $koneksi, string $idCustomer): void
    if ($stok === '' || !is_numeric($stok) || (float) $stok < 0) {
       jawab(false, ['message' => 'Stok awal harus angka 0 atau lebih.'], 422);
    }
-   if (!obatMilikKlinik($koneksi, $idObat, $idCustomer)) {
-      jawab(false, ['message' => 'Obat master bersama tidak bisa diubah stok awalnya dari klinik.'], 403);
-   }
    $stok = (int) $stok;
+   if (!obatMilikKlinik($koneksi, $idObat, $idCustomer)) {
+      // master bawaan: salin jadi obat klinik dengan stok dasar ini
+      [$idBaru] = obatBisaUbah($koneksi, $idObat, $idCustomer, ['pharmacy_stock' => $stok]);
+      logAktivitas($koneksi, 'stok', 'penyesuaian', ['tipe' => 'obat', 'id' => $idBaru, 'label' => (string) (obatSnapshot($koneksi, $idBaru)['nama_obat'] ?? '')],
+         'Stok awal ' . $stok . ' (salinan dari master bawaan #' . $idObat . ')', null, ['pharmacy_stock' => $stok]);
+      jawab(true, ['message' => 'Stok awal disimpan. Obat master bawaan disalin menjadi obat klinik Anda.', 'new_id' => $idBaru,
+         'data' => ['id_pharmacy' => $idBaru, 'stock_awal' => $stok]]);
+   }
    $obLama = obatSnapshot($koneksi, $idObat);
    $stmt = $koneksi->prepare("UPDATE ms_pharmacy SET pharmacy_stock = ? WHERE id_pharmacy = ? AND id_customer = ?");
    $stmt->bind_param('iis', $stok, $idObat, $idCustomer);
@@ -272,9 +304,8 @@ function savePenerimaan(mysqli $koneksi, string $idCustomer, string $username): 
    if (!is_numeric($jumlah) || (int) $jumlah <= 0) {
       jawab(false, ['message' => 'Jumlah penerimaan harus lebih dari 0.'], 422);
    }
-   if (!obatMilikKlinik($koneksi, $idObat, $idCustomer)) {
-      jawab(false, ['message' => 'Obat tidak ditemukan pada master klinik ini.'], 404);
-   }
+   // master bawaan: salin dulu jadi obat klinik, penerimaan dicatat pada salinan
+   [$idObat, $idBaru] = obatBisaUbah($koneksi, $idObat, $idCustomer);
 
    $idObatStr = (string) $idObat;
    $jumlah = (int) $jumlah;
@@ -333,6 +364,7 @@ function savePenerimaan(mysqli $koneksi, string $idCustomer, string $username): 
       'message' => 'Penerimaan stok berhasil disimpan.' . ($hargaJual !== null ? ' Harga jual diperbarui otomatis menjadi Rp ' . number_format($hargaJual, 0, ',', '.') . ' (margin).' : ''),
       'id' => $id,
       'harga_jual' => $hargaJual,
+      'new_id' => $idBaru,
    ]);
 }
 
