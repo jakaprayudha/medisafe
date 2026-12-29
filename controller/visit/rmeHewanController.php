@@ -62,6 +62,7 @@ try {
          'kunjungan' => ['visit_ID' => $visit, 'tanggal' => $tgl, 'lunas' => (int) $kj['status_bayar'] === 1, 'batal' => $batal],
          'hewan' => $hewan,
          'periksa' => $p ? $p['data'] + ['dokter' => (string) $p['dokter']] : null,
+         'awal' => $p ? null : hwAwalPendaftaran($koneksi, $idc, $visit),
          'riwayat' => array_values(array_filter(hwRiwayat($koneksi, $idc, $pasien), fn($r) => $r['visit_ID'] !== $visit)),
          'vaksin' => hwVaksinDaftar($koneksi, $idc, $pasien),
          'inap' => hwInapPasien($koneksi, $idc, $pasien),

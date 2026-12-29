@@ -8,6 +8,12 @@
 $title = 'Pemeriksaan';
 require '../../controller/view.php';
 require '../../database/connect.php';
+// Klinik Hewan: pemeriksaan memakai RME Hewan (satu form, ikut mengisi data kunjungan)
+require_once __DIR__ . '/../../utility/liniProduk.php';
+if (klinikHewan($koneksi, (int) ($_SESSION['id_customer'] ?? 0))) {
+   header('Location: rme_hewan?' . http_build_query(['no' => (string) ($_GET['no'] ?? ''), 'rm' => (string) ($_GET['rm'] ?? ''), 'rme' => 'a']));
+   exit;
+}
 require '../../controller/visit/assesmen.php';
 $no = trim((string) ($_GET['no'] ?? ''));
 $rm = trim((string) ($_GET['rm'] ?? ''));

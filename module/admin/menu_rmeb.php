@@ -57,7 +57,7 @@ if (klinikKecantikan()) {
 // produk Klinik Hewan: lihat menu_rme.php
 if (klinikHewan()) {
    $mtKelompok = [
-      ['Veteriner', 'ti-paw', ['rme_hewan' => 'RME Hewan', 'pemeriksaan_b' => 'Pemeriksaan Umum', 'riwayat' => 'Riwayat Pengobatan']],
+      ['Veteriner', 'ti-paw', ['rme_hewan' => 'RME Hewan', 'riwayat' => 'Riwayat Pengobatan']],
       ['Obat', 'ti-pill', ['permintaan_farmasi' => 'Permintaan Farmasi', 'resep' => 'Resep Luar']],
       ['Penunjang', 'ti-microscope', ['penunjang' => 'Penunjang Medis']],
       ['Tindakan', 'ti-activity', ['billing' => 'Biaya'] + (klinikUtama() ? ['anestesi' => 'Anestesi', 'operasi' => 'Operasi'] : [])],
