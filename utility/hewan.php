@@ -540,7 +540,48 @@ function hwSimpanPeriksa(mysqli $k, int $idc, string $visit, string $pasien, arr
    hwExec($k, "INSERT INTO hw_periksa (id_customer, id_patient, visit_ID, data, berat, dokter, diubah_oleh) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE data = VALUES(data), berat = VALUES(berat), dokter = VALUES(dokter), diubah_oleh = VALUES(diubah_oleh)",
       'isssdss', [$idc, $pasien, $visit, $json, $berat, $dokter, $oleh]);
+   hwSalinKeKunjungan($k, $idc, $visit, $d);
    return ['data' => $d, 'dokter' => $dokter];
+}
+
+/**
+ * RME Hewan = satu-satunya form pemeriksaan Klinik Hewan: ringkasannya disalin ke pasien_visit
+ * (dibaca riwayat, resume, laporan, kasir). Hanya kolom yang terisi yang menimpa, sehingga keluhan
+ * dan tanda vital dari pendaftaran tidak terhapus bila di RME Hewan dikosongkan.
+ */
+function hwSalinKeKunjungan(mysqli $k, int $idc, string $visit, array $d): void
+{
+   $teks = fn($v) => ($v === null || trim((string) $v) === '') ? null : trim((string) $v);
+   $angka = fn($v) => ($v === null || $v === '') ? null : (string) (0 + $v);
+   $tindakan = implode("\n", array_filter([$teks($d['tindakan'] ?? null), ($t = $teks($d['terapi'] ?? null)) !== null ? 'Terapi: ' . $t : null]));
+   $nilai = [
+      'berat_badan' => $angka($d['berat'] ?? null),
+      'suhu' => $angka($d['suhu'] ?? null),
+      'nadi' => $angka($d['nadi'] ?? null),
+      'respirasi' => $angka($d['napas'] ?? null),
+      'anamnesa' => $teks($d['anamnesis'] ?? null),
+      'pemeriksaan_fisik' => $teks($d['pemeriksaan'] ?? null),
+      'diagnosa' => $teks($d['diagnosis'] ?? null),
+      'tindakan' => $tindakan !== '' ? $tindakan : null,
+      'edukasi' => $teks($d['saran'] ?? null),
+   ];
+   $set = implode(', ', array_map(fn($c) => "$c = COALESCE(?, $c)", array_keys($nilai)));
+   hwExec($k, "UPDATE pasien_visit SET $set WHERE visit_ID = ? AND id_customer = ?", str_repeat('s', count($nilai)) . 'si',
+      array_merge(array_values($nilai), [$visit, $idc]));
+}
+
+/** Nilai awal RME Hewan dari pendaftaran (tanda vital & keluhan di pasien_visit) bila belum ada pemeriksaan. */
+function hwAwalPendaftaran(mysqli $k, int $idc, string $visit): array
+{
+   $r = hwQ($k, "SELECT berat_badan, suhu, nadi, respirasi, anamnesa FROM pasien_visit WHERE visit_ID = ? AND id_customer = ? LIMIT 1", 'si', [$visit, $idc])[0] ?? [];
+   $angka = fn($v) => is_numeric($v) && (float) $v > 0 ? (float) $v : null;
+   return array_filter([
+      'berat' => $angka($r['berat_badan'] ?? null),
+      'suhu' => $angka($r['suhu'] ?? null),
+      'nadi' => $angka($r['nadi'] ?? null),
+      'napas' => $angka($r['respirasi'] ?? null),
+      'anamnesis' => trim((string) ($r['anamnesa'] ?? '')) ?: null,
+   ], fn($v) => $v !== null);
 }
 
 /** Riwayat pemeriksaan pasien (terbaru dulu). */

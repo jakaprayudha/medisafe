@@ -73,7 +73,6 @@ if (klinikHewan()) {
    $mtKelompok = [
       ['Veteriner', 'ti-paw', [
          'rme_hewan' => 'RME Hewan',
-         'kunjungan' => 'Pemeriksaan Umum',
          'riwayat' => 'Riwayat Pengobatan',
       ]],
       ['Obat', 'ti-pill', ['permintaan_farmasi' => 'Permintaan Farmasi', 'resep' => 'Resep Luar']],

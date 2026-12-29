@@ -186,7 +186,8 @@ $aktif = klinikHewan($koneksi, (int) ($_SESSION['id_customer'] ?? 0));
       /* ---------- pemeriksaan ---------- */
       function normal() { return D.hewan ? D.opsi.normal[D.hewan.spesies] || null : null; }
       function isiForm() {
-        const o = D.opsi, p = D.periksa || {}, n = normal(), f = $id('fP');
+        // belum ada pemeriksaan: isi awal dari tanda vital & keluhan pendaftaran
+        const o = D.opsi, p = D.periksa || D.awal || {}, n = normal(), f = $id('fP');
         const hint = { suhu: n ? `normal ${n[0]}–${n[1]}` : '', nadi: n ? `normal ${n[2]}–${n[3]}` : '', napas: n ? `normal ${n[4]}–${n[5]}` : '', crt: 'normal < 2', berat: '', bcs: 'ideal 4–5' };
         $id('vital').innerHTML = Object.entries(o.angka).map(([k, [lbl, min, max]]) => `<div class="col-4 col-md-2">
           <label for="v_${k}">${esc(lbl)}</label>${k === 'bcs'
