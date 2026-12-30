@@ -1,12 +1,27 @@
 <?php
 /** Kepala HTML bersama halaman aplikasi mobile. Set $judul sebelum include. Tanpa koneksi DB. */
+// Folder aplikasi mobile ("/mobile/") dari URL yang diminta. Dipakai sebagai <base> agar CSS/JS/ikon selalu
+// dimuat dari folder yang benar walau URL berisi garis miring tambahan (mis. /mobile/index.php/ dilayani server
+// produksi lewat PATH_INFO, sehingga path relatif menunjuk folder yang tidak ada dan halaman tampil polos).
+$mbUri = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$mbPos = strpos($mbUri, '/mobile/');
+$mbDasar = $mbPos !== false ? substr($mbUri, 0, $mbPos) . '/mobile/' : '/mobile/';
+// URL rapi hanya satu segmen setelah /mobile/ (mis. "", "reset", "home", "index.php"); ada "/" lagi = URL tidak rapi.
+// (PATH_INFO tidak dipakai: server bawaan PHP/sebagian konfigurasi mengisinya juga untuk URL normal -> redirect berulang.)
+if ($mbPos !== false && strpos(substr($mbUri, $mbPos + 8), '/') !== false) {
+   // URL tidak rapi -> arahkan ke alamat bersih halaman ini
+   $mbNama = basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? 'index.php'), '.php');
+   header('Location: ' . $mbDasar . ($mbNama === 'index' ? '' : $mbNama), true, 301);
+   exit;
+}
 header('Cache-Control: no-cache');
-$v = '1';
+$v = '4';
 ?>
 <!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
+  <base href="<?= htmlspecialchars($mbDasar) ?>">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1e3c72">
   <meta name="mobile-web-app-capable" content="yes">

@@ -22,16 +22,18 @@ mysqli_report(MYSQLI_REPORT_OFF);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+// Selalu HTTP 200: server produksi mengganti isi respons 4xx/5xx dengan halaman HTML sehingga pesan JSON hilang
+// (web HRD dan aplikasi mobile membaca "success"/"message"). Status asli dikirim di field "kode".
 function hBalas(array $d, int $c = 200): void
 {
-   http_response_code($c);
-   echo json_encode(['success' => true] + $d, JSON_UNESCAPED_UNICODE);
+   http_response_code(200);
+   echo json_encode(['success' => true] + $d + ($c !== 200 ? ['kode' => $c] : []), JSON_UNESCAPED_UNICODE);
    exit;
 }
 function hGagal(string $pesan, int $c = 422): void
 {
-   http_response_code($c);
-   echo json_encode(['success' => false, 'message' => $pesan], JSON_UNESCAPED_UNICODE);
+   http_response_code(200);
+   echo json_encode(['success' => false, 'message' => $pesan, 'kode' => $c], JSON_UNESCAPED_UNICODE);
    exit;
 }
 
