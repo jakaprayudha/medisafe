@@ -15,7 +15,7 @@ if ($mbPos !== false && strpos(substr($mbUri, $mbPos + 8), '/') !== false) {
    exit;
 }
 header('Cache-Control: no-cache');
-$v = '4';
+$v = '6';
 ?>
 <!doctype html>
 <html lang="id">
@@ -29,6 +29,15 @@ $v = '4';
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Medisafe">
   <title>Medisafe | <?= htmlspecialchars($judul ?? 'Mobile') ?></title>
+  <script>
+    // Mode ringkas ditentukan SEKALI saat dibuka. Jangan pakai media query tinggi: di HP bilah alamat browser
+    // muncul/hilang sehingga tinggi layar berubah terus -> tampilan bolak-balik ringkas/normal (halaman "bergetar").
+    (function () {
+      var h = window.innerHeight || document.documentElement.clientHeight || 9999;
+      var c = document.documentElement.classList;
+      if (h <= 640) c.add('layar-sangat-pendek');
+    })();
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-180.png">

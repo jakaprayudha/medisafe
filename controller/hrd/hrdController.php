@@ -4,6 +4,8 @@
  *
  * Pegawai sendiri (semua role, akun harus ditautkan ke data pegawai):
  *   GET  aksi=saya                         -> profil, absensi hari ini, riwayat bulan, jadwal 7 hari, cuti, slip
+ *   Dari aplikasi mobile (header X-Requested-With: medisafe-mobile): akun yang belum punya data pegawai ditautkan
+ *   otomatis (pegawai tanpa akun dengan nama sama, atau dibuat baru); absen tercatat dengan sumber 'mobile'.
  *   POST aksi=absen       tipe=masuk|pulang
  *   POST aksi=cuti_ajukan jenis, tgl_mulai, tgl_selesai, alasan  [id_pegawai: hanya HRD]
  *   POST aksi=cuti_batal  id
@@ -49,6 +51,7 @@ hrdSiapTabel($koneksi);
 $idUser = (int) (hrdSatu($koneksi, "SELECT id_user FROM ms_users WHERE uid_user = ? AND id_customer = ? LIMIT 1", 'si', [$uidUser, $idc])['id_user'] ?? 0);
 
 $kelola = in_array($role, HRD_ROLE_KELOLA, true);
+$dariMobile = ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'medisafe-mobile';
 $metode = $_SERVER['REQUEST_METHOD'];
 $in = $metode === 'POST' ? $_POST : $_GET;
 $aksi = (string) ($in['aksi'] ?? '');
@@ -91,6 +94,35 @@ function pegawaiSaya(mysqli $db, int $idc, int $idUser): ?array
 {
    return $idUser > 0 ? hrdSatu($db, "SELECT * FROM hrd_pegawai WHERE id_customer = ? AND id_user = ? AND aktif = 1 LIMIT 1", 'ii', [$idc, $idUser]) : null;
 }
+/** role yang tidak ditautkan otomatis: akun kiosk anjungan dan admin pusat bukan pegawai klinik */
+const HRD_TAUT_LEWATI = ['console', 'administrator'];
+const HRD_JABATAN_ROLE = ['dokter' => 'Dokter', 'perawat' => 'Perawat', 'bidan' => 'Bidan', 'receptionis' => 'Resepsionis', 'kasir' => 'Kasir',
+   'apoteker' => 'Apoteker', 'analislab' => 'Analis Lab', 'hrd' => 'HRD', 'admin' => 'Admin', 'superadmin' => 'Admin'];
+/**
+ * Tautkan akun ke data pegawai saat pertama membuka absensi dari aplikasi mobile.
+ * - Akun yang pernah punya data pegawai (termasuk yang dinonaktifkan HRD) tidak dibuatkan lagi.
+ * - Bila ada tepat satu pegawai aktif tanpa akun dengan nama sama di faskes ini, pegawai itu yang ditautkan.
+ * - Selain itu dibuat pegawai baru (nama akun, jabatan dari role, kuota cuti dari setting HRD); HRD bisa melengkapi datanya.
+ */
+function pegawaiTautOtomatis(mysqli $db, int $idc, int $idUser, string $role, string $nama, string $oleh): ?array
+{
+   $nama = trim($nama);
+   if ($idUser <= 0 || $nama === '' || in_array($role, HRD_TAUT_LEWATI, true)) return null;
+   if (hrdSatu($db, "SELECT id FROM hrd_pegawai WHERE id_customer = ? AND id_user = ? LIMIT 1", 'ii', [$idc, $idUser])) return null;
+   $sama = hrdQ($db, "SELECT id FROM hrd_pegawai WHERE id_customer = ? AND id_user IS NULL AND aktif = 1 AND LOWER(TRIM(nama)) = LOWER(?) LIMIT 2", 'is', [$idc, $nama]);
+   if (count($sama) === 1) {
+      hrdX($db, "UPDATE hrd_pegawai SET id_user = ?, updated_at = NOW() WHERE id = ? AND id_user IS NULL", 'ii', [$idUser, (int) $sama[0]['id']]);
+      hLog($db, 'pegawai_tautan', ['tipe' => 'pegawai', 'id' => (int) $sama[0]['id'], 'label' => $nama], 'Akun ditautkan otomatis ke data pegawai dengan nama sama (aplikasi mobile)', $idc);
+   } else {
+      $jabatan = HRD_JABATAN_ROLE[$role] ?? ucfirst($role);
+      $kuota = hrdSetting($db, $idc)['kuota_cuti'];
+      $id = hrdX($db, "INSERT INTO hrd_pegawai (id_customer, id_user, nama, jabatan, kuota_cuti, tgl_masuk, created_by) VALUES (?, ?, ?, ?, ?, CURDATE(), ?)",
+         'iissis', [$idc, $idUser, mb_substr($nama, 0, 120), $jabatan, $kuota, 'Otomatis (aplikasi mobile) · ' . $oleh]);
+      if ($id <= 0) return null;
+      hLog($db, 'pegawai_tambah', ['tipe' => 'pegawai', 'id' => $id, 'label' => $nama], 'Data pegawai dibuat otomatis saat absensi pertama dari aplikasi mobile (jabatan ' . $jabatan . ')', $idc);
+   }
+   return pegawaiSaya($db, $idc, $idUser);
+}
 function shiftHari(mysqli $db, int $idPegawai, string $tanggal): ?array
 {
    return hrdSatu($db, "SELECT s.* FROM hrd_jadwal j JOIN hrd_shift s ON s.id = j.id_shift WHERE j.id_pegawai = ? AND j.tanggal = ?", 'is', [$idPegawai, $tanggal]);
@@ -119,6 +151,8 @@ switch ($aksi) {
    // =====================================================================
    case 'saya': {
       $p = pegawaiSaya($koneksi, $idc, $idUser);
+      $baruTaut = false;
+      if (!$p && $dariMobile) { $p = pegawaiTautOtomatis($koneksi, $idc, $idUser, $role, $namaUser, $namaUser); $baruTaut = (bool) $p; }
       if (!$p) hBalas(['terdaftar' => false, 'kelola' => $kelola]);
       $hariIni = date('Y-m-d');
       $buka = hrdSatu($koneksi, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND jam_masuk IS NOT NULL AND jam_pulang IS NULL AND jam_masuk >= ? ORDER BY jam_masuk DESC LIMIT 1", 'is', [(int) $p['id'], date('Y-m-d H:i:s', time() - HRD_JAM_BUKA_MAKS * 3600)]);
@@ -135,6 +169,7 @@ switch ($aksi) {
       $ip = hrdIpKlien();
       hBalas([
          'terdaftar' => true,
+         'tertaut_otomatis' => $baruTaut,
          'kelola' => $kelola,
          'pegawai' => ['nama' => $p['nama'], 'nip' => $p['nip'], 'jabatan' => $p['jabatan'], 'unit' => $p['unit']],
          'hari_ini' => hrdSatu($koneksi, "SELECT a.*, s.nama AS shift FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_pegawai = ? AND a.tanggal = ?", 'is', [(int) $p['id'], $hariIni]),
@@ -154,6 +189,7 @@ switch ($aksi) {
 
    case 'absen': {
       $p = pegawaiSaya($koneksi, $idc, $idUser);
+      if (!$p && $dariMobile) $p = pegawaiTautOtomatis($koneksi, $idc, $idUser, $role, $namaUser, $namaUser);
       if (!$p) hGagal('Akun Anda belum ditautkan ke data pegawai. Hubungi HRD.', 403);
       $set = hrdSetting($koneksi, $idc);
       $ip = hrdIpKlien();
@@ -169,7 +205,7 @@ switch ($aksi) {
          $shift = shiftHari($koneksi, (int) $p['id'], $tanggal);
          $telat = hitungTelat($shift, $tanggal, $sekarang);
          $id = hrdX($koneksi, "INSERT INTO hrd_absensi (id_customer, id_pegawai, tanggal, id_shift, status, jam_masuk, telat_menit, ip_masuk, sumber)
-            VALUES (?, ?, ?, ?, 'hadir', ?, ?, ?, 'mandiri')", 'iisisis', [$idc, (int) $p['id'], $tanggal, $shift['id'] ?? null, $sekarang, $telat, $ip]);
+            VALUES (?, ?, ?, ?, 'hadir', ?, ?, ?, ?)", 'iisisiss', [$idc, (int) $p['id'], $tanggal, $shift['id'] ?? null, $sekarang, $telat, $ip, $dariMobile ? 'mobile' : 'mandiri']);
          if ($id <= 0) hGagal('Gagal menyimpan absensi, coba lagi.', 500);
          hBalas(['message' => 'Absen masuk tercatat pukul ' . date('H:i') . ($telat > 0 ? " (terlambat $telat menit)" : ''), 'telat' => $telat]);
       }

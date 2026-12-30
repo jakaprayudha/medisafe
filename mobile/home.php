@@ -62,7 +62,7 @@
       MS.hrd('saya').then(function (r) {
         var ket = $('mAbsenKet'), btn = $('mAbsenBtn');
         if (!r.success) { ket.textContent = r.message || 'Gagal memuat absensi.'; return; }
-        if (!r.terdaftar) { ket.textContent = 'Akun belum ditautkan ke data pegawai.'; btn.textContent = 'Lihat'; return; }
+        if (!r.terdaftar) { ket.textContent = 'Belum terdaftar sebagai pegawai aktif.'; btn.textContent = 'Lihat'; return; }
         var jam = function (t) { return t ? String(t).substr(11, 5) : ''; };
         var buka = r.absen_terbuka, hi = r.hari_ini;
         if (buka) { ket.textContent = 'Masuk ' + jam(buka.jam_masuk) + ' · belum absen pulang'; btn.textContent = 'Pulang'; }

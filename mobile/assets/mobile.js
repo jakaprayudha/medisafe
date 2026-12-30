@@ -85,12 +85,13 @@
       Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
       opsi.method = 'POST';
       opsi.body = fd;
-      opsi.headers = { 'X-Requested-With': 'medisafe-mobile' };
     } else {
       url += '?aksi=' + encodeURIComponent(aksi);
     }
+    // penanda aplikasi mobile: server menautkan akun ke data pegawai otomatis & mencatat sumber absen "mobile"
+    opsi.headers = { 'X-Requested-With': 'medisafe-mobile' };
     return fetch(url, opsi).then(function (r) {
-      return r.json().catch(function () { return { success: false, message: 'Respon server tidak valid (' + r.status + ').' }; });
+      return r.json().catch(function () { return { success: false, message: r.status === 200 ? 'Sesi berakhir, silakan masuk lagi.' : 'Respon server tidak valid (' + r.status + ').' }; });
     }, function () { return { success: false, offline: true, message: 'Tidak ada koneksi internet.' }; });
   }
 

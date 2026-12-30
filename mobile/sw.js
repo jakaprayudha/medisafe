@@ -5,8 +5,8 @@
  * - auth.php dan semua endpoint data: selalu jaringan, tidak di-cache.
  * Naikkan VERSI saat file kerangka berubah agar cache lama dibuang.
  */
-const VERSI = 'ms-mobile-v4';
-const KERANGKA = ['./', 'reset', 'home', 'absensi', 'akun', 'assets/mobile.css?v=4', 'assets/mobile.js?v=4', 'manifest.json',
+const VERSI = 'ms-mobile-v6';
+const KERANGKA = ['./', 'reset', 'home', 'absensi', 'akun', 'assets/mobile.css?v=6', 'assets/mobile.js?v=6', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
