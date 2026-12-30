@@ -59,6 +59,8 @@ function hwSiapkan(mysqli $k): void
    static $siap = false;
    if ($siap) return;
    foreach (hwDdl() as $sql) $k->query($sql);
+   require_once __DIR__ . '/kolasi.php';
+   kolasiSamakan($k, ['hw_pemilik', 'hw_hewan', 'hw_periksa', 'hw_vaksin', 'hw_kandang', 'hw_inap']);
    $siap = true;
 }
 

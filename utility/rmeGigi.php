@@ -126,6 +126,8 @@ function rgSiapkan(mysqli $k): void
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       KEY idx_gr_pasien (id_customer, id_patient, status)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+   require_once __DIR__ . '/kolasi.php';
+   kolasiSamakan($k, ['gigi_status', 'gigi_pemeriksaan', 'gigi_rencana']);
    $siap = true;
 }
 
