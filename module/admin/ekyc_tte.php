@@ -751,8 +751,11 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
      * Kedip dinilai RELATIF terhadap mata terbuka orang itu sendiri (baseline = median EAR mata terbuka terakhir).
      * Ambang tetap (dulu tutup < 0.20, buka > 0.24) gagal karena landmark face-api menghaluskan kelopak: saat terpejam
      * EAR sering hanya turun ke ±0.21–0.23, dan pada mata sipit/berkacamata EAR terbuka sudah di bawah 0.24.
+     * Ambang relatif juga dilonggarkan (dulu tutup < 85% baseline): kedipan biasa hanya menurunkan EAR ±10–20%,
+     * sehingga pemohon harus memejam lama dan rapat. Kini tutup < 93% baseline, buka lagi > 96%.
      */
     const LV_EAR_MIN_SAMPEL = 5, LV_EAR_MAKS_SAMPEL = 20;
+    const LV_KEDIP_TUTUP = 0.93, LV_KEDIP_BUKA = 0.96, LV_KEDIP_SELISIH = 0.01, LV_KEDIP_MAKS_MS = 1500;
     function lvEarDasar() {
       if (LV.earBuka.length < LV_EAR_MIN_SAMPEL) return null;
       const a = [...LV.earBuka].sort((x, y) => x - y);
@@ -769,11 +772,14 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
       const dasar = lvEarDasar();
       if (dasar === null) { lvCatatEarBuka(ear); return false; }
       if (!LV.kedipTutup) {
-        if (ear < dasar * 0.85 && dasar - ear > 0.025) { LV.kedipTutup = true; return false; }
+        if (ear < dasar * LV_KEDIP_TUTUP && dasar - ear > LV_KEDIP_SELISIH) { LV.kedipTutup = Date.now(); return false; }
         lvCatatEarBuka(ear);
         return false;
       }
-      if (ear > dasar * 0.93) { LV.kedipTutup = false; return true; }
+      if (ear > dasar * LV_KEDIP_BUKA) { LV.kedipTutup = false; return true; }
+      // "terpejam" terlalu lama: kemungkinan baseline terlalu tinggi (mis. awalnya mata melotot) atau wajah menunduk.
+      // Ulang baseline dari kondisi sekarang agar tidak macet menunggu mata "terbuka" yang tak pernah tercapai.
+      if (Date.now() - LV.kedipTutup > LV_KEDIP_MAKS_MS) { LV.kedipTutup = false; LV.earBuka = []; }
       return false;
     }
     function lvMataTerbuka(ear) {
@@ -785,7 +791,9 @@ $canManageEkyc = in_array($_SESSION['roles'] ?? '', ['admin', 'superadmin', 'adm
       if (!LV.jalan) return;
       const v = lvEl('lvVideo');
       try {
-        const hasil = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks();
+        // tahap kedip: input detektor lebih kecil agar frame lebih rapat dan kedipan singkat tidak terlewat
+        const tahapKedip = LV.tahap.wajah && !LV.tahap.kedip;
+        const hasil = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: tahapKedip ? 160 : 320, scoreThreshold: 0.5 })).withFaceLandmarks();
         if (!LV.jalan) return;
         const oval = lvEl('lvOval');
         if (hasil.length !== 1) {

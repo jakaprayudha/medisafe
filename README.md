@@ -39,6 +39,7 @@ Halaman yang bisa dibuka tanpa login diatur oleh `$public_pages` di `database/co
 - **Query:** gunakan prepared statement.
 - **Log:** perubahan data klinis dicatat lewat `utility/activityLog.php` / `utility/visitLog.php`.
 - **Migrasi:** tambah file baru di `migrations/`, jangan ubah file lama. Controller baru boleh membuat tabelnya sendiri (`CREATE TABLE IF NOT EXISTS`) sebagai pengaman.
+- **Collation tabel baru:** produksi MySQL 9; tabel aplikasi lama (`pasien_visit`, `ms_patient`, `setting_clinic`, …) `utf8mb4_general_ci`, sedangkan `CREATE TABLE` tanpa `COLLATE` jadi `utf8mb4_0900_ai_ci` dan JOIN kolom VARCHAR antar keduanya gagal (error 1267). Tulis `DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci` pada tabel baru, atau panggil `kolasiSamakan($koneksi, [tabel...])` dari `utility/kolasi.php` setelah `CREATE TABLE` (membaca collation `pasien_visit.visit_ID`, mengonversi tabel yang berbeda, cache per request; jangan dipanggil di dalam transaksi). Sudah dipakai `hwSiapkan`, `ksSiapkan`, `rgSiapkan`, `pjSiapkan`; migrasi `20261231_kolasi_produk.sql` (sudah dijalankan di produksi) mengonversi 15 tabel `hw_*`, `est_*`, `gigi_*`, `pkm_jejaring`. Sekitar 32 tabel lama lain di produksi masih `0900_ai_ci`; samakan bila akan di-JOIN ke tabel aplikasi.
 - **Line ending:** banyak file PHP memakai CRLF. Pertahankan line ending file yang diedit agar diff tidak berubah satu file penuh.
 - **Formulir cetak di Bundle Klaim** (`formulir_*.php`): baris pertama `require_once` `cetakModel2.php`; tanpa `exit` dan tanpa deklarasi fungsi (file di-include berulang); kop pakai `include 'kopsurat.php'`; dompdf hanya punya font inti, jadi hindari simbol seperti ≥ ≤ ☐ →.
 - **Query cetakan dengan JOIN**: jangan mengandalkan `SELECT *` untuk kolom yang namanya ada di beberapa tabel; tabel yang di-join belakangan menimpa yang sebelumnya (termasuk dengan NULL). Beri alias, seperti di `module/cetak2/formulir_resume_v2.php`: `pasien_visit.diagnosa AS diagnosa_masuk` (`resume_medis.diagnosa` berisi ringkasan diagnosa utama + sekunder) dan `ms_patient.nomor_rm AS nomor_rm_pasien` (`pasien_triase` juga punya `nomor_rm`).
@@ -474,7 +475,8 @@ Aksi API (role admin, superadmin, administrator; superadmin boleh `id_customer`)
 
 Aturan hitung:
 - Pembilang: `pasien_visit.created_user = 'MobileJKN'` (diisi `controller/wsfktp/service/antrean.php` saat antrean diambil dari Mobile JKN).
-- Pembagi: kunjungan faskes pada periode, `visit_status <> 99`, `source_hub <> 'Rawat Inap'`. Mode `bpjs`: hanya `id_provider = 1` atau `created_user` MobileJKN / JKNOnsite / JKNSehat (kunjungan Mobile JKN tidak menyimpan `id_provider`).
+- Hanya kunjungan selesai yang dihitung, di pembilang dan pembagi: `visit_status IN (3, 4)` (sama dengan `kunjunganSelesai()` di `utility/visitGuard.php`). Booking Mobile JKN belum check-in (status 10), pasien belum selesai dilayani, dan batal (99) tidak dihitung; sebelum 30 Desember 2026 semua kunjungan non-batal ikut dihitung sehingga angka per tanggal berbeda dengan dashboard BPJS.
+- Pembagi: kunjungan selesai faskes pada periode, `source_hub <> 'Rawat Inap'`. Mode `bpjs`: hanya `id_provider = 1` atau `created_user` MobileJKN / JKNOnsite / JKNSehat (kunjungan Mobile JKN tidak menyimpan `id_provider`).
 - `kurang` = ceil(target × total / 100) − mjkn: tambahan kunjungan Mobile JKN dari total yang sama agar target tercapai.
 - `tercapai` = persen ≥ target.
 
