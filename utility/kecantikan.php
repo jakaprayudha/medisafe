@@ -31,6 +31,8 @@ function ksSiapkan(mysqli $k): void
    static $siap = false;
    if ($siap) return;
    foreach (ksDdl() as $sql) $k->query($sql);
+   require_once __DIR__ . '/kolasi.php';
+   kolasiSamakan($k, ['est_paket', 'est_paket_pasien', 'est_sesi', 'est_treatment', 'est_foto']);
    $siap = true;
 }
 

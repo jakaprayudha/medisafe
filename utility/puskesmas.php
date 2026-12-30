@@ -37,6 +37,8 @@ function pjSiapkan(mysqli $k): void
       updated_at DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
       KEY idx_pj_cust (id_customer, aktif)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+   require_once __DIR__ . '/kolasi.php';
+   kolasiSamakan($k, ['pkm_jejaring']);
    $siap = true;
 }
 
