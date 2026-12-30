@@ -1,5 +1,5 @@
 <?php
-/** Kepala HTML bersama halaman aplikasi mobile. Set $judul sebelum include. Tanpa koneksi DB. */
+/** Kepala HTML bersama halaman aplikasi mobile. Set $judul (dan $gaya = nama css tambahan di assets/) sebelum include. Tanpa koneksi DB. */
 // Folder aplikasi mobile ("/mobile/") dari URL yang diminta. Dipakai sebagai <base> agar CSS/JS/ikon selalu
 // dimuat dari folder yang benar walau URL berisi garis miring tambahan (mis. /mobile/index.php/ dilayani server
 // produksi lewat PATH_INFO, sehingga path relatif menunjuk folder yang tidak ada dan halaman tampil polos).
@@ -15,7 +15,7 @@ if ($mbPos !== false && strpos(substr($mbUri, $mbPos + 8), '/') !== false) {
    exit;
 }
 header('Cache-Control: no-cache');
-$v = '6';
+$v = '10';
 ?>
 <!doctype html>
 <html lang="id">
@@ -23,7 +23,7 @@ $v = '6';
   <meta charset="utf-8">
   <base href="<?= htmlspecialchars($mbDasar) ?>">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1e3c72">
+  <meta name="theme-color" content="<?= htmlspecialchars($warnaTema ?? '#17384d') ?>">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,6 +36,14 @@ $v = '6';
       var h = window.innerHeight || document.documentElement.clientHeight || 9999;
       var c = document.documentElement.classList;
       if (h <= 640) c.add('layar-sangat-pendek');
+      // browser tanpa transisi antarhalaman (View Transitions) -> pakai efek fade cadangan dari mobile.js/css
+      if (!('onpagereveal' in window)) c.add('tanpa-vt');
+      // arah animasi: mundur bila datang dari link "kembali" atau tombol back browser
+      try {
+        var arah = sessionStorage.getItem('ms_arah'); sessionStorage.removeItem('ms_arah');
+        var nav = window.navigation && navigation.activation;
+        if (arah === 'mundur' || (nav && nav.navigationType === 'traverse')) c.add('arah-mundur');
+      } catch (e) {}
     })();
   </script>
   <link rel="manifest" href="manifest.json">
@@ -45,5 +53,9 @@ $v = '6';
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/mobile.css?v=<?= $v ?>">
+<?php foreach ($gaya ?? [] as $mbG): ?>
+  <link rel="stylesheet" href="assets/<?= htmlspecialchars($mbG) ?>.css?v=<?= $v ?>">
+<?php endforeach; ?>
+  <script src="assets/ikon.js?v=<?= $v ?>"></script>
   <script src="assets/mobile.js?v=<?= $v ?>"></script>
 </head>

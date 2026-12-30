@@ -8,6 +8,7 @@
  * GET  ?aksi=sesi            -> { masuk: bool, user? }
  * POST aksi=masuk            -> username, password
  * POST aksi=keluar
+ * POST aksi=ganti_password  -> lama, baru, ulang (akun sendiri, wajib login)
  * POST aksi=reset            -> username; reset mandiri dinonaktifkan (sama dengan web), permintaan dicatat di log
  * POST wajib header X-Requested-With: medisafe-mobile (form lintas situs tidak bisa mengirim header ini).
  * Semua jawaban HTTP 200; gagal = ok:false + pesan (+ kode status asli).
@@ -40,26 +41,60 @@ function mbMenu(string $role): array
    $m = fn($label, $ikon, $url) => ['label' => $label, 'ikon' => $ikon, 'url' => $url];
    switch ($role) {
       case 'dokter':
-         return [$m('Periksa', 'stetoskop', '../module/doctor/pemeriksaan'), $m('Riwayat', 'riwayat', '../module/doctor/riwayat-visit')];
+         return [$m('Periksa', 'stetoskop', 'periksa'), $m('Antrean', 'antrean', 'antrean')];
       case 'perawat':
       case 'bidan':
-         return [$m('Periksa', 'stetoskop', '../module/nurse/pemeriksaan'), $m('Riwayat', 'riwayat', '../module/doctor/riwayat-visit')];
+         return [$m('Periksa', 'stetoskop', 'periksa'), $m('Antrean', 'antrean', 'antrean')];
       case 'receptionis':
-         return [$m('Daftar', 'daftar', '../module/admisi/pendaftaran'), $m('Kunjungan', 'riwayat', '../module/admisi/listdatakunjungan')];
+         return [$m('Daftar', 'daftar', '../module/admisi/pendaftaran'), $m('Antrean', 'antrean', 'antrean')];
       case 'kasir':
-         return [$m('Kasir', 'kasir', '../module/admin/kasir'), $m('Laporan', 'laporan', '../module/admin/rpt_kasir')];
+         return [$m('Kasir', 'kasir', '../module/admin/kasir'), $m('Tagihan', 'tagihan', 'antrean')];
       case 'apoteker':
-         return [$m('Resep', 'resep', '../module/pharmacy/permintaan-resep'), $m('Stok', 'stok', '../module/admin/pharmacy')];
+         return [$m('Resep', 'resep', '../module/pharmacy/permintaan-resep'), $m('Antrean', 'antrean', 'antrean')];
       case 'analislab':
-         return [$m('Lab', 'lab', '../module/lab/permintaan-lab'), $m('Dashboard', 'dashboard', '../module/admin/')];
+         return [$m('Lab', 'lab', '../module/lab/permintaan-lab'), $m('Antrean', 'antrean', 'antrean')];
       case 'hrd':
-         return [$m('Pegawai', 'pegawai', '../module/admin/hrd_pegawai'), $m('Cuti', 'cuti', '../module/admin/hrd_cuti')];
+         return [$m('Pegawai', 'pegawai', '../module/admin/hrd_pegawai'), $m('Persetujuan', 'setuju', 'antrean')];
       case 'administrator':
-         return [$m('Monitoring', 'monitor', '../module/admin/monitoring-antrean'), $m('Faskes', 'faskes', '../module/administrator/master-faskes')];
+         return [$m('Monitoring', 'monitor', '../module/admin/monitoring-antrean'), $m('Laporan', 'laporan', 'antrean')];
       case 'console':
          return [$m('Antrean', 'tiket', '../module/admisi/counter-ticket'), $m('Panggil', 'panggil', '../module/admisi/counter-call')];
       default: // admin, superadmin, role lain
-         return [$m('Dashboard', 'dashboard', '../module/admin/'), $m('HRD', 'pegawai', '../module/admin/hrd_dashboard')];
+         return [$m('Dashboard', 'dashboard', '../module/admin/'), $m('Laporan', 'laporan', 'antrean')];
+   }
+}
+
+/**
+ * Empat kotak pintasan Beranda per role (menu kerja yang paling sering dipakai). Absensi tidak dimasukkan karena
+ * sudah ada di kartu absensi dan tombol tengah menu bawah. url relatif dari /mobile/; ../module/... = versi web.
+ */
+function mbPintas(string $role): array
+{
+   $p = fn($label, $ikon, $url, $warna) => ['label' => $label, 'ikon' => $ikon, 'url' => $url, 'warna' => $warna];
+   $pasien = $p('Pasien', 'pasien', '../module/admin/patient', 'ungu');
+   $jadwal = $p('Jadwal', 'kalender', '../module/admin/jadwal_dokter', 'kuning');
+   switch ($role) {
+      case 'dokter':
+         return [$p('Periksa', 'stetoskop', 'periksa', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+      case 'perawat':
+      case 'bidan':
+         return [$p('Periksa', 'stetoskop', 'periksa', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+      case 'receptionis':
+         return [$p('Daftar', 'daftar', '../module/admisi/pendaftaran', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+      case 'kasir':
+         return [$p('Kasir', 'kasir', '../module/admin/kasir', 'biru'), $p('Tagihan', 'tagihan', 'antrean', 'hijau'), $p('Laporan', 'laporan', '../module/admin/rpt_kasir', 'kuning'), $pasien];
+      case 'apoteker':
+         return [$p('Resep', 'resep', '../module/pharmacy/permintaan-resep', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Stok obat', 'stok', '../module/admin/pharmacy', 'kuning'), $p('Kedaluwarsa', 'kedaluwarsa', '../module/admin/pharmacy_expired', 'merah')];
+      case 'analislab':
+         return [$p('Lab', 'lab', '../module/lab/permintaan-lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+      case 'hrd':
+         return [$p('Pegawai', 'pegawai', '../module/admin/hrd_pegawai', 'biru'), $p('Persetujuan', 'setuju', 'antrean', 'hijau'), $p('Absensi tim', 'jam', '../module/admin/hrd_absensi', 'kuning'), $p('Jadwal', 'kalender', '../module/admin/hrd_jadwal', 'ungu')];
+      case 'administrator':
+         return [$p('Monitoring', 'monitor', '../module/admin/monitoring-antrean', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('Faskes', 'faskes', '../module/administrator/master-faskes', 'kuning'), $p('User', 'pengguna', '../module/admin/user', 'ungu')];
+      case 'console':
+         return [$p('Tiket', 'tiket', '../module/admisi/counter-ticket', 'biru'), $p('Panggil', 'panggil', '../module/admisi/counter-call', 'hijau'), $p('Profil', 'akun', 'akun', 'ungu'), $p('Versi web', 'web', '../module/admisi/counter-ticket', 'kuning')];
+      default: // admin, superadmin
+         return [$p('Dashboard', 'dashboard', '../module/admin/', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('HRD', 'pegawai', '../module/admin/hrd_dashboard', 'kuning'), $p('User', 'pengguna', '../module/admin/user', 'ungu')];
    }
 }
 
@@ -84,6 +119,7 @@ function mbUser(mysqli $k): array
       // halaman versi web lengkap untuk role ini (relatif dari /mobile/)
       'web' => $role === 'console' ? '../module/admisi/counter-ticket' : '../module/admin',
       'menu' => mbMenu($role),
+      'pintas' => mbPintas($role),
    ];
 }
 
@@ -114,6 +150,45 @@ if ($aksi === 'keluar') {
    $_SESSION = [];
    session_destroy();
    mbJawab(['ok' => true]);
+}
+
+if ($aksi === 'ganti_password') {
+   // Ganti password akun sendiri dari halaman Akun. Wajib password lama; salah password lama ikut dihitung
+   // ke kunci percobaan login (3x salah = terkunci 5 menit) agar tidak bisa ditebak dari sesi yang tertinggal terbuka.
+   if (empty($_SESSION['uid_user'])) mbJawab(['ok' => false, 'pesan' => 'Sesi berakhir, silakan masuk lagi.'], 401);
+   require_once __DIR__ . '/../utility/kioskSesi.php';
+   $uid = (string) $_SESSION['uid_user'];
+   $username = (string) ($_SESSION['username'] ?? '');
+   $lama = (string) ($_POST['lama'] ?? '');
+   $baru = (string) ($_POST['baru'] ?? '');
+   $ulang = (string) ($_POST['ulang'] ?? '');
+   if ($lama === '' || $baru === '' || $ulang === '') mbJawab(['ok' => false, 'pesan' => 'Semua kolom wajib diisi.'], 422);
+   $kunci = loginLockRemaining($koneksi, $username);
+   if ($kunci > 0) mbJawab(['ok' => false, 'pesan' => 'Terlalu banyak percobaan. Coba lagi dalam ' . max(1, (int) ceil($kunci / 60)) . ' menit.'], 429);
+   if ($baru !== $ulang) mbJawab(['ok' => false, 'pesan' => 'Konfirmasi password baru tidak sama.'], 422);
+   if ($err = passwordPolicyError($baru)) mbJawab(['ok' => false, 'pesan' => $err], 422);
+   if ($baru === $lama) mbJawab(['ok' => false, 'pesan' => 'Password baru harus berbeda dari password lama.'], 422);
+
+   $st = $koneksi->prepare("SELECT id_user, password FROM ms_users WHERE uid_user = ? LIMIT 1");
+   $st->bind_param('s', $uid);
+   $st->execute();
+   $u = $st->get_result()->fetch_assoc();
+   $st->close();
+   if (!$u || !verifyPassword($lama, (string) $u['password'])) {
+      loginRecordFailure($koneksi, $username);
+      mbJawab(['ok' => false, 'pesan' => 'Password lama salah.'], 422);
+   }
+   loginClearFailures($koneksi, $username);
+   $hash = hashPassword($baru);
+   $idUser = (int) $u['id_user'];
+   $st = $koneksi->prepare("UPDATE ms_users SET password = ? WHERE id_user = ?");
+   $st->bind_param('si', $hash, $idUser);
+   $st->execute();
+   $st->close();
+   kioskCabut($koneksi, $uid); // login kiosk 30 hari ikut dicabut, sama seperti ganti password di web
+   session_regenerate_id(true);
+   logAktivitas($koneksi, 'user', 'reset_password', ['tipe' => 'user', 'id' => $uid, 'label' => $username], 'Ganti password akun sendiri (aplikasi mobile)');
+   mbJawab(['ok' => true, 'pesan' => 'Password berhasil diganti.']);
 }
 
 if ($aksi === 'reset') {

@@ -2,7 +2,7 @@
 <body>
   <div class="m-app dalam">
     <header class="m-hero" style="text-align:center;padding-bottom:52px">
-      <div class="m-tag">Absensi</div>
+      <div class="m-merek"><img src="icons/icon-192.png" alt=""><span>Medisafe</span></div>
       <div class="m-jam" id="mJam">--:--:--</div>
       <div class="m-tanggal" id="mTanggal">&nbsp;</div>
       <div class="m-shift" id="mShift" hidden></div>
