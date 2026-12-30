@@ -83,7 +83,19 @@
       }
       MS.halaman('home').then(isiUser);
 
-      MS.ringkasan(7).then(function (r) {
+      function muatRingkasan() { MS.ringkasan(7).then(function (r) {
+        // gagal memuat: beri tahu dan sediakan tombol ulang (dulu panel hilang tanpa keterangan)
+        if (r && !r.ok && (r.gagal || !r.pesan)) {
+          $('mPeranSeksi').hidden = false;
+          $('mPeranUrl').hidden = true;
+          $('mPeranKartu').innerHTML = '';
+          $('mPeranDaftar').hidden = false;
+          $('mPeranDaftar').innerHTML = '<p class="ph-kosong">Ringkasan belum bisa dimuat.</p><button type="button" class="pa-aktifkan" style="margin-top:10px">Coba lagi</button>';
+          $('mPeranDaftar').querySelector('button').onclick = muatRingkasan;
+          return;
+        }
+        $('mPeranUrl').hidden = $('mPeranDaftar').hidden = false;
+        if (!r || !r.daftar) $('mPeranDaftar').hidden = true;
         if (r && r.ok) siapkanGrafik(r);
         if (!r || !r.ok || !r.kartu || !r.kartu.length) return;
         $('mPeranSeksi').hidden = false;
@@ -101,7 +113,8 @@
               + '<span class="ph-teks"><b>' + MS.esc(x.b || '-') + '</b><small>' + MS.esc(x.c || '') + '</small></span>' + MS.ikon('panah') + '</a>';
           }).join('') : '<p class="ph-kosong">' + MS.esc(d.kosong) + '</p>');
         }
-      });
+      }); }
+      muatRingkasan();
 
       // ---------- grafik interaktif ----------
       var WARNA = { biru: '#51ade5', hijau: '#356f95', kuning: '#ed127c', ungu: '#f7a8cd', merah: '#d64545' };

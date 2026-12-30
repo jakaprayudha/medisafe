@@ -26,6 +26,14 @@ ob_start(); ?>
     </form>
   </div>
 </div>
+<div class="modal fade" id="mBukti" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="bkJudul">Bukti absen</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body"><div class="row g-4" id="bkIsi"></div></div>
+    </div>
+  </div>
+</div>
 <?php $hrdModal = ob_get_clean();
 require '_hrd_atas.php'; ?>
 <ul class="nav nav-pills mb-3 gap-2">
@@ -45,7 +53,7 @@ require '_hrd_atas.php'; ?>
         </div>
         <div class="table-responsive">
           <table class="table hrd-table mb-0">
-            <thead><tr><th>Pegawai</th><th>Jadwal</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Telat</th><th>Keterangan</th><th></th></tr></thead>
+            <thead><tr><th>Pegawai</th><th>Jadwal</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Telat</th><th>Bukti</th><th>Keterangan</th><th></th></tr></thead>
             <tbody id="tHarian"></tbody>
           </table>
         </div>
@@ -78,6 +86,18 @@ require '_hrd_atas.php'; ?>
             <textarea class="form-control font-monospace" name="ip_absen" rows="3" placeholder="Kosongkan = boleh dari mana saja.&#10;Contoh: 103.20.10.5&#10;192.168.1.*"></textarea>
             <div class="form-text">Satu IP per baris. Isi dengan IP publik internet klinik agar absen hanya bisa dari jaringan klinik. IP Anda sekarang: <b id="ipAnda">-</b> <a href="javascript:;" id="pakaiIp">(pakai IP ini)</a></div>
           </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Lokasi klinik untuk absen</label>
+            <div class="row g-2">
+              <div class="col-sm-4"><input class="form-control" name="lat" inputmode="decimal" aria-label="Latitude" placeholder="Latitude"></div>
+              <div class="col-sm-4"><input class="form-control" name="lng" inputmode="decimal" aria-label="Longitude" placeholder="Longitude"></div>
+              <div class="col-sm-4"><div class="input-group"><span class="input-group-text">Radius</span><input type="number" class="form-control" name="radius" min="20" max="5000" value="100" aria-label="Radius"><span class="input-group-text">m</span></div></div>
+            </div>
+            <div class="form-text"><span id="infoLokasi"></span> <a href="javascript:;" id="pakaiLokasi">Pakai lokasi saya sekarang</a> · <a href="#" target="_blank" rel="noopener" id="lihatPeta">Lihat di peta</a></div>
+            <div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" name="wajib_foto" value="1" id="sFoto"><label class="form-check-label" for="sFoto">Wajib foto wajah saat absen dari aplikasi mobile</label></div>
+            <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" name="tolak_luar" value="1" id="sTolak"><label class="form-check-label" for="sTolak">Tolak absen dari luar radius</label></div>
+            <div class="form-text">Bila tidak dicentang, absen dari luar radius tetap diterima dan ditandai di tab Harian. Bila dicentang, absen lewat web ikut ditolak karena tidak mengirim lokasi. Pastikan titik di peta sudah benar sebelum mengaktifkannya.</div>
+          </div>
           <div class="mb-3" style="max-width:260px">
             <label class="form-label fw-semibold">Kuota cuti tahunan bawaan</label>
             <div class="input-group"><input type="number" class="form-control" name="kuota_cuti" min="0" max="60"><span class="input-group-text">hari</span></div>
@@ -100,10 +120,53 @@ require '_hrd_atas.php'; ?>
     $('#qTgl').val(hariIni());
     $('#qBulan').val(bulanIni());
 
+    // ===== bukti absen dari aplikasi mobile: foto, lokasi, perangkat =====
+    const mBukti = new bootstrap.Modal(document.getElementById('mBukti'));
+    const urlFoto = b => `${HRD.API}?aksi=absensi_foto&id=${+b.id}`;
+    const meter = m => m >= 1000 ? (m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' km' : m + ' m';
+    // hal yang perlu dicek HRD pada satu bukti absen
+    function catatanBukti(b) {
+      const c = [];
+      if (b.dalam_area !== null && !+b.dalam_area) c.push(`Di luar area klinik (${meter(+b.jarak)})`);
+      if (b.lat === null) c.push('Tanpa lokasi');
+      if (!+b.ada_foto) c.push('Tanpa foto');
+      else if (b.wajah !== null && !+b.wajah) c.push('Wajah tidak terdeteksi');
+      if (b.perangkat_bersama) c.push('HP sama dengan ' + b.perangkat_bersama);
+      if (+b.perangkat_baru) c.push('Perangkat baru');
+      return c;
+    }
+    function selBukti(r, i) {
+      const ada = ['masuk', 'pulang'].map(t => r.bukti && r.bukti[t]).filter(Boolean);
+      if (!ada.length) return '<span class="hrd-kecil">-</span>';
+      const c = [...new Set(ada.flatMap(catatanBukti))];
+      return `<a href="javascript:;" class="a-bukti d-inline-flex align-items-center gap-1 text-reset" data-i="${i}" title="Lihat bukti absen">
+        ${ada.map(b => +b.ada_foto ? `<img src="${urlFoto(b)}" alt="Foto absen ${b.tipe}" loading="lazy" style="width:34px;height:44px;object-fit:cover;border-radius:8px">` : '').join('')}
+        <span class="small ms-1 ${c.length ? 'text-warning-emphasis' : 'text-success'}">${c.length ? esc(c[0]) + (c.length > 1 ? ` <b>+${c.length - 1}</b>` : '') : (ada.every(b => b.jarak === null) ? 'Lihat' : 'Di area klinik')}</span></a>`;
+    }
+    $(document).on('click', '.a-bukti', function() {
+      const r = harian[$(this).data('i')];
+      $('#bkJudul').text('Bukti absen · ' + r.nama);
+      $('#bkIsi').html(['masuk', 'pulang'].map(t => {
+        const b = r.bukti[t];
+        const j = `<h6 class="fw-semibold">Absen ${t} ${jam(t === 'masuk' ? r.jam_masuk : r.jam_pulang)}</h6>`;
+        if (!b) return `<div class="col-md-6">${j}<div class="text-muted small">Tidak ada bukti.</div></div>`;
+        const baris = (l, v) => `<div class="d-flex justify-content-between gap-3 border-bottom py-2 small"><span class="text-muted">${l}</span><span class="text-end">${v}</span></div>`;
+        const c = catatanBukti(b);
+        return `<div class="col-md-6">${j}
+          ${+b.ada_foto ? `<img src="${urlFoto(b)}" alt="Foto absen ${t}" class="w-100 mb-2" style="max-height:360px;object-fit:contain;background:#f4f7fa;border-radius:12px">` : ''}
+          ${c.length ? `<div class="alert alert-warning py-2 px-3 small mb-2">${c.map(esc).join('<br>')}</div>` : ''}
+          ${baris('Jarak ke klinik', b.jarak === null ? '-' : meter(+b.jarak))}
+          ${baris('Lokasi', b.lat === null ? '-' : `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(b.lat + ',' + b.lng)}">Buka di peta</a>${b.akurasi === null ? '' : ` (akurasi ±${meter(+b.akurasi)})`}`)}
+          ${baris('Perangkat', esc(b.perangkat || '-'))}
+          ${baris('IP', esc(b.ip || '-'))}</div>`;
+      }).join(''));
+      mBukti.show();
+    });
+
     // ===== harian =====
     async function muatHarian() {
       const j = await api({ aksi: 'absensi_harian', tanggal: $('#qTgl').val() });
-      if (!j.success) { $('#tHarian').html(`<tr><td colspan="8" class="text-danger text-center py-4">${esc(j.message)}</td></tr>`); return; }
+      if (!j.success) { $('#tHarian').html(`<tr><td colspan="9" class="text-danger text-center py-4">${esc(j.message)}</td></tr>`); return; }
       harian = j.data || [];
       tampilHarian();
     }
@@ -124,9 +187,10 @@ require '_hrd_atas.php'; ?>
           <td>${jadwal}</td><td>${status}</td><td>${jam(r.jam_masuk)}</td>
           <td>${jam(r.jam_pulang)}${r.jam_pulang && r.jam_pulang.slice(0, 10) !== r.jam_masuk?.slice(0, 10) ? ' <span class="hrd-kecil">(+1)</span>' : ''}</td>
           <td>${+r.telat_menit ? `<span class="text-warning fw-semibold">${r.telat_menit} mnt</span>` : '-'}</td>
+          <td>${selBukti(r, harian.indexOf(r))}</td>
           <td class="small">${esc(r.keterangan || '')}${sumber}</td>
           <td class="text-end"><button class="btn btn-sm btn-light a-edit" data-i="${harian.indexOf(r)}"><i class="fas fa-pen"></i></button></td></tr>`;
-      }).join('') : '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada pegawai aktif.</td></tr>');
+      }).join('') : '<tr><td colspan="9" class="text-center text-muted py-4">Belum ada pegawai aktif.</td></tr>');
     }
     $('#qTgl').on('change', muatHarian);
     $('#bHariIni').on('click', () => { $('#qTgl').val(hariIni()); muatHarian(); });
@@ -194,6 +258,31 @@ require '_hrd_atas.php'; ?>
       fS.ip_absen.value = j.data.ip_absen;
       fS.kuota_cuti.value = j.data.kuota_cuti;
       $('#ipAnda').text(j.ip_anda);
+      const l = j.lokasi;
+      satusehat = l.satusehat;
+      fS.lat.value = l.sumber === 'hrd' ? l.lat : '';
+      fS.lng.value = l.sumber === 'hrd' ? l.lng : '';
+      fS.radius.value = l.radius;
+      fS.wajib_foto.checked = l.wajib_foto;
+      fS.tolak_luar.checked = l.tolak_luar;
+      infoLokasi();
+    });
+    let satusehat = null;
+    function infoLokasi() {
+      const sendiri = fS.lat.value.trim() && fS.lng.value.trim();
+      const t = sendiri ? fS.lat.value.trim() + ',' + fS.lng.value.trim() : satusehat ? satusehat.lat + ',' + satusehat.lng : '';
+      $('#infoLokasi').text(sendiri ? 'Memakai titik yang diisi di sini.' : satusehat ? `Dikosongkan = memakai koordinat Satu Sehat (${satusehat.lat}, ${satusehat.lng}).` : 'Koordinat klinik belum ada, jadi jarak belum bisa dihitung.');
+      $('#lihatPeta').toggleClass('d-none', !t).attr('href', 'https://www.google.com/maps?q=' + encodeURIComponent(t));
+    }
+    $(fS).on('input', '[name=lat],[name=lng]', infoLokasi);
+    $('#pakaiLokasi').on('click', () => {
+      if (!navigator.geolocation) return Swal.fire('Gagal', 'Browser ini tidak mendukung lokasi.', 'error');
+      navigator.geolocation.getCurrentPosition(p => {
+        fS.lat.value = p.coords.latitude.toFixed(7);
+        fS.lng.value = p.coords.longitude.toFixed(7);
+        infoLokasi();
+        if (p.coords.accuracy > 50) Swal.fire('Periksa titiknya', `Akurasi lokasi perangkat ini ±${Math.round(p.coords.accuracy)} m. Cek dengan "Lihat di peta", atau ambil dari HP di dalam klinik.`, 'warning');
+      }, () => Swal.fire('Gagal', 'Lokasi tidak terbaca. Izinkan akses lokasi di browser.', 'error'), { enableHighAccuracy: true, timeout: 15000 });
     });
     $('#pakaiIp').on('click', () => {
       const ip = $('#ipAnda').text();
@@ -201,7 +290,8 @@ require '_hrd_atas.php'; ?>
     });
     $(fS).on('submit', async function(e) {
       e.preventDefault();
-      const h = await kirim({ aksi: 'setting_simpan', ip_absen: fS.ip_absen.value, kuota_cuti: fS.kuota_cuti.value });
+      const h = await kirim({ aksi: 'setting_simpan', ip_absen: fS.ip_absen.value, kuota_cuti: fS.kuota_cuti.value,
+        lat: fS.lat.value, lng: fS.lng.value, radius: fS.radius.value, wajib_foto: fS.wajib_foto.checked ? 1 : '', tolak_luar: fS.tolak_luar.checked ? 1 : '' });
       if (h) sukses(h.message);
     });
 

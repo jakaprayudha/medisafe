@@ -158,8 +158,108 @@ function hrdSiapTabel(mysqli $db): void
          kuota_cuti INT NOT NULL DEFAULT 12,
          updated_at DATETIME NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_absensi_bukti (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_absensi INT NOT NULL,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         tipe VARCHAR(6) NOT NULL,
+         foto VARCHAR(120) NULL,
+         wajah TINYINT(1) NULL,
+         lat DECIMAL(10,7) NULL,
+         lng DECIMAL(10,7) NULL,
+         akurasi INT NULL,
+         jarak INT NULL,
+         dalam_area TINYINT(1) NULL,
+         perangkat_id VARCHAR(64) NULL,
+         perangkat VARCHAR(160) NULL,
+         user_agent VARCHAR(255) NULL,
+         ip VARCHAR(45) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         UNIQUE KEY uk_absensi_tipe (id_absensi, tipe),
+         KEY idx_pegawai (id_pegawai, id),
+         KEY idx_perangkat (id_customer, perangkat_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_setting_lokasi (
+         id_customer INT PRIMARY KEY,
+         lat DECIMAL(10,7) NULL,
+         lng DECIMAL(10,7) NULL,
+         radius INT NOT NULL DEFAULT 100,
+         wajib_foto TINYINT(1) NOT NULL DEFAULT 1,
+         tolak_luar TINYINT(1) NOT NULL DEFAULT 0,
+         updated_at DATETIME NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
    ];
    foreach ($sql as $q) $db->query($q);
+}
+
+// ---------- bukti absensi: lokasi klinik, foto, perangkat ----------
+/** tambahan jarak yang masih ditoleransi karena GPS HP tidak presisi (meter) */
+const HRD_AKURASI_MAKS = 50;
+const HRD_FOLDER_FOTO = __DIR__ . '/../uploads/absensi';
+
+function hrdKoordinat($lat, $lng): ?array
+{
+   $lat = str_replace(',', '.', trim((string) $lat));
+   $lng = str_replace(',', '.', trim((string) $lng));
+   if (!is_numeric($lat) || !is_numeric($lng)) return null;
+   $lat = (float) $lat;
+   $lng = (float) $lng;
+   if (($lat == 0.0 && $lng == 0.0) || abs($lat) > 90 || abs($lng) > 180) return null;
+   return ['lat' => $lat, 'lng' => $lng];
+}
+
+/** Lokasi absen faskes: titik dari pengaturan HRD, bila kosong koordinat klinik di Master Satu Sehat. */
+function hrdLokasiKlinik(mysqli $db, int $idc): array
+{
+   $s = hrdSatu($db, "SELECT lat, lng, radius, wajib_foto, tolak_luar FROM hrd_setting_lokasi WHERE id_customer = ?", 'i', [$idc]);
+   $sendiri = $s ? hrdKoordinat($s['lat'], $s['lng']) : null;
+   $ss = null;
+   foreach (hrdQ($db, "SELECT latitude, longitude FROM setting_satusehat WHERE id_customer = ?", 'i', [$idc]) as $x) {
+      if ($ss = hrdKoordinat($x['latitude'], $x['longitude'])) break;
+   }
+   $titik = $sendiri ?: $ss;
+   return [
+      'lat' => $titik['lat'] ?? null,
+      'lng' => $titik['lng'] ?? null,
+      'sumber' => $sendiri ? 'hrd' : ($ss ? 'satusehat' : null),
+      'satusehat' => $ss,
+      'radius' => (int) ($s['radius'] ?? 100),
+      'wajib_foto' => (bool) ($s['wajib_foto'] ?? 1),
+      'tolak_luar' => (bool) ($s['tolak_luar'] ?? 0),
+      'nama' => (string) (hrdSatu($db, "SELECT clinic_name FROM setting_clinic WHERE id_customer = ? LIMIT 1", 'i', [$idc])['clinic_name'] ?? 'Klinik'),
+   ];
+}
+
+/** jarak dua titik dalam meter (haversine) */
+function hrdJarak(float $lat1, float $lng1, float $lat2, float $lng2): int
+{
+   $a = sin(deg2rad($lat2 - $lat1) / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin(deg2rad($lng2 - $lng1) / 2) ** 2;
+   return (int) round(6371000 * 2 * asin(min(1, sqrt($a))));
+}
+
+/** Simpan foto absen sebagai JPEG kecil (metadata foto asli dibuang). Kembalikan path relatif, null bila bukan gambar. */
+function hrdSimpanFoto(string $sumber, int $idc, int $idPegawai, string $tipe): ?string
+{
+   $info = @getimagesize($sumber);
+   if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true) || $info[0] * $info[1] > 25000000) return null;
+   $img = @imagecreatefromstring((string) file_get_contents($sumber));
+   if (!$img) return null;
+   $skala = 480 / max(imagesx($img), imagesy($img));
+   if ($skala < 1) $img = imagescale($img, (int) round(imagesx($img) * $skala), (int) round(imagesy($img) * $skala));
+   $sub = $idc . '/' . date('Y-m');
+   $dir = HRD_FOLDER_FOTO . '/' . $sub;
+   if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return null;
+   $nama = $sub . '/' . $idPegawai . '_' . $tipe . '_' . bin2hex(random_bytes(12)) . '.jpg';
+   return @imagejpeg($img, HRD_FOLDER_FOTO . '/' . $nama, 75) ? $nama : null;
+}
+
+/** path lengkap foto absen, null bila path tidak wajar atau berkasnya tidak ada */
+function hrdPathFoto(?string $nama): ?string
+{
+   if (!$nama || !preg_match('#^\d+/\d{4}-\d{2}/[a-z0-9_]+\.jpg$#', $nama)) return null;
+   $p = HRD_FOLDER_FOTO . '/' . $nama;
+   return is_file($p) ? $p : null;
 }
 
 /** jalankan prepared statement, kembalikan semua baris (assoc) */

@@ -5,8 +5,8 @@
  * - auth.php dan semua endpoint data: selalu jaringan, tidak di-cache.
  * Naikkan VERSI saat file kerangka berubah agar cache lama dibuang.
  */
-const VERSI = 'ms-mobile-v10';
-const KERANGKA = ['./', 'reset', 'home', 'absensi', 'antrean', 'periksa', 'akun', 'assets/mobile.css?v=10', 'assets/ikon.js?v=10', 'assets/mobile.js?v=10', 'assets/periksa.css?v=10', 'assets/adaptor.js?v=10', 'assets/icare.js?v=10', 'assets/chart.umd.min.js?v=4.4.1', 'manifest.json',
+const VERSI = 'ms-mobile-v11';
+const KERANGKA = ['./', 'reset', 'home', 'absensi', 'antrean', 'periksa', 'akun', 'dashboard', 'assets/mobile.css?v=11', 'assets/ikon.js?v=11', 'assets/mobile.js?v=11', 'assets/periksa.css?v=11', 'assets/absen.css?v=11', 'assets/absen.js?v=11', 'assets/dashboard.css?v=11', 'assets/dashboard.js?v=11', 'assets/adaptor.js?v=11', 'assets/icare.js?v=11', 'assets/chart.umd.min.js?v=4.4.1', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
