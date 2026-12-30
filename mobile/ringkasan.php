@@ -178,7 +178,7 @@ try {
             $f = rkSatu($koneksi, "SELECT COUNT(*) n FROM ms_faskes WHERE faskes_status = 1");
             $h = rkSatu($koneksi, "SELECT SUM(visit_status <> 99) total, COUNT(DISTINCT id_customer) aktif FROM pasien_visit WHERE visit_date = ?", 's', [$hari]);
             $hasil['judul'] = 'Seluruh faskes hari ini';
-            $hasil['url'] = '../module/admin/monitoring-antrean';
+            $hasil['url'] = $role === 'superadmin' ? 'dashboard' : '../module/admin/monitoring-antrean';
             $hasil['kartu'] = [
                rkKartu('Faskes aktif', (int) ($f['n'] ?? 0), 'terdaftar', 'biru', 'faskes'),
                rkKartu('Melayani', (int) ($h['aktif'] ?? 0), 'faskes hari ini', 'hijau', 'monitor'),
@@ -186,18 +186,18 @@ try {
             ];
             break;
          }
-         // admin klinik (controller/dashboard/adminDashboard.php)
-         $h = rkSatu($koneksi, "SELECT SUM(visit_status NOT IN (10, 99)) total, SUM(visit_status = 4) selesai, SUM(CASE WHEN status_bayar = 1 THEN amount_results ELSE 0 END) uang
+         // admin klinik: kunjungan = semua selain batal, sama dengan controller/dashboard/adminDashboard.php
+         $h = rkSatu($koneksi, "SELECT SUM(visit_status <> 99) total, SUM(visit_status = 4) selesai, SUM(CASE WHEN status_bayar = 1 THEN amount_results ELSE 0 END) uang
             FROM pasien_visit WHERE id_customer = ? AND visit_date = ?", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Klinik hari ini';
-         $hasil['url'] = '../module/admin/';
+         $hasil['url'] = $role === 'administrator' ? '../module/admin/' : 'dashboard';
          $hasil['kartu'] = [
             rkKartu('Kunjungan', (int) ($h['total'] ?? 0), 'pasien', 'biru', 'pegawai'),
             rkKartu('Selesai', (int) ($h['selesai'] ?? 0), 'dilayani', 'hijau', 'cek'),
             rkKartu('Pendapatan', rkRp((float) ($h['uang'] ?? 0)), 'lunas hari ini', 'kuning', 'laporan'),
          ];
          $rows = rkQ($koneksi, "SELECT COUNT(*) a, COALESCE(NULLIF(id_poli, ''), 'Tanpa poli') b, CONCAT(SUM(visit_status = 4), ' selesai') c
-            FROM pasien_visit WHERE id_customer = ? AND visit_date = ? AND visit_status NOT IN (10, 99) GROUP BY id_poli ORDER BY COUNT(*) DESC LIMIT 4", 'is', [$idc, $hari]);
+            FROM pasien_visit WHERE id_customer = ? AND visit_date = ? AND visit_status <> 99 GROUP BY id_poli ORDER BY COUNT(*) DESC LIMIT 4", 'is', [$idc, $hari]);
          $hasil['daftar'] = ['judul' => 'Kunjungan per poli', 'kosong' => 'Belum ada kunjungan hari ini.', 'item' => $rows];
    }
    // komposisi hari ini untuk grafik donut: hanya angka yang saling membagi (bukan total vs bagian)
@@ -212,7 +212,7 @@ try {
 } catch (Throwable $e) {
    // tabel modul belum ada / skema berbeda: Beranda tetap tampil tanpa ringkasan
    error_log('mobile/ringkasan ' . $role . ': ' . $e->getMessage());
-   rkJawab(['ok' => false, 'pesan' => 'Ringkasan belum tersedia.']);
+   rkJawab(['ok' => false, 'gagal' => in_array($role, ['admin', 'superadmin', 'administrator'], true), 'pesan' => 'Ringkasan belum tersedia.']);
 }
 
 // ---------- grafik tren 7/30 hari (GET rentang=7|30) ----------
@@ -288,7 +288,7 @@ try {
             break;
          }
          $rows = rkQ($koneksi, "SELECT pv.visit_date tgl, COUNT(*) n, SUM(CASE WHEN pv.status_bayar = 1 THEN pv.amount_results ELSE 0 END) uang
-            FROM pasien_visit pv WHERE $pv GROUP BY pv.visit_date", 'iss', [$idc, $dari, $hari]);
+            FROM pasien_visit pv WHERE pv.id_customer = ? AND pv.visit_date BETWEEN ? AND ? AND pv.visit_status <> 99 GROUP BY pv.visit_date", 'iss', [$idc, $dari, $hari]);
          $g = ['judul' => 'Kunjungan & pendapatan', 'seri' => [rkSeri('Kunjungan', rkDeret($rows, $tanggal, 'n')), rkSeri('Pendapatan', rkDeret($rows, $tanggal, 'uang'), 'line', 'rp', 'y2')]];
    }
    if ($g) {

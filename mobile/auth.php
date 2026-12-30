@@ -60,7 +60,7 @@ function mbMenu(string $role): array
       case 'console':
          return [$m('Antrean', 'tiket', '../module/admisi/counter-ticket'), $m('Panggil', 'panggil', '../module/admisi/counter-call')];
       default: // admin, superadmin, role lain
-         return [$m('Dashboard', 'dashboard', '../module/admin/'), $m('Laporan', 'laporan', 'antrean')];
+         return [$m('Dashboard', 'dashboard', in_array($role, ['admin', 'superadmin'], true) ? 'dashboard' : '../module/admin/'), $m('Laporan', 'laporan', 'antrean')];
    }
 }
 
@@ -94,7 +94,7 @@ function mbPintas(string $role): array
       case 'console':
          return [$p('Tiket', 'tiket', '../module/admisi/counter-ticket', 'biru'), $p('Panggil', 'panggil', '../module/admisi/counter-call', 'hijau'), $p('Profil', 'akun', 'akun', 'ungu'), $p('Versi web', 'web', '../module/admisi/counter-ticket', 'kuning')];
       default: // admin, superadmin
-         return [$p('Dashboard', 'dashboard', '../module/admin/', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('HRD', 'pegawai', '../module/admin/hrd_dashboard', 'kuning'), $p('User', 'pengguna', '../module/admin/user', 'ungu')];
+         return [$p('Dashboard', 'dashboard', in_array($role, ['admin', 'superadmin'], true) ? 'dashboard' : '../module/admin/', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('HRD', 'pegawai', '../module/admin/hrd_dashboard', 'kuning'), $p('User', 'pengguna', '../module/admin/user', 'ungu')];
    }
 }
 

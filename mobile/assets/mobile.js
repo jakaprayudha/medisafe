@@ -80,9 +80,9 @@
     var opsi = { credentials: 'same-origin', cache: 'no-store' };
     var url = '../controller/hrd/hrdController.php';
     if (data) {
-      var fd = new URLSearchParams();
+      var fd = Object.keys(data).some(function (k) { return data[k] instanceof Blob; }) ? new FormData() : new URLSearchParams();
       fd.append('aksi', aksi);
-      Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+      Object.keys(data).forEach(function (k) { if (data[k] instanceof Blob) fd.append(k, data[k], k + '.jpg'); else fd.append(k, data[k]); });
       opsi.method = 'POST';
       opsi.body = fd;
     } else {

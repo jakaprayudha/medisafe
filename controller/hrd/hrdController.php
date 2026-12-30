@@ -6,7 +6,8 @@
  *   GET  aksi=saya                         -> profil, absensi hari ini, riwayat bulan, jadwal 7 hari, cuti, slip
  *   Dari aplikasi mobile (header X-Requested-With: medisafe-mobile): akun yang belum punya data pegawai ditautkan
  *   otomatis (pegawai tanpa akun dengan nama sama, atau dibuat baru); absen tercatat dengan sumber 'mobile'.
- *   POST aksi=absen       tipe=masuk|pulang
+ *   POST aksi=absen       tipe=masuk|pulang [foto (file), wajah, lat, lng, akurasi, perangkat_id, perangkat]
+ *   GET  aksi=absensi_foto id=<bukti>      -> JPEG (foto sendiri; HRD: semua pegawai faskes ini)
  *   POST aksi=cuti_ajukan jenis, tgl_mulai, tgl_selesai, alasan  [id_pegawai: hanya HRD]
  *   POST aksi=cuti_batal  id
  *
@@ -56,11 +57,42 @@ $metode = $_SERVER['REQUEST_METHOD'];
 $in = $metode === 'POST' ? $_POST : $_GET;
 $aksi = (string) ($in['aksi'] ?? '');
 
-const AKSI_SAYA = ['saya', 'absen', 'cuti_ajukan', 'cuti_batal'];
+const AKSI_SAYA = ['saya', 'absen', 'absensi_foto', 'cuti_ajukan', 'cuti_batal'];
 const AKSI_POST = ['absen', 'cuti_ajukan', 'cuti_batal', 'pegawai_simpan', 'pegawai_hapus', 'shift_simpan', 'shift_hapus', 'jadwal_simpan',
    'jadwal_massal', 'absensi_simpan', 'absensi_hapus', 'setting_simpan', 'cuti_putus', 'gaji_buat', 'gaji_detail_simpan', 'gaji_final', 'gaji_hapus'];
 if (!in_array($aksi, AKSI_SAYA, true) && !$kelola) hGagal('Akses ditolak', 403);
 if (in_array($aksi, AKSI_POST, true) && $metode !== 'POST') hGagal('Metode tidak diizinkan', 405);
+
+/** Lokasi & perangkat dari permintaan absen. Jarak dan status area selalu dihitung server. */
+function buktiAbsen(array $in, array $klinik): array
+{
+   $t = hrdKoordinat($in['lat'] ?? '', $in['lng'] ?? '');
+   $akurasi = $t && is_numeric($in['akurasi'] ?? null) ? (int) min(99999, max(0, round((float) $in['akurasi']))) : null;
+   $jarak = $t && $klinik['lat'] !== null ? hrdJarak($t['lat'], $t['lng'], $klinik['lat'], $klinik['lng']) : null;
+   $pid = (string) ($in['perangkat_id'] ?? '');
+   return [
+      'lat' => $t['lat'] ?? null, 'lng' => $t['lng'] ?? null, 'akurasi' => $akurasi, 'jarak' => $jarak,
+      'dalam_area' => $jarak === null ? null : (int) ($jarak <= $klinik['radius'] + min($akurasi ?? 0, HRD_AKURASI_MAKS)),
+      'perangkat_id' => preg_match('/^[A-Za-z0-9-]{8,64}$/', $pid) ? $pid : null,
+      'perangkat' => hS($in['perangkat'] ?? '', 160),
+      'user_agent' => hS($_SERVER['HTTP_USER_AGENT'] ?? '', 255),
+      'wajah' => in_array($in['wajah'] ?? '', ['0', '1'], true) ? (int) $in['wajah'] : null,
+   ];
+}
+function teksJarak(int $m): string
+{
+   return $m >= 1000 ? number_format($m / 1000, 1, ',', '.') . ' km' : $m . ' m';
+}
+/** bukti absen (tanpa path foto) untuk beberapa id absensi: [id_absensi][tipe] */
+function buktiDaftar(mysqli $db, array $ids): array
+{
+   $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+   if (!$ids) return [];
+   $h = [];
+   foreach (hrdQ($db, "SELECT id, id_absensi, tipe, foto IS NOT NULL AS ada_foto, wajah, lat, lng, akurasi, jarak, dalam_area, perangkat, ip, created_at
+      FROM hrd_absensi_bukti WHERE id_absensi IN (" . implode(',', $ids) . ")") as $b) $h[(int) $b['id_absensi']][$b['tipe']] = $b;
+   return $h;
+}
 
 // ---------- helper input ----------
 function hS($v, int $maks = 255): ?string
@@ -167,12 +199,18 @@ switch ($aksi) {
       $terpakai = hrdCutiTerpakai($koneksi, (int) $p['id'], (int) date('Y'));
       $set = hrdSetting($koneksi, $idc);
       $ip = hrdIpKlien();
+      $klinik = hrdLokasiKlinik($koneksi, $idc);
+      unset($klinik['satusehat']);
+      $hi = hrdSatu($koneksi, "SELECT a.*, s.nama AS shift FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_pegawai = ? AND a.tanggal = ?", 'is', [(int) $p['id'], $hariIni]);
+      $utama = $buka ?: $hi;
       hBalas([
          'terdaftar' => true,
          'tertaut_otomatis' => $baruTaut,
          'kelola' => $kelola,
          'pegawai' => ['nama' => $p['nama'], 'nip' => $p['nip'], 'jabatan' => $p['jabatan'], 'unit' => $p['unit']],
-         'hari_ini' => hrdSatu($koneksi, "SELECT a.*, s.nama AS shift FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_pegawai = ? AND a.tanggal = ?", 'is', [(int) $p['id'], $hariIni]),
+         'hari_ini' => $hi,
+         'klinik' => $klinik,
+         'bukti' => $utama ? (buktiDaftar($koneksi, [(int) $utama['id']])[(int) $utama['id']] ?? (object) []) : (object) [],
          'shift_hari_ini' => shiftHari($koneksi, (int) $p['id'], $hariIni),
          'absen_terbuka' => $buka,
          'riwayat' => $riwayat,
@@ -194,6 +232,27 @@ switch ($aksi) {
       $set = hrdSetting($koneksi, $idc);
       $ip = hrdIpKlien();
       if (!hrdIpDiizinkan($set['ip_absen'], $ip)) hGagal("Absen hanya bisa dari jaringan klinik (IP Anda: $ip).", 403);
+      $klinik = hrdLokasiKlinik($koneksi, $idc);
+      $bukti = buktiAbsen($in, $klinik);
+      if ($klinik['tolak_luar'] && $klinik['lat'] !== null) {
+         if ($bukti['jarak'] === null) hGagal($dariMobile ? 'Lokasi belum terbaca. Aktifkan GPS dan izin lokasi, lalu coba lagi.' : 'Klinik ini mewajibkan lokasi. Silakan absen lewat aplikasi mobile Medisafe.', 403);
+         if (!$bukti['dalam_area']) hGagal('Anda berada ' . teksJarak($bukti['jarak']) . ' dari klinik. Absen hanya bisa dalam radius ' . teksJarak($klinik['radius']) . '.', 403);
+      }
+      $berkas = $_FILES['foto'] ?? null;
+      $adaFoto = $berkas && ($berkas['error'] ?? 1) === UPLOAD_ERR_OK && is_uploaded_file($berkas['tmp_name']) && $berkas['size'] <= 5 * 1024 * 1024;
+      if ($dariMobile && $klinik['wajib_foto'] && !$adaFoto) hGagal('Foto wajah wajib diambil saat absen.');
+      // dipanggil setelah semua pemeriksaan lolos, sebelum absensi dicatat
+      $simpanFoto = function (string $tipe) use ($adaFoto, $berkas, $idc, $p, $dariMobile, $klinik): ?string {
+         $foto = $adaFoto ? hrdSimpanFoto($berkas['tmp_name'], $idc, (int) $p['id'], $tipe) : null;
+         if (!$foto && $dariMobile && $klinik['wajib_foto']) hGagal('Foto tidak bisa disimpan. Ambil ulang foto lalu coba lagi.', 500);
+         return $foto;
+      };
+      $simpanBukti = function (int $idAbsensi, string $tipe, ?string $foto) use ($koneksi, $idc, $p, $bukti, $ip): void {
+         $n = hrdX($koneksi, "INSERT INTO hrd_absensi_bukti (id_absensi, id_customer, id_pegawai, tipe, foto, wajah, lat, lng, akurasi, jarak, dalam_area, perangkat_id, perangkat, user_agent, ip)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", 'iiissiddiiissss', [$idAbsensi, $idc, (int) $p['id'], $tipe, $foto, $foto ? $bukti['wajah'] : null, $bukti['lat'], $bukti['lng'],
+            $bukti['akurasi'], $bukti['jarak'], $bukti['dalam_area'], $bukti['perangkat_id'], $bukti['perangkat'], $bukti['user_agent'], $ip]);
+         if ($n <= 0 && ($f = hrdPathFoto($foto))) @unlink($f);
+      };
       $tipe = (string) ($in['tipe'] ?? '');
       $sekarang = date('Y-m-d H:i:s');
       $buka = hrdSatu($koneksi, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND jam_masuk IS NOT NULL AND jam_pulang IS NULL AND jam_masuk >= ? ORDER BY jam_masuk DESC LIMIT 1", 'is', [(int) $p['id'], date('Y-m-d H:i:s', time() - HRD_JAM_BUKA_MAKS * 3600)]);
@@ -204,18 +263,41 @@ switch ($aksi) {
          if ($ada) hGagal($ada['jam_masuk'] ? 'Absensi hari ini sudah tercatat.' : 'Hari ini sudah dicatat HRD sebagai ' . (HRD_STATUS_ABSEN[$ada['status']] ?? $ada['status']) . '.');
          $shift = shiftHari($koneksi, (int) $p['id'], $tanggal);
          $telat = hitungTelat($shift, $tanggal, $sekarang);
+         $foto = $simpanFoto('masuk');
          $id = hrdX($koneksi, "INSERT INTO hrd_absensi (id_customer, id_pegawai, tanggal, id_shift, status, jam_masuk, telat_menit, ip_masuk, sumber)
             VALUES (?, ?, ?, ?, 'hadir', ?, ?, ?, ?)", 'iisisiss', [$idc, (int) $p['id'], $tanggal, $shift['id'] ?? null, $sekarang, $telat, $ip, $dariMobile ? 'mobile' : 'mandiri']);
-         if ($id <= 0) hGagal('Gagal menyimpan absensi, coba lagi.', 500);
+         if ($id <= 0) {
+            if ($f = hrdPathFoto($foto)) @unlink($f);
+            hGagal('Gagal menyimpan absensi, coba lagi.', 500);
+         }
+         $simpanBukti($id, 'masuk', $foto);
          hBalas(['message' => 'Absen masuk tercatat pukul ' . date('H:i') . ($telat > 0 ? " (terlambat $telat menit)" : ''), 'telat' => $telat]);
       }
       if ($tipe === 'pulang') {
          if (!$buka) hGagal('Belum ada absen masuk yang bisa ditutup.');
-         hrdX($koneksi, "UPDATE hrd_absensi SET jam_pulang = ?, ip_pulang = ?, updated_at = NOW() WHERE id = ?", 'ssi', [$sekarang, $ip, (int) $buka['id']]);
+         $foto = $simpanFoto('pulang');
+         // "jam_pulang IS NULL": ketukan ganda tidak menimpa jam pulang yang sudah tercatat
+         if (hrdX($koneksi, "UPDATE hrd_absensi SET jam_pulang = ?, ip_pulang = ?, updated_at = NOW() WHERE id = ? AND jam_pulang IS NULL", 'ssi', [$sekarang, $ip, (int) $buka['id']]) <= 0) {
+            if ($f = hrdPathFoto($foto)) @unlink($f);
+            hGagal('Absen pulang gagal disimpan atau sudah tercatat. Muat ulang lalu periksa kembali.', 500);
+         }
+         $simpanBukti((int) $buka['id'], 'pulang', $foto);
          $durasi = (int) ((strtotime($sekarang) - strtotime($buka['jam_masuk'])) / 60);
          hBalas(['message' => 'Absen pulang tercatat pukul ' . date('H:i') . sprintf(' (kerja %d jam %d menit)', intdiv($durasi, 60), $durasi % 60)]);
       }
       hGagal('Tipe absen tidak valid.');
+   }
+
+   case 'absensi_foto': {
+      $b = hrdSatu($koneksi, "SELECT id_pegawai, foto FROM hrd_absensi_bukti WHERE id = ? AND id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
+      $boleh = $b && ($kelola || (int) (pegawaiSaya($koneksi, $idc, $idUser)['id'] ?? 0) === (int) $b['id_pegawai']);
+      $f = $boleh ? hrdPathFoto($b['foto']) : null;
+      if (!$f) hGagal('Foto tidak ditemukan.', 404);
+      header('Content-Type: image/jpeg');
+      header('Content-Length: ' . filesize($f));
+      header('X-Content-Type-Options: nosniff');
+      readfile($f);
+      exit;
    }
 
    case 'cuti_ajukan': {
@@ -461,6 +543,16 @@ switch ($aksi) {
          LEFT JOIN hrd_absensi a ON a.id_pegawai = p.id AND a.tanggal = ?
          WHERE p.id_customer = ? AND (p.aktif = 1 OR a.id IS NOT NULL)
          ORDER BY p.unit, p.nama", 'sssi', [$t, $t, $t, $idc]);
+      // bukti absen + tanda yang perlu dicek HRD: perangkat baru, atau satu HP dipakai beberapa pegawai pada hari yang sama
+      $bukti = [];
+      foreach (hrdQ($koneksi, "SELECT b.id, b.id_absensi, b.tipe, b.foto IS NOT NULL AS ada_foto, b.wajah, b.lat, b.lng, b.akurasi, b.jarak, b.dalam_area, b.perangkat, b.ip,
+            (b.perangkat_id IS NOT NULL AND EXISTS (SELECT 1 FROM hrd_absensi_bukti x WHERE x.id_pegawai = b.id_pegawai AND x.id < b.id AND x.perangkat_id IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM hrd_absensi_bukti x WHERE x.id_pegawai = b.id_pegawai AND x.id < b.id AND x.perangkat_id = b.perangkat_id)) AS perangkat_baru,
+            (SELECT GROUP_CONCAT(DISTINCT p2.nama SEPARATOR ', ') FROM hrd_absensi_bukti x JOIN hrd_absensi a2 ON a2.id = x.id_absensi JOIN hrd_pegawai p2 ON p2.id = x.id_pegawai
+               WHERE x.id_customer = b.id_customer AND x.perangkat_id = b.perangkat_id AND x.id_pegawai <> b.id_pegawai AND a2.tanggal = a.tanggal) AS perangkat_bersama
+         FROM hrd_absensi_bukti b JOIN hrd_absensi a ON a.id = b.id_absensi WHERE a.id_customer = ? AND a.tanggal = ?", 'is', [$idc, $t]) as $b) $bukti[(int) $b['id_absensi']][$b['tipe']] = $b;
+      foreach ($rows as &$r) $r['bukti'] = $bukti[(int) $r['id']] ?? null;
+      unset($r);
       hBalas(['tanggal' => $t, 'data' => $rows]);
    }
 
@@ -499,6 +591,8 @@ switch ($aksi) {
    case 'absensi_hapus': {
       $a = hrdSatu($koneksi, "SELECT a.*, p.nama FROM hrd_absensi a JOIN hrd_pegawai p ON p.id = a.id_pegawai WHERE a.id = ? AND a.id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
       if (!$a) hGagal('Absensi tidak ditemukan.', 404);
+      foreach (hrdQ($koneksi, "SELECT foto FROM hrd_absensi_bukti WHERE id_absensi = ?", 'i', [(int) $a['id']]) as $b) if ($f = hrdPathFoto($b['foto'])) @unlink($f);
+      hrdX($koneksi, "DELETE FROM hrd_absensi_bukti WHERE id_absensi = ?", 'i', [(int) $a['id']]);
       hrdX($koneksi, "DELETE FROM hrd_absensi WHERE id = ?", 'i', [(int) $a['id']]);
       logAktivitas($koneksi, 'hrd', 'absensi_hapus', ['pegawai' => $a['nama'], 'tanggal' => $a['tanggal']], 'Absensi dihapus HRD', $a, null, $idc);
       hBalas(['message' => 'Absensi dihapus.']);
@@ -508,7 +602,7 @@ switch ($aksi) {
       hBalas(['bulan' => hBulan($in['bulan'] ?? ''), 'data' => hrdRekap($koneksi, $idc, hBulan($in['bulan'] ?? ''))]);
 
    case 'setting_get':
-      hBalas(['data' => hrdSetting($koneksi, $idc), 'ip_anda' => hrdIpKlien()]);
+      hBalas(['data' => hrdSetting($koneksi, $idc), 'lokasi' => hrdLokasiKlinik($koneksi, $idc), 'ip_anda' => hrdIpKlien()]);
 
    case 'setting_simpan': {
       $ip = trim(mb_substr((string) ($in['ip_absen'] ?? ''), 0, 1000));
@@ -516,6 +610,22 @@ switch ($aksi) {
          if (!filter_var(rtrim($pola, '*'), FILTER_VALIDATE_IP) && !preg_match('/^[0-9a-fA-F:.]+\*$/', $pola)) hGagal("Format IP tidak valid: $pola");
       }
       $kuota = max(0, min(60, (int) ($in['kuota_cuti'] ?? 12)));
+      if (isset($in['radius'])) {
+         $lat = trim((string) ($in['lat'] ?? ''));
+         $lng = trim((string) ($in['lng'] ?? ''));
+         $titik = hrdKoordinat($lat, $lng);
+         if (($lat !== '' || $lng !== '') && !$titik) hGagal('Koordinat klinik tidak valid. Contoh: 3.5935168 dan 98.5753784.');
+         $radius = (int) $in['radius'];
+         if ($radius < 20 || $radius > 5000) hGagal('Radius harus antara 20 dan 5000 meter.');
+         $tolak = (int) !empty($in['tolak_luar']);
+         if ($tolak && !$titik && !hrdLokasiKlinik($koneksi, $idc)['satusehat']) hGagal('Isi koordinat klinik dulu sebelum menolak absen dari luar area.');
+         $foto = (int) !empty($in['wajib_foto']);
+         $lama = hrdSatu($koneksi, "SELECT * FROM hrd_setting_lokasi WHERE id_customer = ?", 'i', [$idc]);
+         if (hrdX($koneksi, "INSERT INTO hrd_setting_lokasi (id_customer, lat, lng, radius, wajib_foto, tolak_luar, updated_at) VALUES (?,?,?,?,?,?,NOW())
+            ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng), radius = VALUES(radius), wajib_foto = VALUES(wajib_foto), tolak_luar = VALUES(tolak_luar), updated_at = NOW()",
+            'iddiii', [$idc, $titik['lat'] ?? null, $titik['lng'] ?? null, $radius, $foto, $tolak]) < 0) hGagal('Pengaturan lokasi gagal disimpan.', 500);
+         logAktivitas($koneksi, 'hrd', 'lokasi_absen', ['tipe' => 'setting', 'id' => $idc], 'Pengaturan lokasi absen diubah', $lama, ['lat' => $titik['lat'] ?? null, 'lng' => $titik['lng'] ?? null, 'radius' => $radius, 'wajib_foto' => $foto, 'tolak_luar' => $tolak], $idc);
+      }
       hrdX($koneksi, "INSERT INTO hrd_setting (id_customer, ip_absen, kuota_cuti, updated_at) VALUES (?,?,?,NOW())
          ON DUPLICATE KEY UPDATE ip_absen = VALUES(ip_absen), kuota_cuti = VALUES(kuota_cuti), updated_at = NOW()", 'isi', [$idc, $ip, $kuota]);
       hBalas(['message' => 'Pengaturan tersimpan.']);

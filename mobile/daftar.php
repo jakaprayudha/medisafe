@@ -214,7 +214,7 @@ try {
             $hasil['semua'] = '../module/admin/monitoring-antrean';
             break;
          }
-         $w = 'pv.id_customer = ? AND pv.visit_date = ? AND pv.visit_status NOT IN (10, 99)';
+         $w = 'pv.id_customer = ? AND pv.visit_date = ? AND pv.visit_status <> 99'; // sama dengan dashboard
          $h = rkSatu($koneksi, "SELECT COUNT(*) total, SUM(pv.visit_status = 4) selesai, SUM(CASE WHEN pv.status_bayar = 1 THEN pv.amount_results ELSE 0 END) uang FROM pasien_visit pv WHERE $w", 'is', [$idc, $hari]);
          $hasil['ringkas'] = [['label' => 'Kunjungan', 'nilai' => (int) ($h['total'] ?? 0)], ['label' => 'Selesai', 'nilai' => (int) ($h['selesai'] ?? 0)],
             ['label' => 'Pendapatan', 'nilai' => rkRp((float) ($h['uang'] ?? 0))]];
@@ -226,7 +226,7 @@ try {
          foreach ($rows as $r) $hasil['item'][] = ['a' => (int) $r['n'], 'b' => $r['nama'], 'c' => (int) $r['selesai'] . ' selesai', 'd' => rkRp((float) $r['uang']), 'url' => ''];
          $hasil['judul'] = 'Laporan hari ini';
          $hasil['kosong'] = 'Belum ada kunjungan hari ini.';
-         $hasil['semua'] = '../module/admin/';
+         $hasil['semua'] = $role === 'administrator' ? '../module/admin/' : 'dashboard';
    }
    if ($hasil['tab'] === '' && $hasil['tabs']) $hasil['tab'] = $tab ?? $hasil['tabs'][0]['kunci'];
 } catch (Throwable $e) {
