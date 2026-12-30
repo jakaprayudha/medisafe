@@ -36,7 +36,7 @@ a { color: var(--m-primary); text-decoration: none; font-weight: 600; }
 
 /* layar penuh; di layar lebar tampil seperti HP di tengah */
 .m-app {
-  min-height: 100vh; min-height: 100dvh;
+  min-height: 100vh; min-height: 100svh;
   display: flex; flex-direction: column;
   background: var(--m-bg);
   max-width: 480px; margin: 0 auto;
@@ -44,7 +44,7 @@ a { color: var(--m-primary); text-decoration: none; font-weight: 600; }
 @media (min-width: 600px) {
   html, body { background: #e9eef4; }
   body { padding: 24px 0; }
-  .m-app { min-height: calc(100dvh - 48px); margin: 0 auto; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 60px rgba(18, 38, 77, .18); }
+  .m-app { min-height: calc(100svh - 48px); margin: 0 auto; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 60px rgba(18, 38, 77, .18); }
 }
 
 /* ---------- kepala brand ---------- */
@@ -165,11 +165,10 @@ a { color: var(--m-primary); text-decoration: none; font-weight: 600; }
 .m-offline.show { display: block; }
 
 /* layar pendek (HP kecil / keyboard terbuka): kepala lebih ringkas */
-@media (max-height: 640px) {
-  .m-hero.besar { padding-top: calc(24px + var(--m-safe-top)); padding-bottom: 40px; }
-  .m-hero.besar .m-logo { width: 56px; height: 56px; border-radius: 18px; padding: 8px; margin-bottom: 8px; }
-  .m-hero .m-nama { font-size: 19px; }
-}
+/* layar pendek: kelas ditetapkan sekali saat halaman dibuka (lihat _kepala.php); media query tinggi membuat halaman "bergetar" saat bilah alamat HP muncul/hilang */
+html.layar-sangat-pendek .m-hero.besar { padding-top: calc(24px + var(--m-safe-top)); padding-bottom: 40px; }
+html.layar-sangat-pendek .m-hero.besar .m-logo { width: 56px; height: 56px; border-radius: 18px; padding: 8px; margin-bottom: 8px; }
+html.layar-sangat-pendek .m-hero .m-nama { font-size: 19px; }
 
 /* ==========================================================
    Halaman dalam aplikasi (setelah login) + menu bawah

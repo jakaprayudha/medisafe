@@ -116,7 +116,9 @@ require '_hrd_atas.php'; ?>
       $('#tHarian').html(rows.length ? rows.map((r, i) => {
         const jadwal = r.shift ? `${esc(r.shift)}<div class="hrd-kecil">${r.shift_masuk.slice(0, 5)}–${r.shift_pulang.slice(0, 5)}</div>` : (+r.libur ? '<span class="text-muted">Libur</span>' : '<span class="hrd-kecil">-</span>');
         const status = r.status ? badgeAbsen(r.status) : r.cuti ? `<span class="badge bg-info-subtle text-info">${esc(JENIS_CUTI[r.cuti])}</span>` : r.shift ? '<span class="badge bg-danger-subtle text-danger">Belum absen</span>' : '<span class="hrd-kecil">-</span>';
-        const sumber = r.sumber === 'manual' ? `<div class="hrd-kecil" title="Diisi/diubah HRD"><i class="fas fa-user-edit"></i> ${esc(r.diubah_oleh || 'HRD')}</div>` : (r.ip_masuk ? `<div class="hrd-kecil">IP ${esc(r.ip_masuk)}</div>` : '');
+        const sumber = r.sumber === 'manual' ? `<div class="hrd-kecil" title="Diisi/diubah HRD"><i class="fas fa-user-edit"></i> ${esc(r.diubah_oleh || 'HRD')}</div>`
+          : r.sumber === 'mobile' ? `<div class="hrd-kecil" title="Absen dari aplikasi mobile"><span class="badge bg-primary-subtle text-primary"><i class="fas fa-mobile-alt"></i> Mobile</span>${r.ip_masuk ? ' IP ' + esc(r.ip_masuk) : ''}</div>`
+          : (r.ip_masuk ? `<div class="hrd-kecil">IP ${esc(r.ip_masuk)}</div>` : '');
         return `<tr>
           <td><div class="fw-semibold">${esc(r.nama)}</div><div class="hrd-kecil">${esc([r.jabatan, r.unit].filter(Boolean).join(' · '))}</div></td>
           <td>${jadwal}</td><td>${status}</td><td>${jam(r.jam_masuk)}</td>

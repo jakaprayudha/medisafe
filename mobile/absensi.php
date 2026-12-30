@@ -38,7 +38,8 @@
         var r = data, isi = $('mIsi');
         if (!r.success) { isi.innerHTML = '<div class="m-kartu"><div class="m-kosong">' + MS.esc(r.message || 'Gagal memuat absensi.') + '</div></div>'; return; }
         if (!r.terdaftar) {
-          isi.innerHTML = '<div class="m-kartu"><div class="m-kosong">' + MS.ikon('pegawai') + '<br><b>Akun belum ditautkan ke data pegawai</b><br>Minta HRD/admin klinik menautkan akun Anda di menu HRD → Pegawai agar bisa absen.</div></div>';
+          isi.innerHTML = '<div class="m-kartu"><div class="m-kosong">' + MS.ikon('pegawai') + '<br><b>Akun belum terdaftar sebagai pegawai aktif</b><br>'
+            + (/^(console|administrator)$/.test((MS.user || {}).role || '') ? 'Akun jenis ini tidak memakai absensi.' : 'Data pegawai Anda dinonaktifkan atau belum dibuat. Hubungi HRD/admin klinik (menu HRD → Pegawai).') + '</div></div>';
           return;
         }
         var buka = r.absen_terbuka, hi = r.hari_ini, sh = r.shift_hari_ini;
@@ -95,6 +96,7 @@
       function muat() {
         return MS.hrd('saya').then(function (r) {
           data = r;
+          if (r.tertaut_otomatis) MS.toast('Akun Anda otomatis didaftarkan sebagai pegawai. Silakan absen.', 'ok');
           if (r.server_waktu) selisih = tglWib(r.server_waktu).getTime() - Date.now();
           render();
         });
@@ -115,7 +117,7 @@
         });
       }
 
-      MS.halaman('absensi').then(muat);
+      MS.halaman('absensi').then(function (u) { MS.user = u; return muat(); });
     })();
   </script>
 </body>
