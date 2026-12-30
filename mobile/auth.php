@@ -10,6 +10,7 @@
  * POST aksi=keluar
  * POST aksi=reset            -> username; reset mandiri dinonaktifkan (sama dengan web), permintaan dicatat di log
  * POST wajib header X-Requested-With: medisafe-mobile (form lintas situs tidak bisa mengirim header ini).
+ * Semua jawaban HTTP 200; gagal = ok:false + pesan (+ kode status asli).
  */
 require __DIR__ . '/../database/connect.php';
 require_once __DIR__ . '/../utility/security.php';
@@ -20,11 +21,46 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
+// Selalu HTTP 200: server produksi mengganti isi respons 4xx/5xx dengan halaman HTML, sehingga pesan JSON hilang.
+// Status asli dikirim di field "kode"; aplikasi membaca "ok" dan "pesan".
 function mbJawab(array $d, int $kode = 200): void
 {
-   http_response_code($kode);
+   if ($kode !== 200) $d['kode'] = $kode;
+   http_response_code(200);
    echo json_encode($d, JSON_UNESCAPED_UNICODE);
    exit;
+}
+
+/**
+ * Dua menu utama per role di menu bawah aplikasi (kiri & kanan tombol Absensi; Beranda dan Akun selalu ada).
+ * url relatif dari /mobile/; menu yang mengarah ke modul web (../module/...) dibuka di versi web.
+ */
+function mbMenu(string $role): array
+{
+   $m = fn($label, $ikon, $url) => ['label' => $label, 'ikon' => $ikon, 'url' => $url];
+   switch ($role) {
+      case 'dokter':
+         return [$m('Periksa', 'stetoskop', '../module/doctor/pemeriksaan'), $m('Riwayat', 'riwayat', '../module/doctor/riwayat-visit')];
+      case 'perawat':
+      case 'bidan':
+         return [$m('Periksa', 'stetoskop', '../module/nurse/pemeriksaan'), $m('Riwayat', 'riwayat', '../module/doctor/riwayat-visit')];
+      case 'receptionis':
+         return [$m('Daftar', 'daftar', '../module/admisi/pendaftaran'), $m('Kunjungan', 'riwayat', '../module/admisi/listdatakunjungan')];
+      case 'kasir':
+         return [$m('Kasir', 'kasir', '../module/admin/kasir'), $m('Laporan', 'laporan', '../module/admin/rpt_kasir')];
+      case 'apoteker':
+         return [$m('Resep', 'resep', '../module/pharmacy/permintaan-resep'), $m('Stok', 'stok', '../module/admin/pharmacy')];
+      case 'analislab':
+         return [$m('Lab', 'lab', '../module/lab/permintaan-lab'), $m('Dashboard', 'dashboard', '../module/admin/')];
+      case 'hrd':
+         return [$m('Pegawai', 'pegawai', '../module/admin/hrd_pegawai'), $m('Cuti', 'cuti', '../module/admin/hrd_cuti')];
+      case 'administrator':
+         return [$m('Monitoring', 'monitor', '../module/admin/monitoring-antrean'), $m('Faskes', 'faskes', '../module/administrator/master-faskes')];
+      case 'console':
+         return [$m('Antrean', 'tiket', '../module/admisi/counter-ticket'), $m('Panggil', 'panggil', '../module/admisi/counter-call')];
+      default: // admin, superadmin, role lain
+         return [$m('Dashboard', 'dashboard', '../module/admin/'), $m('HRD', 'pegawai', '../module/admin/hrd_dashboard')];
+   }
 }
 
 /** Data user untuk tampilan aplikasi (tanpa data sensitif). */
@@ -47,6 +83,7 @@ function mbUser(mysqli $k): array
       'klinik' => $klinik,
       // halaman versi web lengkap untuk role ini (relatif dari /mobile/)
       'web' => $role === 'console' ? '../module/admisi/counter-ticket' : '../module/admin',
+      'menu' => mbMenu($role),
    ];
 }
 

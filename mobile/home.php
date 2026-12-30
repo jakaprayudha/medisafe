@@ -1,68 +1,74 @@
 <?php $judul = 'Beranda'; require __DIR__ . '/_kepala.php'; ?>
 <body>
-  <div class="m-app">
+  <div class="m-app dalam">
     <header class="m-hero">
-      <div class="m-brand">
-        <img src="icons/icon-192.png" alt="">
-        <div><b>Medisafe</b><small id="mKlinikHero">&nbsp;</small></div>
+      <div class="m-tag" id="mKlinikHero">&nbsp;</div>
+      <h1 id="mSapa" style="margin-top:6px">Halo</h1>
+      <div class="m-profil">
+        <div class="m-avatar" id="mAvatar">·</div>
+        <div style="flex:1;min-width:0">
+          <b id="mNama"><span class="m-skel" style="width:60%"></span></b>
+          <span class="m-chip" id="mRole">…</span>
+        </div>
       </div>
-      <h1 id="mSapa">Halo</h1>
-      <p>Aplikasi mobile Medisafe</p>
     </header>
 
-    <main class="m-body">
-      <div class="m-card">
-        <div class="m-user">
-          <div class="m-avatar" id="mAvatar">·</div>
-          <div style="flex:1;min-width:0">
-            <b id="mNama"><span class="m-skel" style="display:block;width:60%"></span></b>
-            <span class="m-chip" id="mRole">…</span>
+    <main class="m-sheet">
+      <div class="m-kartu">
+        <div class="m-absen-ringkas">
+          <div class="m-ikon-bulat" id="mAbsenIkon"></div>
+          <div style="min-width:0">
+            <b id="mAbsenJudul">Absensi hari ini</b>
+            <small id="mAbsenKet"><span class="m-skel" style="width:120px"></span></small>
           </div>
-        </div>
-        <div class="m-meta">
-          <div><span>Username</span><b id="mUser">…</b></div>
-          <div><span>Faskes</span><b id="mKlinik">…</b></div>
+          <a class="m-btn" href="absensi" id="mAbsenBtn">Absen</a>
         </div>
       </div>
 
-      <div class="m-card">
-        <h2>Menu mobile segera hadir</h2>
-        <p class="m-sub">Fitur aplikasi mobile sedang disiapkan. Sementara itu, gunakan versi web lengkap.</p>
-        <a class="m-btn" id="mWeb" href="../module/admin">Buka versi web lengkap</a>
-        <button type="button" class="m-btn alt m-pasang" id="mPasang">Pasang aplikasi di HP</button>
-        <button type="button" class="m-btn bahaya" id="mKeluar"><span class="m-spin" style="border-color:rgba(214,69,69,.3);border-top-color:#d64545"></span><span class="t">Keluar</span></button>
+      <div class="m-judul-seksi">Menu utama <small>sesuai peran Anda</small></div>
+      <div class="m-pintas" id="mPintas"></div>
+
+      <div class="m-info">
+        <h3>Fitur mobile bertahap</h3>
+        <p>Menu bertanda titik abu-abu dibuka di versi web. Fitur aplikasi mobile lainnya sedang disiapkan.</p>
       </div>
     </main>
   </div>
+  <nav class="m-nav" id="mNav" aria-label="Menu utama"></nav>
   <div class="m-offline" id="mOffline">Anda sedang offline</div>
 
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      MS.api('sesi').then(function (r) {
-        if (r.offline) return; // tetap tampilkan kerangka; coba lagi saat online
-        if (!r.ok || !r.masuk) { location.replace('./'); return; }
-        var x = r.user;
-        $('mNama').textContent = x.nama || x.username;
+      $('mAbsenIkon').innerHTML = MS.ikon('absen');
+
+      function isiUser(x) {
+        if (!x) return;
         // sapaan pakai nama depan tanpa gelar (dr., drg., Ns., apt., Bd., …)
         var kata = (x.nama || x.username).split(/[\s,]+/).filter(function (w) { return w && !/\.$/.test(w) && !/^(dr|drg|ns|apt|bd|hj?)$/i.test(w); });
         $('mSapa').textContent = 'Halo, ' + (kata[0] || x.username);
-        $('mAvatar').textContent = (x.nama || x.username || '?').trim().charAt(0).toUpperCase();
+        $('mNama').textContent = x.nama || x.username;
+        $('mAvatar').textContent = (kata[0] || x.username || '?').charAt(0).toUpperCase();
         $('mRole').textContent = x.role || '-';
-        $('mUser').textContent = x.username;
-        $('mKlinik').textContent = x.klinik || '-';
         $('mKlinikHero').textContent = x.klinik || 'Sistem Informasi Klinik';
-        if (x.web) $('mWeb').href = x.web;
-      });
-      window.addEventListener('online', function () { location.reload(); });
-      $('mKeluar').addEventListener('click', function () {
-        var b = this;
-        MS.tombolMuat(b, true, 'Keluar…');
-        MS.api('keluar', {}).then(function (r) {
-          if (r.ok) { location.replace('./'); return; }
-          MS.tombolMuat(b, false, 'Keluar');
-          alert(r.pesan || 'Gagal keluar.');
-        });
+        $('mPintas').innerHTML = (x.menu || []).map(function (m) {
+          return '<a href="' + MS.esc(m.url) + '"><span class="m-ikon-bulat">' + MS.ikon(m.ikon) + '</span>' + MS.esc(m.label) + '<small>Versi web</small></a>';
+        }).join('') + '<a href="' + MS.esc(x.web || '../module/admin') + '"><span class="m-ikon-bulat">' + MS.ikon('web') + '</span>Versi lengkap<small>Semua menu web</small></a>'
+          + '<a href="absensi"><span class="m-ikon-bulat" style="background:rgba(15,155,142,.1);color:#0b7d73">' + MS.ikon('absen') + '</span>Absensi<small>Masuk &amp; pulang</small></a>';
+      }
+
+      MS.halaman('home').then(isiUser);
+
+      MS.hrd('saya').then(function (r) {
+        var ket = $('mAbsenKet'), btn = $('mAbsenBtn');
+        if (!r.success) { ket.textContent = r.message || 'Gagal memuat absensi.'; return; }
+        if (!r.terdaftar) { ket.textContent = 'Akun belum ditautkan ke data pegawai.'; btn.textContent = 'Lihat'; return; }
+        var jam = function (t) { return t ? String(t).substr(11, 5) : ''; };
+        var buka = r.absen_terbuka, hi = r.hari_ini;
+        if (buka) { ket.textContent = 'Masuk ' + jam(buka.jam_masuk) + ' · belum absen pulang'; btn.textContent = 'Pulang'; }
+        else if (hi && hi.jam_masuk) { ket.textContent = 'Selesai ' + jam(hi.jam_masuk) + '–' + jam(hi.jam_pulang); btn.textContent = 'Lihat'; btn.classList.add('alt'); }
+        else if (hi) { ket.textContent = 'Tercatat: ' + hi.status; btn.textContent = 'Lihat'; btn.classList.add('alt'); }
+        else { ket.textContent = r.shift_hari_ini ? 'Belum absen · shift ' + r.shift_hari_ini.nama + ' ' + String(r.shift_hari_ini.jam_masuk).substr(0, 5) : 'Belum absen masuk'; btn.textContent = 'Masuk'; }
       });
     })();
   </script>
