@@ -55,6 +55,7 @@ require __DIR__ . '/_kepala.php';
 
   <nav class="m-nav" id="mNav" aria-label="Menu utama"></nav>
   <div class="m-offline" id="mOffline">Anda sedang offline</div>
+  <script src="assets/angka.js?v=<?= $v ?>"></script>
   <script src="assets/dashboard.js?v=<?= $v ?>"></script>
 </body>
 </html>

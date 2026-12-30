@@ -195,7 +195,7 @@ try {
          $hasil['judul'] = 'Persetujuan cuti';
          $hasil['sub'] = 'Pengajuan pegawai';
          $hasil['kosong'] = ['diajukan' => 'Tidak ada pengajuan yang menunggu.', 'disetujui' => 'Belum ada yang disetujui 60 hari terakhir.', 'ditolak' => 'Belum ada yang ditolak 60 hari terakhir.'][$tab];
-         $hasil['semua'] = '../module/admin/hrd_cuti';
+         $hasil['semua'] = 'hrd?m=cuti';
          break;
 
       // ---------- admin: laporan hari ini (controller/dashboard/adminDashboard.php) ----------
