@@ -1,56 +1,250 @@
-<?php $judul = 'Akun'; require __DIR__ . '/_kepala.php'; ?>
-<body>
+<?php $judul = 'Profil'; $warnaTema = '#f6f9fb'; require __DIR__ . '/_kepala.php'; ?>
+<body class="p-beranda p-akun">
   <div class="m-app dalam">
-    <header class="m-hero">
-      <div class="m-tag">Akun</div>
-      <div class="m-profil">
-        <div class="m-avatar" id="mAvatar">·</div>
-        <div style="flex:1;min-width:0">
-          <b id="mNama"><span class="m-skel" style="width:60%"></span></b>
-          <span class="m-chip" id="mRole">…</span>
-        </div>
-      </div>
+    <header class="pb-kepala pa-kepala">
+      <img class="pb-logo" src="icons/icon-192.png" alt="Medisafe">
+      <h1 class="pa-judul">Profil</h1>
     </header>
 
-    <main class="m-sheet">
-      <ul class="m-menu-list">
-        <li><a href="javascript:void(0)" tabindex="-1"><span>Username</span><span class="kanan" id="mUser">…</span></a></li>
-        <li><a href="javascript:void(0)" tabindex="-1"><span>Faskes</span><span class="kanan" id="mKlinik">…</span></a></li>
-      </ul>
+    <main class="pb-isi">
+      <!-- kartu profil -->
+      <section class="pa-profil">
+        <div class="pa-avatar" id="mAvatar">·</div>
+        <b class="pa-nama" id="mNama"><span class="m-skel" style="width:160px"></span></b>
+        <span class="pa-peran" id="mRole">…</span>
+        <span class="pa-klinik" id="mKlinik">&nbsp;</span>
+        <div class="pa-info">
+          <div><small>Username</small><b id="mUser">–</b></div>
+          <div><small>Jabatan</small><b id="mJabatan">–</b></div>
+          <div><small>NIP</small><b id="mNip">–</b></div>
+        </div>
+      </section>
 
-      <div class="m-judul-seksi">Lainnya</div>
-      <ul class="m-menu-list" style="margin-top:12px">
-        <li><a href="../module/admin/hrd_saya" id="mCuti"></a></li>
-        <li><a href="../module/admin" id="mWeb"></a></li>
-        <li class="m-pasang" id="mPasang"><button type="button" id="mPasangBtn"></button></li>
-        <li><button type="button" class="merah" id="mKeluar"></button></li>
-      </ul>
+      <!-- izin aplikasi -->
+      <h2 class="pb-seksi">Izin aplikasi</h2>
+      <div class="pa-kartu" id="mIzin">
+        <div class="pa-baris" data-izin="kamera">
+          <span class="pa-ikon biru" data-ik="kamera"></span>
+          <span class="pa-teks"><b>Kamera</b><small>Foto absensi &amp; verifikasi wajah</small></span>
+          <span class="pa-status"></span>
+        </div>
+        <div class="pa-baris" data-izin="lokasi">
+          <span class="pa-ikon hijau" data-ik="lokasi"></span>
+          <span class="pa-teks"><b>Lokasi</b><small>Memastikan absen dari lokasi klinik</small></span>
+          <span class="pa-status"></span>
+        </div>
+        <div class="pa-baris" data-izin="notifikasi">
+          <span class="pa-ikon kuning" data-ik="lonceng"></span>
+          <span class="pa-teks"><b>Notifikasi</b><small>Pengingat absen &amp; info penting</small></span>
+          <span class="pa-status"></span>
+        </div>
+      </div>
+      <p class="pa-catatan" id="mIzinCatatan" hidden></p>
+
+      <!-- akun & keamanan -->
+      <h2 class="pb-seksi">Akun &amp; keamanan</h2>
+      <div class="pa-kartu">
+        <button type="button" class="pa-baris pa-link" id="mGantiPw">
+          <span class="pa-ikon ungu" data-ik="kunci"></span>
+          <span class="pa-teks"><b>Ganti password</b><small>Wajib memasukkan password lama</small></span>
+          <span class="pa-panah" data-ik="panah"></span>
+        </button>
+        <a class="pa-baris pa-link" href="../module/admin/hrd_saya">
+          <span class="pa-ikon biru" data-ik="cuti"></span>
+          <span class="pa-teks"><b>Cuti, jadwal &amp; slip gaji</b><small>Dibuka di versi web</small></span>
+          <span class="pa-panah" data-ik="panah"></span>
+        </a>
+      </div>
+
+      <!-- aplikasi -->
+      <h2 class="pb-seksi">Aplikasi</h2>
+      <div class="pa-kartu">
+        <button type="button" class="pa-baris pa-link m-pasang" id="mPasang">
+          <span class="pa-ikon hijau" data-ik="unduh"></span>
+          <span class="pa-teks"><b>Pasang aplikasi di HP</b><small>Buka langsung dari layar utama</small></span>
+          <span class="pa-panah" data-ik="panah"></span>
+        </button>
+        <a class="pa-baris pa-link" href="../module/admin" id="mWeb">
+          <span class="pa-ikon biru" data-ik="web"></span>
+          <span class="pa-teks"><b>Versi web lengkap</b><small>Semua menu Medisafe</small></span>
+          <span class="pa-panah" data-ik="panah"></span>
+        </a>
+        <button type="button" class="pa-baris pa-link" id="mPerbarui">
+          <span class="pa-ikon kuning" data-ik="segarkan"></span>
+          <span class="pa-teks"><b>Perbarui aplikasi</b><small>Muat ulang tampilan versi terbaru</small></span>
+          <span class="pa-panah" data-ik="panah"></span>
+        </button>
+      </div>
+
+      <button type="button" class="pa-keluar" id="mKeluar"></button>
       <p class="m-foot">Medisafe Mobile · versi <?= htmlspecialchars($v) ?></p>
     </main>
   </div>
+
+  <!-- lembar ganti password -->
+  <div class="pa-lapis" id="mLapis" hidden></div>
+  <form class="pa-lembar" id="mFormPw" novalidate hidden aria-labelledby="mPwJudul" role="dialog" aria-modal="true">
+    <div class="pa-lembar-pegangan"></div>
+    <div class="pa-lembar-atas">
+      <h2 id="mPwJudul">Ganti password</h2>
+      <button type="button" class="pb-tombol" id="mPwTutup" aria-label="Tutup"></button>
+    </div>
+    <input type="text" name="username" autocomplete="username" id="mPwUser" hidden>
+    <div class="pm-field"><label class="pm-sr" for="pwLama">Password lama</label>
+      <div class="pm-input"><span class="pm-ikon" data-ik="kunci"></span><input type="password" id="pwLama" placeholder="Password lama" autocomplete="current-password" required></div></div>
+    <div class="pm-field"><label class="pm-sr" for="pwBaru">Password baru</label>
+      <div class="pm-input"><span class="pm-ikon" data-ik="kunci"></span><input type="password" id="pwBaru" placeholder="Password baru" autocomplete="new-password" required></div></div>
+    <div class="pm-field"><label class="pm-sr" for="pwUlang">Ulangi password baru</label>
+      <div class="pm-input"><span class="pm-ikon" data-ik="kunci"></span><input type="password" id="pwUlang" placeholder="Ulangi password baru" autocomplete="new-password" required></div></div>
+    <ul class="pa-syarat" id="mSyarat">
+      <li data-s="panjang">Minimal 8 karakter</li>
+      <li data-s="besar">Huruf besar &amp; kecil</li>
+      <li data-s="angka">Angka</li>
+      <li data-s="khusus">Karakter khusus (*#$!&amp;)</li>
+    </ul>
+    <div class="m-alert" id="mPwAlert" role="alert"></div>
+    <button type="submit" class="m-btn pm-btn" id="mPwBtn"><span class="m-spin"></span><span class="t">Simpan password</span></button>
+  </form>
+
   <nav class="m-nav" id="mNav" aria-label="Menu utama"></nav>
   <div class="m-offline" id="mOffline">Anda sedang offline</div>
 
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      $('mCuti').innerHTML = MS.ikon('cuti') + 'Cuti, jadwal &amp; slip gaji<span class="kanan">Web</span>';
-      $('mWeb').innerHTML = MS.ikon('web') + 'Buka versi web lengkap';
-      $('mPasangBtn').innerHTML = MS.ikon('unduh') + 'Pasang aplikasi di HP';
-      $('mKeluar').innerHTML = MS.ikon('keluar') + 'Keluar';
+      document.querySelectorAll('[data-ik]').forEach(function (el) { el.innerHTML = MS.ikon(el.getAttribute('data-ik'), 'ik', el.classList.contains('pa-ikon') ? 'duotone' : ''); });
+      $('mPwTutup').innerHTML = MS.ikon('tutup');
+      $('mKeluar').innerHTML = MS.ikon('keluar') + 'Keluar dari akun';
 
       MS.halaman('akun').then(function (x) {
         if (!x) return;
         $('mNama').textContent = x.nama || x.username;
         $('mAvatar').textContent = (x.nama || x.username || '?').replace(/^(dr|drg|ns|apt|bd)\.?\s+/i, '').charAt(0).toUpperCase();
         $('mRole').textContent = x.role || '-';
+        $('mKlinik').textContent = x.klinik || 'Medisafe';
         $('mUser').textContent = x.username;
-        $('mKlinik').textContent = x.klinik || '-';
+        $('mPwUser').value = x.username;
         if (x.web) $('mWeb').href = x.web;
+      });
+      MS.hrd('saya').then(function (r) {
+        if (!r.success || !r.terdaftar || !r.pegawai) return;
+        $('mJabatan').textContent = r.pegawai.jabatan || '–';
+        $('mNip').textContent = r.pegawai.nip || '–';
+      });
+
+      // ---------- izin kamera, lokasi, notifikasi ----------
+      var catatan = $('mIzinCatatan');
+      var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      var CARA_BUKA = 'Izin diblokir. Buka pengaturan situs di browser (ikon gembok di bilah alamat) atau Pengaturan HP → Aplikasi → Medisafe → Izin, lalu izinkan kembali.';
+
+      function status(nama) {
+        // hasil: 'granted' | 'denied' | 'prompt' | 'unsupported' | 'install' (iOS: notifikasi hanya untuk aplikasi terpasang)
+        if (nama === 'notifikasi') {
+          if (!('Notification' in window)) return Promise.resolve(ios && !standalone ? 'install' : 'unsupported');
+          return Promise.resolve(Notification.permission === 'default' ? 'prompt' : Notification.permission);
+        }
+        if (nama === 'kamera' && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return Promise.resolve('unsupported');
+        if (nama === 'lokasi' && !navigator.geolocation) return Promise.resolve('unsupported');
+        if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('prompt');
+        return navigator.permissions.query({ name: nama === 'kamera' ? 'camera' : 'geolocation' })
+          .then(function (p) { return p.state; }, function () { return 'prompt'; });
+      }
+      function minta(nama) {
+        if (nama === 'kamera') {
+          return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+            .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); return 'granted'; }, function (e) { return e && e.name === 'NotAllowedError' ? 'denied' : 'error'; });
+        }
+        if (nama === 'lokasi') {
+          return new Promise(function (ok) {
+            navigator.geolocation.getCurrentPosition(function () { ok('granted'); }, function (e) { ok(e.code === 1 ? 'denied' : 'error'); }, { timeout: 15000, maximumAge: 60000 });
+          });
+        }
+        return Notification.requestPermission().then(function (h) {
+          if (h === 'granted' && navigator.serviceWorker) {
+            navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('Medisafe', { body: 'Notifikasi aktif. Anda akan menerima pengingat dari aplikasi.', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }); });
+          }
+          return h === 'default' ? 'prompt' : h;
+        });
+      }
+      function tampil(baris, st) {
+        var el = baris.querySelector('.pa-status'), nama = baris.getAttribute('data-izin');
+        var peta = {
+          granted: '<span class="pa-pil ok">Aktif</span>',
+          denied: '<button type="button" class="pa-pil blok">Diblokir</button>',
+          unsupported: '<span class="pa-pil abu">Tidak didukung</span>',
+          install: '<button type="button" class="pa-pil abu">Pasang dulu</button>',
+          error: '<button type="button" class="pa-aktifkan">Coba lagi</button>',
+          prompt: '<button type="button" class="pa-aktifkan">Aktifkan</button>'
+        };
+        el.innerHTML = peta[st] || peta.prompt;
+        var b = el.querySelector('button');
+        if (!b) return;
+        b.onclick = function () {
+          if (st === 'denied') { catatan.textContent = CARA_BUKA; catatan.hidden = false; return; }
+          if (st === 'install') { catatan.textContent = 'Di iPhone, notifikasi hanya bisa diaktifkan setelah aplikasi dipasang: ketuk Bagikan → Tambahkan ke Layar Utama, lalu buka Medisafe dari layar utama.'; catatan.hidden = false; return; }
+          b.disabled = true; b.textContent = 'Meminta…';
+          minta(nama).then(function (h) {
+            tampil(baris, h);
+            if (h === 'granted') MS.toast('Izin ' + baris.querySelector('b').textContent.toLowerCase() + ' aktif.', 'ok');
+            else if (h === 'denied') { catatan.textContent = CARA_BUKA; catatan.hidden = false; }
+            else if (h === 'error') MS.toast(nama === 'lokasi' ? 'Lokasi belum didapat. Pastikan GPS menyala.' : 'Kamera tidak dapat dibuka.', 'err');
+          });
+        };
+      }
+      function muatIzin() {
+        document.querySelectorAll('[data-izin]').forEach(function (baris) {
+          status(baris.getAttribute('data-izin')).then(function (st) { tampil(baris, st); });
+        });
+      }
+      muatIzin();
+      // kembali dari pengaturan HP -> perbarui status
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) muatIzin(); });
+
+      // ---------- ganti password ----------
+      var lapis = $('mLapis'), lembar = $('mFormPw'), al = $('mPwAlert'), btn = $('mPwBtn');
+      var pl = $('pwLama'), pb = $('pwBaru'), pu = $('pwUlang');
+      function buka() {
+        lapis.hidden = false; lembar.hidden = false;
+        requestAnimationFrame(function () { lapis.classList.add('buka'); lembar.classList.add('buka'); });
+      }
+      function tutup() {
+        lapis.classList.remove('buka'); lembar.classList.remove('buka');
+        setTimeout(function () { lapis.hidden = true; lembar.hidden = true; lembar.reset(); MS.alertHapus(al); cekSyarat(); }, 220);
+      }
+      $('mGantiPw').addEventListener('click', buka);
+      $('mPwTutup').addEventListener('click', tutup);
+      lapis.addEventListener('click', tutup);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !lembar.hidden) tutup(); });
+      function cekSyarat() {
+        var v = pb.value, s = { panjang: v.length >= 8, besar: /[a-z]/.test(v) && /[A-Z]/.test(v), angka: /\d/.test(v), khusus: /[^A-Za-z0-9]/.test(v) };
+        document.querySelectorAll('#mSyarat li').forEach(function (li) { li.classList.toggle('ok', !!s[li.getAttribute('data-s')]); });
+      }
+      pb.addEventListener('input', cekSyarat);
+      lembar.addEventListener('submit', function (e) {
+        e.preventDefault();
+        MS.alertHapus(al);
+        if (MS.tandaiKosong([pl, pb, pu]) || btn.disabled) return;
+        if (pb.value !== pu.value) { MS.alertSet(al, 'err', 'Konfirmasi password baru tidak sama.'); return; }
+        MS.tombolMuat(btn, true, 'Menyimpan…');
+        MS.api('ganti_password', { lama: pl.value, baru: pb.value, ulang: pu.value }).then(function (r) {
+          MS.tombolMuat(btn, false, 'Simpan password');
+          if (r.ok) { tutup(); MS.toast(r.pesan || 'Password berhasil diganti.', 'ok'); return; }
+          MS.alertSet(al, 'err', r.pesan || 'Gagal mengganti password.');
+        });
+      });
+
+      // ---------- perbarui aplikasi: hapus cache tampilan lalu muat ulang ----------
+      $('mPerbarui').addEventListener('click', function () {
+        var tugas = [];
+        if (window.caches) tugas.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('ms-mobile-') === 0; }).map(function (k) { return caches.delete(k); })); }));
+        if (navigator.serviceWorker) tugas.push(navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }));
+        MS.toast('Memperbarui aplikasi…');
+        Promise.all(tugas).catch(function () {}).then(function () { location.reload(); });
       });
 
       $('mKeluar').addEventListener('click', function () {
-        if (!confirm('Keluar dari aplikasi?')) return;
+        if (!confirm('Keluar dari akun?')) return;
         var b = this;
         b.disabled = true;
         MS.api('keluar', {}).then(function (r) {
