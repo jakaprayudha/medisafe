@@ -144,7 +144,7 @@ try {
          $c = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_cuti WHERE id_customer = ? AND status = 'diajukan'", 'i', [$idc]);
          $j = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_jadwal j JOIN hrd_pegawai p ON p.id = j.id_pegawai AND p.aktif = 1 WHERE j.id_customer = ? AND j.tanggal = ? AND j.id_shift IS NOT NULL", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Kepegawaian';
-         $hasil['url'] = '../module/admin/hrd_cuti';
+         $hasil['url'] = 'hrd?m=cuti';
          $hasil['kartu'] = [
             rkKartu('Pegawai aktif', (int) ($a['n'] ?? 0), 'orang', 'biru', 'pegawai'),
             rkKartu('Terjadwal', (int) ($j['n'] ?? 0), 'hari ini', 'hijau', 'kalender'),

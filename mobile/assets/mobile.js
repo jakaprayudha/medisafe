@@ -140,9 +140,9 @@
     };
     var kosong = '<span class="m-nav-item kosong"></span>';
     el.innerHTML = item('home', 'beranda', 'Beranda', 'home')
-      + (m1 ? item(m1.url, m1.ikon, m1.label, 'r1', /^\.\.\//.test(m1.url)) : kosong)
+      + (m1 ? item(m1.url, m1.ikon, m1.label, m1.url === aktif ? aktif : 'r1', /^\.\.\//.test(m1.url)) : kosong)
       + '<a class="m-nav-fab' + (aktif === 'absensi' ? ' aktif' : '') + '" href="absensi"' + (aktif === 'absensi' ? ' aria-current="page"' : '') + '><span class="m-fab-bulat">' + ikon('absen') + '</span><span>Absensi</span></a>'
-      + (m2 ? item(m2.url, m2.ikon, m2.label, 'r2', /^\.\.\//.test(m2.url)) : kosong)
+      + (m2 ? item(m2.url, m2.ikon, m2.label, m2.url === aktif ? aktif : 'r2', /^\.\.\//.test(m2.url)) : kosong)
       + item('akun', 'akun', 'Akun', 'akun');
   }
   // halaman dalam aplikasi: tampilkan menu dari cache dulu, lalu perbarui dari server
@@ -206,10 +206,10 @@
   // nomor RM dengan awalan "RM" (sebagian faskes sudah menulisnya di nomornya)
   function rm(n) { n = String(n || '').trim(); return !n ? '' : /^rm/i.test(n) ? n : 'RM ' + n; }
 
-  // permintaan JSON ke endpoint web (../controller/...). Galat jaringan / isi bukan JSON -> { galat: true, pesan }
+  // permintaan JSON ke endpoint web (../controller/...); opsi.cara = PUT / DELETE bila perlu. Galat jaringan / isi bukan JSON -> { galat: true, pesan }
   function minta(url, opsi) {
     opsi = opsi || {};
-    var o = { method: opsi.data || opsi.json ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'medisafe-mobile' } };
+    var o = { method: opsi.cara || (opsi.data || opsi.json ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'medisafe-mobile' } };
     if (opsi.json) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opsi.json); }
     else if (opsi.data) o.body = opsi.data instanceof URLSearchParams ? opsi.data : new URLSearchParams(opsi.data);
     return fetch(url, o).then(function (r) {

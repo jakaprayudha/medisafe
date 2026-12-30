@@ -48,6 +48,11 @@ $GLOBALS['USER_EKSTRA'] = userSiapkanKolom($koneksi);
 
 function jawab(array $data, int $code = 200): void
 {
+   // aplikasi mobile: selalu HTTP 200 karena server produksi mengganti isi respons 4xx/5xx dengan halaman HTML
+   if ($code !== 200 && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'medisafe-mobile') {
+      $data['kode'] = $code;
+      $code = 200;
+   }
    http_response_code($code);
    echo json_encode($data);
    exit;

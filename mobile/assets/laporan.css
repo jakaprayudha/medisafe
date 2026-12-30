@@ -1,0 +1,51 @@
+/* Laporan mobile (mobile/laporan.php). Dasar panel, batang & lembar: mobile.css + dashboard.css */
+.pl-daftar { margin-top: 0; padding: 2px 18px; border-radius: 22px; background: #fff; box-shadow: var(--pm-bayang); }
+.pl-daftar button { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 11px 0; border: 0; background: none; text-align: left; color: var(--pm-tua); }
+.pl-daftar button + button { border-top: 1px solid var(--pm-garis); }
+.pl-daftar .ik { flex: none; width: 26px; height: 26px; color: var(--pm-langit-tua); }
+.pl-daftar .ik:last-child { width: 16px; height: 16px; color: #b4bfcc; }
+.pl-daftar span { flex: 1; min-width: 0; }
+.pl-daftar b { display: block; font-size: 15px; font-weight: 600; }
+.pl-daftar small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.4; color: var(--m-muted); }
+
+.pl-tab { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; padding: 4px; border-radius: 14px; background: #e8eef3; }
+.pl-tab button { min-height: 40px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 600; color: #4a5a6b; }
+.pl-tab button.aktif { background: #fff; color: var(--pm-tua); box-shadow: 0 1px 4px rgba(23, 56, 77, .12); }
+#lBadan.memuat { opacity: .45; pointer-events: none; }
+
+.pl-cari { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 0 16px; border: 1px solid var(--pm-garis); border-radius: 14px; background: #fff; color: var(--m-muted); }
+.pl-cari .ik { width: 20px; height: 20px; flex: none; }
+.pl-cari input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0; background: none; font-size: 16px; color: var(--pm-tua); -webkit-appearance: none; appearance: none; }
+.pl-cari:focus-within { border-color: var(--pm-langit-tua); }
+.pl-jumlah { margin: 12px 2px 8px; font-size: 12.5px; color: var(--m-muted); }
+.pl-baris { padding: 2px 18px; border-radius: 22px; background: #fff; box-shadow: var(--pm-bayang); }
+.pl-baris .pd-baris { width: 100%; border: 0; background: none; text-align: left; }
+.pl-baris .pd-baris + .pd-baris { border-top: 1px solid var(--pm-garis); }
+.pl-baris .pd-baris > em { max-width: 42%; }
+.pl-lagi { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--pm-garis); border-radius: 14px; background: #fff; font-size: 14px; font-weight: 600; color: var(--pm-tua); }
+.pl-catatan { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #fff7e6; font-size: 13px; line-height: 1.5; color: #6d5010; }
+
+/* lembar rincian & unduh */
+.pl-rinci { margin-top: 8px; }
+.pl-rinci > div { display: flex; gap: 16px; padding: 11px 2px; font-size: 14px; line-height: 1.5; }
+.pl-rinci > div + div { border-top: 1px solid var(--pm-garis); }
+.pl-rinci dt { flex: 0 0 38%; color: var(--m-muted); }
+.pl-rinci dd { flex: 1; min-width: 0; font-weight: 500; color: var(--pm-tua); overflow-wrap: anywhere; white-space: pre-line; }
+.pl-aksi { margin-top: 8px; }
+.pl-aksi button { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 60px; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 600; color: var(--pm-tua); }
+.pl-aksi button + button { border-top: 1px solid var(--pm-garis); }
+.pl-aksi .ik { width: 24px; height: 24px; color: var(--pm-langit-tua); }
+.pl-aksi small { display: block; font-size: 12.5px; font-weight: 400; color: var(--m-muted); }
+.pl-aksi button[disabled] { opacity: .5; }
+
+/* pratinjau cetak */
+.pl-cetak { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #dfe6ec; }
+.pl-cetak header { display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--m-safe-top)) 14px 10px; background: #fff; border-bottom: 1px solid var(--pm-garis); }
+.pl-cetak header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: var(--pm-tua); }
+.pl-cetak header .pb-tombol { box-shadow: none; }
+.pl-cetak .pl-kertas { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
+.pl-cetak .pl-ukur { position: relative; overflow: hidden; }
+.pl-cetak iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; transform-origin: 0 0; }
+.pl-cetak footer { padding: 12px 16px calc(12px + var(--m-safe-bottom)); background: #fff; border-top: 1px solid var(--pm-garis); }
+.pl-cetak footer .m-btn { margin: 0; }
+.pl-cetak .pq-kosong { margin: 24px 16px; }
