@@ -151,7 +151,7 @@ $isSuper = ($_SESSION['roles'] ?? '') === 'superadmin';
                     <ul class="ps-3 mb-0">
                       <li>Pembilang: kunjungan yang antreannya diambil dari aplikasi Mobile JKN.</li>
                       <li>Pembagi: <span id="kpCaraPembagi">seluruh kunjungan rawat jalan</span> pada periode yang sama.</li>
-                      <li>Kunjungan batal dan rawat inap tidak dihitung.</li>
+                      <li>Hanya kunjungan yang sudah selesai dilayani yang dihitung; booking belum check-in, pasien belum selesai, kunjungan batal, dan rawat inap tidak dihitung.</li>
                       <li>Bandingkan dengan angka di aplikasi BPJS bila ada selisih; data BPJS yang menjadi acuan resmi.</li>
                     </ul>
                   </div>

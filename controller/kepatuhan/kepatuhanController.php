@@ -4,7 +4,8 @@
  *
  * Rumus: kunjungan dengan antrean dari Mobile JKN (pasien_visit.created_user = 'MobileJKN')
  *        dibagi total kunjungan rawat jalan pada periode yang sama, x 100%.
- *  - Kunjungan batal (visit_status 99) dan kunjungan rawat inap tidak dihitung.
+ *  - Hanya kunjungan selesai (visit_status 3/4, sama dengan kunjunganSelesai()) yang dihitung, di pembilang
+ *    maupun pembagi: booking belum check-in, pasien belum dilayani, batal, dan rawat inap tidak dihitung.
  *  - Pembagi "semua" = seluruh kunjungan rawat jalan; "bpjs" = hanya kunjungan peserta BPJS
  *    (penjamin BPJS atau antrean Mobile JKN / JKN onsite / JKN sehat).
  *  - Target bawaan 30% (ketentuan BPJS saat ini); bisa diubah per faskes oleh admin.
@@ -126,10 +127,10 @@ $cfg = kpTarget($koneksi, $idc);
 if (isset($_GET['pembagi']) && in_array($_GET['pembagi'], ['semua', 'bpjs'], true)) $cfg['pembagi'] = $_GET['pembagi'];
 $target = $cfg['target'];
 
-// kunjungan rawat jalan yang tidak batal; kolom "bpjs" menandai kunjungan peserta BPJS
+// kunjungan rawat jalan yang sudah selesai; kolom "bpjs" menandai kunjungan peserta BPJS
 $dasar = "FROM pasien_visit pv
    WHERE pv.id_customer = ? AND pv.visit_date BETWEEN ? AND ?
-     AND COALESCE(pv.visit_status, 0) <> 99
+     AND pv.visit_status IN (3, 4)
      AND (pv.source_hub IS NULL OR pv.source_hub <> 'Rawat Inap')";
 $bpjs = "(pv.id_provider = 1 OR pv.created_user IN ('MobileJKN', 'JKNOnsite', 'JKNSehat'))";
 $pembagiSql = $cfg['pembagi'] === 'bpjs' ? "AND $bpjs" : '';
