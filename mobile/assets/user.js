@@ -79,15 +79,21 @@
   function rinci(x) {
     var m = masalah(x), kunci = x.terkunci || x.is_self, aktif = x.status == 1;
     var d = [['Username', x.username], ['Peran', peran(x.roles)], ['Status', aktif ? 'Aktif' : 'Nonaktif'], ['Jabatan', x.jabatan], ['No. HP', x.no_hp], ['Email', x.email], ['Kode dokter', x.dokter && x.dokter.kode], ['Tanda tangan', x.ttd ? 'Sudah ada' : 'Belum ada'],
-      ['Menu', x.akses_menu ? menuUser(x.akses_menu).length + ' menu dipilih' : ''], ['Dibuat', x.created_at ? MD.tgl(String(x.created_at).slice(0, 10)) : '']];
+      ['Menu', x.akses_menu ? menuUser(x.akses_menu).length + ' menu dipilih' : ''], ['Login biometrik', x.biometrik ? 'Aktif di ' + x.biometrik + ' HP' : ''], ['Dibuat', x.created_at ? MD.tgl(String(x.created_at).slice(0, 10)) : '']];
     var isi = ML.buka(x.fullname || x.username, (m.length ? '<p class="pk-awas">' + m.map(esc).join('<br>') + '. Ubah data akun ini lalu simpan untuk memperbaikinya.</p>' : '') + '<dl class="pl-rinci">' + d.filter(function (y) { return y[1]; }).map(function (y) { return '<div><dt>' + y[0] + '</dt><dd>' + esc(y[1]) + '</dd></div>'; }).join('') + '</dl>'
       + (x.terkunci ? '<p class="pk-ket">Akun admin hanya bisa diubah oleh pemiliknya.</p>' : '<button type="button" class="m-btn pm-btn" data-ubah>Ubah data atau password</button>')
+      + (x.biometrik && !x.terkunci ? '<div class="pk-dua"><button type="button" data-bio>Cabut login biometrik</button></div>' : '')
       + (kunci ? '' : '<div class="pk-dua"><button type="button" data-status>' + (aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button><button type="button" class="merah" data-hapus>Hapus</button></div>'));
     var b = function (s, fn) { var e = isi.querySelector(s); if (e) e.onclick = fn; };
     b('[data-ubah]', function () { R.ke('id=' + x.id_user); });
     b('[data-status]', function () {
       if (!aktif) return ubahStatus(x, 1);
       MS.tanya({ judul: 'Nonaktifkan ' + x.fullname + '?', isi: 'User ini tidak bisa login lagi sampai diaktifkan kembali.', jenis: 'awas', ya: 'Nonaktifkan', bahaya: true }).then(function (ya) { if (ya) ubahStatus(x, 0); });
+    });
+    b('[data-bio]', function () {
+      MS.tanya({ judul: 'Cabut login biometrik?', isi: x.fullname + ' harus masuk dengan password di semua HP, lalu bisa mengaktifkannya lagi. Bila HP hilang, ganti juga passwordnya.', jenis: 'awas', ya: 'Cabut', bahaya: true }).then(function (ya) {
+        if (ya) kirim('PUT', 'cabut_biometrik=1', { id_user: x.id_user }).then(selesai);
+      });
     });
     b('[data-hapus]', function () {
       MS.tanya({ judul: 'Hapus ' + x.fullname + '?', isi: 'Akun ' + x.username + ' dihapus permanen dan namanya di riwayat pasien bisa ikut hilang. Bila petugas sudah berhenti, sebaiknya dinonaktifkan saja.', jenis: 'awas', ya: 'Hapus permanen', bahaya: true }).then(function (ya) {

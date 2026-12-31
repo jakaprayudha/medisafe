@@ -46,6 +46,7 @@
         <div class="m-spacer"></div>
         <div class="m-aksi">
           <button type="submit" class="m-btn pm-btn" id="mBtn"><span class="m-spin"></span><span class="t">Masuk</span></button>
+          <button type="button" class="m-btn alt pm-btn-alt pm-bio" id="mBio" hidden><span class="m-spin"></span><span class="ikb"></span><span class="t">Masuk dengan biometrik</span></button>
           <button type="button" class="m-btn alt pm-btn-alt m-pasang" id="mPasang">Pasang aplikasi di HP</button>
         </div>
         <p class="m-foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>Khusus tenaga kesehatan &amp; staf klinik terdaftar</p>
@@ -54,6 +55,7 @@
   </div>
   <div class="m-offline" id="mOffline">Anda sedang offline</div>
 
+  <script src="assets/biometrik.js?v=<?= $v ?>"></script>
   <script>
     (function () {
       var KEY = 'medisafe_remember_user';
@@ -77,6 +79,28 @@
       });
       var caps = document.getElementById('mCaps');
       ['keyup', 'keydown'].forEach(function (ev) { p.addEventListener(ev, function (e) { if (e.getModifierState) caps.classList.toggle('show', e.getModifierState('CapsLock')); }); });
+
+      // login biometrik: tombol hanya tampil di HP yang sudah diaktifkan lewat menu Akun
+      var bio = document.getElementById('mBio');
+      MS.bio.siap().then(function (bisa) {
+        var d = MS.bio.ingatan();
+        if (!bisa || !d) return;
+        bio.querySelector('.ikb').innerHTML = MS.ikon('absen');
+        bio.title = 'Masuk sebagai ' + d.nama;
+        bio.setAttribute('aria-label', 'Masuk dengan biometrik sebagai ' + d.nama);
+        bio.hidden = false;
+      });
+      bio.addEventListener('click', function () {
+        if (bio.disabled || btn.disabled) return;
+        MS.alertHapus(al);
+        MS.tombolMuat(bio, true, 'Menunggu verifikasi…');
+        MS.bio.masuk().then(function (r) {
+          if (r.ok) { MS.sesiHapus(); MS.tombolMuat(bio, true, 'Berhasil'); location.replace('home'); return; }
+          MS.tombolMuat(bio, false, 'Masuk dengan biometrik');
+          MS.alertSet(al, 'err', r.pesan || 'Login biometrik gagal. Gunakan password.');
+          if (!MS.bio.ingatan()) { bio.hidden = true; (u.value ? p : u).focus(); }
+        });
+      });
 
       f.addEventListener('submit', function (e) {
         e.preventDefault();

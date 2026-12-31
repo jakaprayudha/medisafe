@@ -9,6 +9,12 @@
  * POST aksi=masuk            -> username, password
  * POST aksi=keluar
  * POST aksi=ganti_password  -> lama, baru, ulang (akun sendiri, wajib login)
+ * POST aksi=bio_opsi       -> tantangan login biometrik (sebelum login)
+ * POST aksi=bio_masuk      -> id, client, auth, ttd: login biometrik (utility/biometrik.php)
+ * POST aksi=bio_perangkat  -> perangkat biometrik akun sendiri
+ * POST aksi=bio_siap       -> password: tantangan untuk mengaktifkan di HP ini
+ * POST aksi=bio_daftar     -> id, client, auth, kunci, perangkat
+ * POST aksi=bio_hapus      -> id: cabut satu perangkat sendiri
  * POST aksi=reset            -> username; reset mandiri dinonaktifkan (sama dengan web), permintaan dicatat di log
  * POST wajib header X-Requested-With: medisafe-mobile (form lintas situs tidak bisa mengirim header ini).
  * Semua jawaban HTTP 200; gagal = ok:false + pesan (+ kode status asli).
@@ -17,6 +23,7 @@ require __DIR__ . '/../database/connect.php';
 require_once __DIR__ . '/../utility/security.php';
 require_once __DIR__ . '/../utility/activityLog.php';
 require_once __DIR__ . '/../utility/authMasuk.php';
+require_once __DIR__ . '/../utility/biometrik.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -230,6 +237,82 @@ function mbUser(mysqli $k): array
    ];
 }
 
+/** Baris ms_users menurut uid, null bila tidak ada. */
+function mbBarisUser(mysqli $k, string $uid): ?array
+{
+   $st = $k->prepare("SELECT * FROM ms_users WHERE uid_user = ? LIMIT 1");
+   $st->bind_param('s', $uid);
+   $st->execute();
+   $u = $st->get_result()->fetch_assoc();
+   $st->close();
+   return $u ?: null;
+}
+
+/** Aksi login biometrik (bio_*). Selalu mengakhiri permintaan. */
+function mbBiometrik(mysqli $k, string $aksi): void
+{
+   if ($aksi === 'bio_opsi') mbJawab(['ok' => true, 'tantangan' => bmOpsi('masuk'), 'domain' => bmDomain()]);
+
+   if ($aksi === 'bio_masuk') {
+      $b = bmPeriksa($k, $_POST);
+      $u = mbBarisUser($k, (string) $b['uid_user']);
+      if (!bmMasihBerlaku($b, $u)) {
+         bmCabut($k, (string) $b['uid_user'], (int) $b['id']);
+         throw new BiometrikGalat('Password akun ini sudah diganti. Masuk dengan password, lalu aktifkan lagi biometrik di menu Akun.', 410);
+      }
+      $ref = ['tipe' => 'user', 'id' => $u['uid_user'], 'label' => $u['username']];
+      // aturan sama dengan login password: akun terkunci atau nonaktif tetap ditolak
+      if (loginLockRemaining($k, (string) $u['username']) > 0) {
+         logAktivitas($k, 'auth', 'login_terkunci', $ref, 'Login biometrik ditolak: akun terkunci sementara (aplikasi mobile)', null, null, (int) $u['id_customer']);
+         mbJawab(['ok' => false, 'pesan' => 'Akun terkunci sementara karena terlalu banyak percobaan gagal. Coba lagi dalam ' . LOGIN_LOCK_MINUTES . ' menit.'], 401);
+      }
+      if ((string) $u['status'] === '0') {
+         logAktivitas($k, 'auth', 'login_nonaktif', $ref, 'Login biometrik ditolak: akun nonaktif (aplikasi mobile)', null, null, (int) $u['id_customer']);
+         mbJawab(['ok' => false, 'pesan' => 'Akun anda dinonaktifkan, silakan hubungi admin.'], 401);
+      }
+      authMulaiSesi($k, $u);
+      logAktivitas($k, 'auth', 'login', $ref, 'Login sebagai ' . $u['roles'] . ' dengan biometrik, ' . $b['perangkat'] . ' (aplikasi mobile)');
+      mbJawab(['ok' => true, 'user' => mbUser($k)]);
+   }
+
+   // ---------- kelola perangkat: wajib login ----------
+   $u = empty($_SESSION['uid_user']) ? null : mbBarisUser($k, (string) $_SESSION['uid_user']);
+   if (!$u) mbJawab(['ok' => false, 'pesan' => 'Sesi berakhir, silakan masuk lagi.'], 401);
+   $ref = ['tipe' => 'user', 'id' => $u['uid_user'], 'label' => $u['username']];
+   $boleh = $u['roles'] !== 'console' && empty($_SESSION['switch_dari']); // bukan akun kiosk bersama, bukan sesi switch user
+
+   if ($aksi === 'bio_perangkat') {
+      mbJawab(['ok' => true, 'boleh' => $boleh, 'perangkat' => array_map(fn($r) => ['id' => (int) $r['id'], 'sidik' => $r['kred_hash'], 'nama' => $r['perangkat'],
+         'dibuat' => $r['created_at'], 'dipakai' => $r['last_used_at']], bmPerangkat($k, $u))]);
+   }
+   if ($aksi === 'bio_hapus') {
+      if (!bmCabut($k, (string) $u['uid_user'], (int) ($_POST['id'] ?? 0))) mbJawab(['ok' => false, 'pesan' => 'Perangkat tidak ditemukan.'], 404);
+      logAktivitas($k, 'user', 'biometrik_cabut', $ref, 'Login biometrik satu perangkat dicabut oleh pemilik akun (aplikasi mobile)');
+      mbJawab(['ok' => true, 'pesan' => 'Login biometrik dimatikan.']);
+   }
+   if (!$boleh) mbJawab(['ok' => false, 'pesan' => 'Login biometrik tidak tersedia untuk akun ini.'], 403);
+
+   if ($aksi === 'bio_siap') {
+      // password wajib: sesi yang tertinggal terbuka tidak boleh bisa menambah cara masuk baru
+      $kunci = loginLockRemaining($k, (string) $u['username']);
+      if ($kunci > 0) mbJawab(['ok' => false, 'pesan' => 'Terlalu banyak percobaan. Coba lagi dalam ' . max(1, (int) ceil($kunci / 60)) . ' menit.'], 429);
+      if (!verifyPassword((string) ($_POST['password'] ?? ''), (string) $u['password'])) {
+         loginRecordFailure($k, (string) $u['username']);
+         mbJawab(['ok' => false, 'pesan' => 'Password salah.'], 422);
+      }
+      loginClearFailures($k, (string) $u['username']);
+      if (count(bmPerangkat($k, $u)) >= BM_MAKS) mbJawab(['ok' => false, 'pesan' => 'Sudah ada ' . BM_MAKS . ' perangkat. Hapus salah satu dulu.'], 409);
+      mbJawab(['ok' => true, 'tantangan' => bmOpsi('daftar', (string) $u['uid_user']), 'domain' => bmDomain(),
+         'user' => ['id' => bmKode(hash('sha256', 'medisafe|' . $u['uid_user'], true)), 'username' => (string) $u['username'], 'nama' => (string) $u['fullname']]]);
+   }
+   if ($aksi === 'bio_daftar') {
+      bmDaftarkan($k, $u, $_POST);
+      logAktivitas($k, 'user', 'biometrik_aktif', $ref, 'Login biometrik diaktifkan di ' . mb_substr((string) ($_POST['perangkat'] ?? 'perangkat'), 0, 120) . ' (aplikasi mobile)');
+      mbJawab(['ok' => true, 'pesan' => 'Login biometrik aktif di HP ini.']);
+   }
+   mbJawab(['ok' => false, 'pesan' => 'Aksi tidak dikenal.'], 400);
+}
+
 $aksi = (string) ($_GET['aksi'] ?? $_POST['aksi'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
@@ -292,10 +375,22 @@ if ($aksi === 'ganti_password') {
    $st->bind_param('si', $hash, $idUser);
    $st->execute();
    $st->close();
+   bmCabut($koneksi, $uid); // login biometrik harus diaktifkan lagi dengan password baru
    kioskCabut($koneksi, $uid); // login kiosk 30 hari ikut dicabut, sama seperti ganti password di web
    session_regenerate_id(true);
    logAktivitas($koneksi, 'user', 'reset_password', ['tipe' => 'user', 'id' => $uid, 'label' => $username], 'Ganti password akun sendiri (aplikasi mobile)');
    mbJawab(['ok' => true, 'pesan' => 'Password berhasil diganti.']);
+}
+
+if (strpos($aksi, 'bio_') === 0) {
+   try {
+      mbBiometrik($koneksi, $aksi);
+   } catch (BiometrikGalat $e) {
+      mbJawab(['ok' => false, 'pesan' => $e->getMessage()], $e->getCode() ?: 422);
+   } catch (Throwable $e) {
+      error_log('[mobile/auth biometrik] ' . $e->getMessage());
+      mbJawab(['ok' => false, 'pesan' => 'Login biometrik sedang bermasalah. Gunakan password.'], 500);
+   }
 }
 
 if ($aksi === 'reset') {
