@@ -16,6 +16,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 |---|---|
 | `module/` | Halaman (view) per area: `admin` (RME, rawat inap, cetak), `admisi`, `doctor`, `nurse`, `pharmacy`, `lab`, `report`, `dashboard`, `display`, `administrator`, dll. |
 | `module/admin/print/`, `module/cetak2/` | Formulir cetak dan Bundle Klaim |
+| `mobile/` | Aplikasi mobile (PWA) untuk semua peran, lihat [Aplikasi mobile](#aplikasi-mobile-pwa-mobile) |
 | `controller/` | Endpoint/proses per area. Integrasi: `wsbpjs`, `wsfktp` (antrean online), `sep`, `satusehat`, `dinkes` |
 | `utility/` | Helper bersama: log aktivitas & kunjungan, guard akses, TTE, jenis klinik, layanan BPJS, helper RME bertahap (`rmeTahap.php`), HRD (`hrd.php`), status koneksi BPJS (`bpjsStatus.php`), batas tanda vital (`vitalSign.php`), daftar poli (`poliKlinik.php`), lebar struk thermal (`cetakThermal.php`), hitungan racikan anak (`racikanAnak.php`), hak akses menu (`aksesMenu.php`) |
 | `assets/` | CSS, JS, gambar, template |
@@ -31,7 +32,7 @@ Sistem informasi klinik (FKTP / klinik pratama & utama) berbasis web: pendaftara
 3. Buat database, lalu jalankan skrip di `migrations/` berurutan.
 4. Jalankan dengan Apache (aturan URL tanpa ekstensi ada di `.htaccess`) atau Laravel Herd (lihat [HERD.md](HERD.md); `LocalValetDriver.php` menggantikan `.htaccess`).
 
-Halaman yang bisa dibuka tanpa login diatur oleh `$public_pages` di `database/connect.php`. Pastikan berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`.
+Halaman yang bisa dibuka tanpa login diatur oleh `$public_pages` di `database/connect.php`. Pastikan berisi `'verifikasi-tte.php'` dan `'fingerspot-sdk.php'`. Pencocokan memakai nama file saja (tanpa folder), jadi file baru yang bernama sama dengan isi daftar ini ikut terbuka tanpa login.
 
 ## Konvensi
 
@@ -433,9 +434,72 @@ Kunci: `ranap`, `ugd`, `lab`, `bpjs`, `pcare`, `satusehat` (termasuk IDSH), `din
 - Menu atas RME (poli, poli B, rawat inap, persalinan) memakai `module/admin/menu_rme_tab.php`. Menu baru cukup ditambahkan di `$mtKelompok` pada `menu_rme*.php` / `menu_persalinan.php`.
 - Tab satu baris di halaman lain: sertakan `module/admin/gaya_tab.php` dan pakai kelas `mt-tabs`.
 
+## Aplikasi mobile (PWA `/mobile`)
+
+Aplikasi untuk HP yang bisa dipasang dari browser (manifest + service worker) dan disiapkan untuk dibungkus jadi APK. Semua menu dibuka di dalam aplikasi, tidak ada tautan ke halaman web. Data dan aturan bisnis tetap dari `controller/` yang dipakai web; `mobile/` hanya berisi tampilan dan endpoint baca pelengkap.
+
+### Bagian utama
+
+| Bagian | File |
+|---|---|
+| Login, sesi, ganti password, menu & hak akses | `mobile/auth.php`: `mbMenu()` (2 menu bawah per peran), `mbPintas()` (4 pintasan Beranda), `mbKelola()` (halaman yang boleh dibuka), `mbLaporan()` (laporan yang boleh dibuka) |
+| Aturan login bersama web & mobile | `utility/authMasuk.php` (`authMasuk()`) |
+| Kepala halaman | `mobile/_kepala.php` (`<base>` ke folder `/mobile/`, versi aset `$v`) |
+| Endpoint data (hanya baca) | `ringkasan.php` (Beranda), `daftar.php` (Antrean), `rekam.php` (rekam medis), `kunjungan_data.php`, `antrean_data.php`, `jadwal_data.php`, `farmasi_data.php`, `harga_data.php`; helper `_data.php` (`rkMulai`, `rkQ`, `rkSatu`, `rkJawab`) |
+| Status galat untuk mobile | `utility/jawabMobile.php` |
+| Service worker & manifest | `mobile/sw.js`, `mobile/manifest.json` |
+
+JS bersama di `mobile/assets/`:
+
+| File | Isi |
+|---|---|
+| `mobile.js` (`MS`) | Permintaan data (`MS.minta`), toast, konfirmasi, menu bawah |
+| `lembar.js` (`ML`) | Lembar bawah, isian formulir, simpan/bagikan file, pratinjau cetak, perpindahan tampilan |
+| `angka.js` (`MD`) | Format angka & tanggal, periode, panel, grafik (Chart.js) |
+| `kerangka.js` (`MK`) | Kerangka halaman satu tampilan: judul, permintaan data, kartu pasien |
+| `adaptor.js` | Mengganti select2, SweetAlert, modal, dan flatpickr dengan komponen mobile di form pemeriksaan; logikanya tetap `controller/doctor/kunjunganrj.js` |
+| `ikon.js` | Ikon |
+
+### Halaman
+
+| Halaman | Isi | Sumber data / padanan web |
+|---|---|---|
+| `index`, `reset` | Login, lupa password (hanya mencatat permintaan; admin klinik yang mereset) | `auth.php` |
+| `home`, `akun` | Beranda per peran; profil, izin perangkat, ganti password | `ringkasan.php`, `auth.php` |
+| `absensi`, `saya` | Absen dengan bukti; jadwal shift, cuti, slip gaji sendiri | `controller/hrd/hrdController.php` |
+| `antrean` | Daftar kerja hari ini sesuai peran | `daftar.php` |
+| `periksa`, `rekam-medis`, `form-periksa`, `form-periksa-b`, `rme` | Antrean periksa, rekam medis, form RME tipe 1 & 2, fitur RME lain | `rekam.php`, `controller/visit/*` |
+| `pendaftaran`, `kunjungan` | Daftar ke poli; kelola kunjungan | `module/admisi/pendaftaran`, `module/admin/registrasi` |
+| `tiket`, `panggil` | Nomor antrean loket & check-in Mobile JKN; panggil antrean loket | `module/admisi/counter-ticket`, `counter-call` |
+| `pasien`, `jadwal`, `lab` | Data pasien; jadwal dokter (hanya lihat); permintaan & hasil lab | `controller/master/patient*`, `jadwal_data.php`, `controller/lab/*` |
+| `kasir`, `harga` | Tagihan & pembayaran; cek tarif dan harga obat (tanpa data pasien) | `controller/visit/kasir*`, `bayar`; `harga_data.php` |
+| `resep`, `obat` | Permintaan resep; stok, penerimaan, dan data obat | `module/pharmacy/permintaan-resep`, `module/admin/pharmacy*` |
+| `dashboard`, `laporan`, `hrd`, `user` | Dashboard, 12 laporan, HRD, akun user | Controller yang sama dengan halaman web |
+| `faskes`, `monitoring` | Akun pusat: faskes & akun adminnya; monitoring antrean online | `controller/master/faskesController.php`, `controller/dashboard/antreanMonitoringController.php` |
+
+`rme.php` memuat halaman fitur RME web (resep, lab, tindakan, vaksin, dst.) dalam bingkai, tanpa sidebar dan diberi gaya mobile oleh `rme-skin.js` + `rme-skin.css`. Susunan menunya dibaca dari `menu_rme.php` / `menu_rmeb.php`, jadi menu RME baru di web otomatis muncul di aplikasi.
+
+### Aturan pengembangan
+
+- **Status galat.** Server produksi mengganti isi respons 4xx/5xx dengan halaman HTML sehingga pesan JSON hilang. Endpoint khusus mobile selalu menjawab 200 dengan `ok`, `pesan`, dan `kode`. Controller web yang juga dipanggil aplikasi cukup menambahkan `require_once utility/jawabMobile.php` setelah `connect.php`: untuk header `X-Requested-With: medisafe-mobile`, status ≥ 400 dikirim sebagai 200 + header `X-Kode`. Respons untuk web tidak berubah.
+- **Nama file.** `antrean.php` dan `auth.php` ada di `$public_pages` produksi. Jangan pakai nama itu untuk endpoint data; gunakan `*_data.php`.
+- **Hak akses.** `mbKelola()` dan `mbLaporan()` mengikuti menu bawaan peran, `akses_menu` per user, dan lini produk, tetapi hanya mengatur tampilan. Endpoint tetap wajib memeriksa peran dan `id_customer` sendiri.
+- **Service worker.** Setiap perubahan tampilan mobile: naikkan `VERSI` dan `?v=` di `sw.js` serta `$v` di `_kepala.php` (saat ini v15), dan tambahkan halaman/aset baru ke `KERANGKA`. Endpoint `.php` tidak pernah di-cache; halaman disimpan tanpa parameter URL agar nomor RM tidak tertinggal di HP.
+- **Tautan** menu harus relatif terhadap `/mobile/`, tidak ke `../module/`.
+- **Kamera, lokasi, dan service worker** hanya berjalan di HTTPS (atau `localhost`).
+
+### Absensi dengan bukti
+
+- Foto wajah, lokasi, dan perangkat disimpan di `hrd_absensi_bukti`; pengaturan per faskes di `hrd_setting_lokasi` (`migrations/20261231_absensi_bukti.sql`, juga dibuat otomatis oleh `hrdSiapTabel()`).
+- Titik klinik: pengaturan HRD; bila kosong, koordinat di `setting_satusehat`. Radius bawaan 100 m (20–5000 m). Jarak dihitung server, dengan toleransi akurasi GPS paling banyak 50 m (`HRD_AKURASI_MAKS`).
+- Bawaan: foto wajib, absen dari luar area tetap diterima tetapi ditandai. `tolak_luar` membuat absen dari luar area ditolak, termasuk dari web.
+- face-api.js hanya mendeteksi ada tidaknya wajah, **bukan** mencocokkan identitas. Bila wajah tidak terdeteksi, foto tetap bisa dikirim dan ditandai untuk HRD.
+- Foto dikecilkan (maks. 480 px, metadata dibuang) ke `uploads/absensi/<id_customer>/<YYYY-MM>/` dengan nama acak dan ditampilkan lewat `aksi=absensi_foto`. Folder harus bisa ditulis web server. Repo belum punya aturan yang menutup akses URL langsung ke folder ini.
+- Akun tanpa data pegawai ditautkan otomatis saat pertama membuka absensi dari aplikasi: ke satu pegawai aktif tanpa akun yang namanya sama, atau dibuatkan data baru. Role `console` dan `administrator` dilewati.
+
 ## HRD
 
-Modul kepegawaian versi web: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
+Modul kepegawaian: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
 
 | Bagian | File |
 |---|---|
@@ -443,11 +507,12 @@ Modul kepegawaian versi web: data pegawai, jadwal shift, absensi mandiri, cuti/i
 | API (semua aksi, JSON) | `controller/hrd/hrdController.php` |
 | Halaman kelola | `module/admin/hrd_dashboard`, `hrd_pegawai`, `hrd_jadwal`, `hrd_absensi`, `hrd_cuti`, `hrd_gaji`, `hrd_slip` (kerangka `_hrd_atas.php` / `_hrd_bawah.php`, JS `assets/js/hrd.js`) |
 | Halaman pegawai | `module/admin/hrd_saya` (link "Absensi & Cuti Saya" di menu profil `navbar.php`) |
+| Versi mobile | `mobile/hrd` (kelola), `mobile/absensi` dan `mobile/saya` (pegawai), lihat [Aplikasi mobile](#aplikasi-mobile-pwa-mobile) |
 | Menu & role | `menu/menu-hrd.php` (role `hrd`), grup HRD di `menu/menu-admin.php`, `sidebar.php`, role di `userController.php` / `user.php` |
 
 Hak akses:
 - **Kelola** (`HRD_ROLE_KELOLA`): admin, hrd, superadmin, administrator. Halaman kelola mengalihkan role lain ke dashboard; API menolak dengan 403.
-- **Pegawai sendiri**: semua role. Akun harus ditautkan ke data pegawai (`hrd_pegawai.id_user`); sesi hanya menyimpan `uid_user`, jadi `id_user` dicari dari `ms_users`.
+- **Pegawai sendiri**: semua role. Akun harus ditautkan ke data pegawai (`hrd_pegawai.id_user`; dari aplikasi mobile ditautkan otomatis); sesi hanya menyimpan `uid_user`, jadi `id_user` dicari dari `ms_users`.
 - Role `hrd` yang membuka `module/admin/` dialihkan ke Dashboard HRD.
 
 Aturan perhitungan:
