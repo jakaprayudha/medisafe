@@ -1,5 +1,6 @@
 <?php
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 
 /** Kolom identitas pasien yang dicatat di log perubahan. */

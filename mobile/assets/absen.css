@@ -58,6 +58,7 @@ html.ab-buka { overflow: hidden; }
 .ab-layar.buka { transform: none; }
 .ab-kamera { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .ab-kamera video, .ab-kamera img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.belakang .ab-kamera video, .belakang .ab-kamera img { transform: none; }
 .ab-kamera [hidden] { display: none; }
 .ab-bingkai { position: absolute; left: 50%; top: 48%; height: min(66%, 400px); aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border-radius: 50%; border: 3px solid rgba(255, 255, 255, .75); box-shadow: 0 0 0 100vmax rgba(13, 34, 48, .62); transition: border-color .2s; }
 .ab-bingkai.ok { border-color: #35c48d; }

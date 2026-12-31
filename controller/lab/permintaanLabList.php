@@ -13,6 +13,7 @@
  * juga memuat seluruh riwayat faskes tanpa batas tanggal.
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 header('Content-Type: application/json; charset=utf-8');
 if (!ini_get('zlib.output_compression')) @ob_start('ob_gzhandler');
 

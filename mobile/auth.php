@@ -52,7 +52,7 @@ function mbMenu(string $role): array
       case 'apoteker':
          return [$m('Resep', 'resep', '../module/pharmacy/permintaan-resep'), $m('Antrean', 'antrean', 'antrean')];
       case 'analislab':
-         return [$m('Lab', 'lab', '../module/lab/permintaan-lab'), $m('Antrean', 'antrean', 'antrean')];
+         return [$m('Lab', 'lab', 'lab'), $m('Antrean', 'antrean', 'antrean')];
       case 'hrd':
          return [$m('HRD', 'pegawai', 'hrd'), $m('Persetujuan', 'setuju', 'antrean')];
       case 'administrator':
@@ -86,7 +86,7 @@ function mbPintas(string $role, array $kelola): array
       case 'apoteker':
          return [$p('Resep', 'resep', '../module/pharmacy/permintaan-resep', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Stok obat', 'stok', '../module/admin/pharmacy', 'kuning'), $p('Kedaluwarsa', 'kedaluwarsa', 'laporan?r=expired', 'merah')];
       case 'analislab':
-         return [$p('Lab', 'lab', '../module/lab/permintaan-lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+         return [$p('Lab', 'lab', 'lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Pasien', 'pasien', 'pasien', 'ungu'), $jadwal];
       case 'hrd':
          return [$p('Pegawai', 'pegawai', 'hrd?m=pegawai', 'biru'), $p('Persetujuan', 'setuju', 'antrean', 'hijau'), $p('Absensi tim', 'jam', 'hrd?m=absensi', 'kuning'), $p('Jadwal', 'kalender', 'hrd?m=jadwal', 'ungu')];
       case 'administrator':
@@ -141,13 +141,24 @@ function mbLaporan(mysqli $k, string $role, int $idc): array
    }
 }
 
-/** Halaman kelola di mobile (hrd, user): aturan peran sama dengan API-nya; praktik mandiri tidak punya menu HRD di web. */
+/**
+ * Halaman kelola di mobile (hrd, user, lab, pasien): aturan peran sama dengan API-nya; praktik mandiri tidak punya menu HRD di web.
+ * lab & pasien mengikuti hak akses menu per user (utility/aksesMenu.php). pasien = false atau { ubah, bpjs }:
+ * di Klinik Hewan data pasien tidak diubah lewat form pasien manusia, bpjs = tombol cari peserta BPJS.
+ */
 function mbKelola(mysqli $k, string $role, int $idc): array
 {
-   if ($idc <= 0) return ['hrd' => false, 'user' => false];
+   if ($idc <= 0) return ['hrd' => false, 'user' => false, 'lab' => false, 'pasien' => false];
    require_once __DIR__ . '/../utility/liniProduk.php';
    $admin = in_array($role, ['admin', 'superadmin', 'administrator'], true);
-   return ['hrd' => $role === 'hrd' || ($admin && !praktikMandiri($k, $idc)), 'user' => $admin];
+   require_once __DIR__ . '/../utility/aksesMenu.php';
+   require_once __DIR__ . '/../utility/layananBpjs.php';
+   $menu = amUserLogin($k); // null = menu bawaan peran
+   $klinis = $admin || in_array($role, ['dokter', 'perawat', 'bidan', 'analislab'], true);
+   $lab = $menu === null ? $klinis : in_array('lab/permintaan-lab', $menu, true);
+   $pasien = $menu === null ? $klinis || in_array($role, ['receptionis', 'kasir', 'apoteker'], true) : in_array('admisi/registrasi-new', $menu, true);
+   return ['hrd' => $role === 'hrd' || ($admin && !praktikMandiri($k, $idc)), 'user' => $admin, 'lab' => $lab,
+      'pasien' => $pasien ? ['ubah' => !klinikHewan($k, $idc), 'bpjs' => bpjsAktif($k, $idc) && lpMenu('bpjs', $k, $idc)] : false];
 }
 
 /** Data user untuk tampilan aplikasi (tanpa data sensitif). */

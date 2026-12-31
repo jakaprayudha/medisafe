@@ -2,8 +2,10 @@
 // Riwayat pengobatan pasien (dipakai module/admin/patient_details), dimuat bertahap.
 //   GET ?pt=ID_PATIENT&offset=0&limit=10
 //   -> { status, html, total, next }  (next = offset berikutnya, null bila habis)
+//   &format=json (aplikasi mobile) -> data: [...] terstruktur sebagai ganti html
 // Hanya pasien milik faskes sesi; kunjungan batal (visit_status 99) tidak ditampilkan.
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../visit/historyLabels.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 
@@ -166,6 +168,51 @@ if ($visitIds) {
    }
 }
 $namaIcd = fn($k) => $icd[strtoupper(trim((string) $k))] ?? trim((string) $k);
+
+// ---------- data terstruktur untuk aplikasi mobile (aturan tampilannya sama dengan render HTML di bawah) ----------
+if (($_GET['format'] ?? '') === 'json') {
+   $isi = fn($x) => trim((string) ($x ?? ''));
+   $data = [];
+   foreach ($visits as $v) {
+      $vid = (string) $v['visit_ID'];
+      $ranap = (string) ($v['status_rawatinap'] ?? '') === '1';
+      $utama = $isi($v['kdDiag1']) !== '' ? trim($v['kdDiag1'] . ' - ' . $v['nmDiag1'], ' -') : ($isi($v['diagnosa']) !== '' ? $namaIcd($v['diagnosa']) : '');
+      $sek = [];
+      if ($isi($v['kdDiag2']) !== '') $sek[] = trim($v['kdDiag2'] . ' - ' . $v['nmDiag2'], ' -');
+      else foreach (explode(',', $isi($v['diagnosa_sekunder'])) as $k) if (trim($k) !== '') $sek[] = $namaIcd($k);
+      if ($isi($v['kdDiag3']) !== '') $sek[] = trim($v['kdDiag3'] . ' - ' . $v['nmDiag3'], ' -');
+      $vital = [];
+      foreach (['tekanan_darah' => ['Tensi', 'mmHg'], 'nadi' => ['Nadi', 'x/mnt'], 'suhu' => ['Suhu', '°C'], 'respirasi' => ['Napas', 'x/mnt'],
+         'saturasi' => ['SpO₂', '%'], 'berat_badan' => ['Berat', 'kg'], 'tinggi_badan' => ['Tinggi', 'cm']] as $kol => [$label, $satuan]) {
+         if (!preg_match('#^[0.,\s/]*$#', $isi($v[$kol]))) $vital[] = ['label' => $label, 'nilai' => $isi($v[$kol]), 'satuan' => $satuan];
+      }
+      $keluhan = $isi($v['keluhan_penyerta']);
+      $anamnesa = $isi($v['anamnesa']);
+      if ($keluhan === '') [$keluhan, $anamnesa] = [$anamnesa, ''];
+      $resep = [];
+      foreach ($resepPerVisit[$vid] ?? [] as $r) {
+         $resep[] = ['id' => (int) $r['id_permintaan_farmasi'], 'tipe' => $isi($r['tipe_obat']), 'status' => statusResep($r['status_permintaan'])[0],
+            'racikan' => strtolower($isi($r['tipe_obat'])) === 'racikan' ? trim($isi($r['rck_jumlah']) . ' ' . $isi($r['rck_satuan']) . ', signa ' . ($isi($r['rck_signa']) ?: '-')) : '',
+            'obat' => array_map(fn($d) => ['nama' => namaObat($d), 'signa' => $isi($d['signa']), 'qty' => (int) $d['qty'],
+               'subtotal' => (float) ($d['harga'] ?: $d['pharmacy_price_item'] ?: 0) * (int) $d['qty']], $detailPerResep[(int) $r['id_permintaan_farmasi']] ?? [])];
+      }
+      $lab = [];
+      foreach ($labPerVisit[$vid] ?? [] as $l) {
+         $lab[] = ['nama' => $isi($l['inspection_name']), 'tanggal' => substr($isi($l['inspection_date']), 0, 10), 'catatan' => $isi($l['inspection_note']),
+            'hasil' => array_map(fn($h) => ['nama' => $isi($h['assemen']), 'hasil' => $isi($h['hasil']), 'satuan' => $isi($h['satuan']),
+               'minimum' => $isi($h['minimum']), 'maksimum' => $isi($h['maksimum']), 'keterangan' => $isi($h['keterangan'] ?? '')], $hasilPerLab[(int) $l['id_inspection']] ?? [])];
+      }
+      $data[] = [
+         'no' => $vid, 'tanggal' => substr($isi($v['visit_date']), 0, 10), 'jam' => substr($isi($v['visit_time']), 0, 5), 'jenis' => historyVisitType($v),
+         'poli' => $isi($v['id_poli']), 'dokter' => $isi($v['id_doctor']), 'pulang' => historyDischargeStatus($v), 'diagnosa' => $utama, 'sekunder' => $sek,
+         'vital' => $vital, 'keluhan' => $keluhan, 'anamnesa' => $anamnesa, 'tindakan' => $isi($v['tindakan']), 'resep' => $resep, 'lab' => $lab,
+         'resume' => 'module/admin/print/' . ($ranap ? 'formulir_resume_v2' : 'formulir_resume_poli')
+            . '?no=' . rawurlencode($vid) . '&rm=' . rawurlencode($nomorRm) . '&ranap=' . rawurlencode((string) $v['status_rawatinap']),
+      ];
+   }
+   $next = $offset + count($visits);
+   jawab(['status' => 'success', 'data' => $data, 'total' => $total, 'next' => $next < $total ? $next : null]);
+}
 
 // ---------- render ----------
 ob_start();

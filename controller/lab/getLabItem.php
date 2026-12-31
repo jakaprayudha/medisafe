@@ -1,5 +1,6 @@
 <?php
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $assemen = $_GET['kode'] ?? ''; // sebenarnya ini nama

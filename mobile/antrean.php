@@ -97,7 +97,7 @@
           gambarDaftar();
           var s = $('mSemua');
           s.hidden = !r.semua;
-          if (r.semua) { s.href = r.semua; s.innerHTML = /^\.\.\//.test(r.semua) ? MS.ikon('web') + 'Buka daftar lengkap di versi web' : r.semua === 'dashboard' ? MS.ikon('dashboard') + 'Buka dashboard lengkap' : /^hrd/.test(r.semua) ? MS.ikon('cuti') + 'Buka semua cuti & izin' : MS.ikon('stetoskop') + 'Buka semua pasien & tanggal lain'; }
+          if (r.semua) { s.href = r.semua; s.innerHTML = /^\.\.\//.test(r.semua) ? MS.ikon('web') + 'Buka daftar lengkap di versi web' : r.semua === 'dashboard' ? MS.ikon('dashboard') + 'Buka dashboard lengkap' : /^hrd/.test(r.semua) ? MS.ikon('cuti') + 'Buka semua cuti & izin' : r.semua === 'lab' ? MS.ikon('lab') + 'Buka semua permintaan & tanggal lain' : MS.ikon('stetoskop') + 'Buka semua pasien & tanggal lain'; }
           $('mWaktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         });
       }

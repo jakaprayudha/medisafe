@@ -126,7 +126,7 @@ try {
             FROM visit_inspection vi WHERE vi.id_customer = ? AND vi.created_at >= ? AND vi.created_at < ? GROUP BY vi.id_visit";
          $h = rkSatu($koneksi, "SELECT SUM(ada = 0) tunggu, SUM(ada > 0 AND ada < total) proses, SUM(ada = total) selesai FROM ($per) x", 'iss', [$idc, $hari, $besok]);
          $hasil['judul'] = 'Laboratorium hari ini';
-         $hasil['url'] = '../module/lab/permintaan-lab';
+         $hasil['url'] = 'lab';
          $hasil['kartu'] = [
             rkKartu('Menunggu', (int) ($h['tunggu'] ?? 0), 'pasien', 'kuning', 'lab'),
             rkKartu('Diproses', (int) ($h['proses'] ?? 0), 'pasien', 'biru', 'jam'),
