@@ -5,8 +5,8 @@
  * - auth.php dan semua endpoint data: selalu jaringan, tidak di-cache.
  * Naikkan VERSI saat file kerangka berubah agar cache lama dibuang.
  */
-const VERSI = 'ms-mobile-v13';
-const KERANGKA = ['./', 'reset', 'home', 'absensi', 'antrean', 'periksa', 'akun', 'dashboard', 'laporan', 'hrd', 'user', 'lab', 'pasien', 'assets/mobile.css?v=13', 'assets/ikon.js?v=13', 'assets/mobile.js?v=13', 'assets/periksa.css?v=13', 'assets/absen.css?v=13', 'assets/absen.js?v=13', 'assets/angka.js?v=13', 'assets/lembar.js?v=13', 'assets/kelola.css?v=13', 'assets/hrd.js?v=13', 'assets/user.js?v=13', 'assets/klinik.css?v=13', 'assets/lab.js?v=13', 'assets/pasien.js?v=13', 'assets/laporan.css?v=13', 'assets/laporan.js?v=13', 'assets/dashboard.css?v=13', 'assets/dashboard.js?v=13', 'assets/adaptor.js?v=13', 'assets/icare.js?v=13', 'assets/chart.umd.min.js?v=4.4.1', 'manifest.json',
+const VERSI = 'ms-mobile-v14';
+const KERANGKA = ['./', 'reset', 'home', 'absensi', 'antrean', 'periksa', 'akun', 'dashboard', 'laporan', 'hrd', 'user', 'lab', 'pasien', 'jadwal', 'assets/mobile.css?v=14', 'assets/ikon.js?v=14', 'assets/mobile.js?v=14', 'assets/periksa.css?v=14', 'assets/absen.css?v=14', 'assets/absen.js?v=14', 'assets/angka.js?v=14', 'assets/lembar.js?v=14', 'assets/kelola.css?v=14', 'assets/hrd.js?v=14', 'assets/user.js?v=14', 'assets/klinik.css?v=14', 'assets/lab.js?v=14', 'assets/pasien.js?v=14', 'assets/jadwal.js?v=14', 'assets/laporan.css?v=14', 'assets/laporan.js?v=14', 'assets/dashboard.css?v=14', 'assets/dashboard.js?v=14', 'assets/adaptor.js?v=14', 'assets/icare.js?v=14', 'assets/chart.umd.min.js?v=4.4.1', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];
 
 const OFFLINE_HTML = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
