@@ -15,7 +15,7 @@ if ($mbPos !== false && strpos(substr($mbUri, $mbPos + 8), '/') !== false) {
    exit;
 }
 header('Cache-Control: no-cache');
-$v = '12';
+$v = '13';
 ?>
 <!doctype html>
 <html lang="id">

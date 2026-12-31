@@ -1,5 +1,6 @@
 /*
  * Absensi: lokasi HP terhadap klinik, info perangkat, dan layar kamera foto wajah.
+ * Layar kameranya juga dipakai merekam wajah pasien: MS.absen.buka({ judul, nama, ket, simpan(blob) -> Promise<{ok, pesan}> }), tanpa lokasi.
  * MS.absen.lokasi(klinik) / MS.absen.perangkat() / MS.absen.buka({ tipe, klinik, lokasi, perangkat }) -> Promise<pesan sukses|null>
  * Wajah hanya dideteksi (ada tepat satu wajah di bingkai), tidak dicocokkan dengan identitas. Jarak yang dipakai
  * untuk keputusan selalu dihitung ulang di server.
@@ -86,14 +87,15 @@
     if (terbuka) return Promise.resolve(null);
     terbuka = true;
     return new Promise(function (selesai) {
-      var pulang = o.tipe === 'pulang', k = o.klinik, hp = o.perangkat, lok = o.lokasi && o.lokasi.st === 'ok' && Date.now() - o.lokasi.waktu < 60000 ? o.lokasi : null;
+      var lain = !!o.simpan, judul = o.judul || 'Absen ' + o.tipe, arah = lain ? 'environment' : 'user', k = o.klinik || { wajib_foto: 1 }, hp = o.perangkat, lok = o.lokasi && o.lokasi.st === 'ok' && Date.now() - o.lokasi.waktu < 60000 ? o.lokasi : null;
       var asal = document.activeElement, stream = null, jam = 0, sudah = false, hasil = null, foto = null, alamatFoto = '', wajah = null, mulaiKamera = 0, kirim = false;
       var w = document.createElement('div');
-      w.className = 'ab-layar'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Absen ' + o.tipe);
+      w.className = 'ab-layar'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', judul);
       w.innerHTML = '<div class="ab-kamera"><video playsinline muted autoplay></video><img alt="Foto absen" hidden><div class="ab-bingkai"></div>'
-        + '<header><button type="button" class="ab-tutup" aria-label="Tutup">' + MS.ikon('kembali') + '</button><b>Absen ' + o.tipe + '</b></header>'
+        + '<header><button type="button" class="ab-tutup" aria-label="Tutup">' + MS.ikon('kembali') + '</button><b>' + esc(judul) + '</b></header>'
         + '<p class="ab-pesan" role="status">Menyalakan kamera…</p></div>'
-        + '<div class="ab-panel"><div class="ab-baris ab-lok"></div><div class="ab-baris"><span>' + MS.ikon('hp') + '</span><div><b>' + esc(hp.model) + '</b><small>' + esc(hp.ket) + '</small></div></div>'
+        + '<div class="ab-panel">' + (lain ? '<div class="ab-baris"><span>' + MS.ikon('akun') + '</span><div><b>' + esc(o.nama) + '</b><small>' + esc(o.ket) + '</small></div><button type="button" class="ab-balik">Ganti kamera</button></div>'
+          : '<div class="ab-baris ab-lok"></div><div class="ab-baris"><span>' + MS.ikon('hp') + '</span><div><b>' + esc(hp.model) + '</b><small>' + esc(hp.ket) + '</small></div></div>')
         + '<div class="ab-aksi"></div></div>';
       var video = w.querySelector('video'), img = w.querySelector('img'), bingkai = w.querySelector('.ab-bingkai'), pesan = w.querySelector('.ab-pesan'), aksi = w.querySelector('.ab-aksi'), bLok = w.querySelector('.ab-lok');
       document.body.appendChild(w);
@@ -103,6 +105,7 @@
       document.addEventListener('visibilitychange', tampak);
       requestAnimationFrame(function () { requestAnimationFrame(function () { w.classList.add('buka'); }); });
 
+      var kirimTeks = lain ? 'Simpan foto' : 'Kirim absen ' + o.tipe;
       function matikan() { clearTimeout(jam); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; video.srcObject = null; }
       function hilang() {
         if (sudah) return;
@@ -131,10 +134,10 @@
       }
       function cariLok() { gambarLok(); lokasi(k).then(function (l) { if (sudah) return; lok = l; gambarLok(); }); }
       // lokasi masih dibaca, atau klinik menolak absen dari luar area
-      function halangan() { return !lok ? 'Menunggu lokasi…' : k.tolak_luar && k.lat !== null && !(lok.st === 'ok' && lok.dalam) ? (lok.st === 'ok' ? 'Di luar area klinik' : 'Lokasi wajib aktif') : ''; }
+      function halangan() { return lain ? '' : !lok ? 'Menunggu lokasi…' : k.tolak_luar && k.lat !== null && !(lok.st === 'ok' && lok.dalam) ? (lok.st === 'ok' ? 'Di luar area klinik' : 'Lokasi wajib aktif') : ''; }
       function aturKirim() {
         var b = aksi.querySelector('.ab-kirim'); if (!b || kirim) return;
-        var h = halangan(); b.disabled = !!h; b.querySelector('.t').textContent = h || 'Kirim absen ' + o.tipe;
+        var h = halangan(); b.disabled = !!h; b.querySelector('.t').textContent = h || kirimTeks;
       }
 
       function modeKamera() {
@@ -146,8 +149,9 @@
       function kamera() {
         modeKamera();
         kata('Menyalakan kamera…');
+        w.classList.toggle('belakang', arah !== 'user');
         if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return kata('Browser ini tidak mendukung kamera.', 'awas');
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false }).then(function (s) {
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: arah, width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false }).then(function (s) {
           if (sudah || document.hidden || foto) return s.getTracks().forEach(function (t) { t.stop(); });
           stream = s; video.srcObject = s; mulaiKamera = Date.now(); wajah = null;
           return video.play().catch(function () {}).then(function () { kata('Posisikan wajah di dalam bingkai'); periksa(); });
@@ -214,13 +218,23 @@
       function kirimkan() {
         if (kirim || halangan()) return;
         kirim = true;
-        var b = aksi.querySelector('.ab-kirim'), d = { tipe: o.tipe, perangkat_id: hp.id, perangkat: [hp.model, hp.ket].filter(Boolean).join(' · ') };
+        var b = aksi.querySelector('.ab-kirim');
+        if (lain) {
+          MS.tombolMuat(b, true, 'Menyimpan…');
+          return o.simpan(foto).then(function (r) {
+            kirim = false; MS.tombolMuat(b, false, kirimTeks);
+            if (sudah) return;
+            if (r.ok) { hasil = r.pesan || 'Foto tersimpan.'; return history.back(); }
+            MS.tanya({ jenis: 'err', judul: 'Foto belum tersimpan', isi: r.pesan || 'Coba beberapa saat lagi.', ya: 'Mengerti', tidak: null });
+          });
+        }
+        var d = { tipe: o.tipe, perangkat_id: hp.id, perangkat: [hp.model, hp.ket].filter(Boolean).join(' · ') };
         if (foto) { d.foto = foto; if (wajah !== null) d.wajah = wajah; }
         if (lok.st === 'ok') { d.lat = lok.lat; d.lng = lok.lng; d.akurasi = lok.akurasi; }
         MS.tombolMuat(b, true, 'Mengirim…');
         MS.hrd('absen', d).then(function (r) {
           kirim = false;
-          MS.tombolMuat(b, false, 'Kirim absen ' + o.tipe);
+          MS.tombolMuat(b, false, kirimTeks);
           if (sudah) return;
           if (r.success) { if (navigator.vibrate) navigator.vibrate(60); hasil = r.message || 'Absen tercatat.'; return history.back(); }
           MS.tanya({ jenis: 'err', judul: 'Absen belum tercatat', isi: r.message || 'Coba beberapa saat lagi.', ya: 'Mengerti', tidak: null });
@@ -228,7 +242,8 @@
       }
 
       kamera();
-      if (lok) gambarLok(); else cariLok();
+      if (!lain) { if (lok) gambarLok(); else cariLok(); }
+      else w.querySelector('.ab-balik').onclick = function () { if (kirim || foto || !stream) return; arah = arah === 'user' ? 'environment' : 'user'; matikan(); kamera(); };
       w.querySelector('.ab-tutup').focus({ preventScroll: true });
     });
   }

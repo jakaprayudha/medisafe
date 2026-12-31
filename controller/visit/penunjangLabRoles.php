@@ -3,6 +3,7 @@
  * Permintaan lab per kunjungan (module/lab/permintaan-lab-detail).
  *
  * GET    ?no=<visit_ID>            -> { status, data:[...pemeriksaan + harus/isi/status...], ringkas }
+ * GET    ?opsi=1                   -> { status, data:[nama pemeriksaan di master] }
  * GET    ?no=..&id=<id_inspection> -> { status, data:{...} }
  * POST   (form) tanpa id_inspection -> tambah; dengan id_inspection -> ubah
  * DELETE ?id=<id_inspection>        -> hapus pemeriksaan + hasilnya
@@ -14,6 +15,7 @@
  *  - session_start() ganda (Notice sebelum JSON), pesan error SQL dikirim ke browser
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 header('Content-Type: application/json; charset=utf-8');
 
@@ -56,6 +58,10 @@ function bacaForm(): array
 try {
    switch ($_SERVER['REQUEST_METHOD']) {
       case 'GET':
+         if (isset($_GET['opsi'])) {
+            $r = $koneksi->query("SELECT DISTINCT assemen FROM laboratorium_detail WHERE status = '1' AND assemen <> '' ORDER BY assemen");
+            balas(200, ['status' => 'success', 'data' => array_column($r->fetch_all(MYSQLI_ASSOC), 'assemen')]);
+         }
          if (isset($_GET['id'])) {
             $r = ambilSatu($koneksi, (int) $_GET['id'], $idc);
             if (!$r) balas(404, ['status' => 'error', 'message' => 'Data tidak ditemukan.']);

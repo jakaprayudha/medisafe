@@ -1,0 +1,103 @@
+/* Lab & Pasien mobile (mobile/lab.php, mobile/pasien.php). Dasar: mobile.css + dashboard.css + laporan.css + periksa.css + kelola.css */
+
+/* angka status lab sekaligus saringan */
+.kl-status { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; padding: 6px; border-radius: 22px; background: #fff; box-shadow: var(--pm-bayang); }
+.kl-status button { min-width: 0; padding: 11px 4px 10px; border: 0; border-radius: 16px; background: none; text-align: center; color: var(--pm-tua); }
+.kl-status b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.6px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kl-status span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--m-muted); }
+.kl-status button.aktif { background: var(--pm-tua); color: #fff; }
+.kl-status button.aktif span { color: rgba(255, 255, 255, .82); }
+.kl-status button.perlu:not(.aktif) b { color: #b83737; }
+
+/* baris permintaan lab */
+.kl-minta { display: block; width: 100%; padding: 14px 0; border: 0; background: none; text-align: left; font-weight: 400; color: var(--pm-tua); }
+.kl-minta + .kl-minta { border-top: 1px solid var(--pm-garis); }
+.kl-minta > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.kl-minta b { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.kl-minta em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--m-muted); font-variant-numeric: tabular-nums; }
+.kl-minta em.merah { color: #b83737; }
+.kl-minta small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--m-muted); }
+.kl-uji { display: block; margin: 8px 0 0; padding: 0; list-style: none; }
+.kl-uji li { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; font-size: 13.5px; line-height: 1.45; color: #4a5a6b; }
+.kl-uji .ik { flex: none; width: 17px; height: 17px; margin-top: 1px; color: #13795b; }
+.kl-uji i { flex: none; width: 13px; height: 13px; margin: 3px 2px 0; border: 1.5px solid #a8b4c0; border-radius: 50%; }
+
+/* kartu pasien */
+.kl-pasien { display: flex; align-items: center; gap: 14px; }
+.kl-pasien > div { flex: 1; min-width: 0; }
+.kl-pasien b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.2px; line-height: 1.3; color: var(--pm-tua); overflow-wrap: anywhere; }
+.kl-pasien small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--m-muted); }
+button.pr-foto { padding: 0; border: 0; }
+.p-klinik .pr-rinci dd { font-weight: 500; }
+
+/* satu pemeriksaan */
+.kl-atas { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.kl-atas h2 { min-width: 0; font-size: 16px; font-weight: 700; letter-spacing: -.2px; line-height: 1.35; color: var(--pm-tua); overflow-wrap: anywhere; }
+.kl-atas em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; line-height: 1.65; color: #8a6100; }
+.kl-atas em.hijau { color: #13795b; }
+.kl-ket { margin-top: 4px; font-size: 13px; line-height: 1.55; color: var(--m-muted); }
+.kl-catatan { margin-top: 10px; font-size: 14px; line-height: 1.55; color: #4a5a6b; white-space: pre-line; overflow-wrap: anywhere; }
+.ph-panel.sorot { box-shadow: 0 0 0 2px var(--pm-langit); }
+.kl-tambah { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-top: 14px; border: 1px solid var(--pm-garis); border-radius: 14px; background: #fff; font-size: 14.5px; font-weight: 600; color: var(--pm-tua); }
+.kl-tambah .ik { width: 19px; height: 19px; }
+
+/* isian hasil per parameter */
+.kl-param { padding: 13px 0; }
+.kl-param + .kl-param { border-top: 1px solid var(--pm-garis); }
+.kl-param label { display: grid; grid-template-columns: 1fr 44%; gap: 14px; align-items: center; }
+.kl-param label b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--pm-tua); overflow-wrap: anywhere; }
+.kl-param label small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--m-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.kl-nilai { position: relative; display: block; }
+.kl-nilai input { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--pm-garis); border-radius: 14px; background: var(--pm-dalam); font: inherit; font-size: 16px; font-weight: 600; color: var(--pm-tua); outline: none; }
+.kl-nilai input::placeholder { font-weight: 400; color: #8d99a7; }
+.kl-nilai input:focus { border-color: var(--pm-langit-tua); background: #fff; }
+.kl-nilai.satuan input { padding-right: 62px; }
+.kl-nilai > i { position: absolute; right: 12px; top: 0; height: 48px; max-width: 48px; display: grid; place-items: center; overflow: hidden; font-style: normal; font-size: 12.5px; color: var(--m-muted); pointer-events: none; }
+.kl-tanda { display: block; min-height: 0; font-style: normal; font-size: 12.5px; font-weight: 600; }
+.kl-tanda:not(:empty) { margin-top: 5px; }
+.kl-tanda.tinggi, .kl-tanda.salah { color: #b83737; }
+.kl-tanda.rendah { color: #8a6100; }
+.kl-param .salah { border-color: var(--m-danger); }
+.kl-hitung { margin: 0 2px 9px; font-size: 13px; text-align: center; color: var(--m-muted); }
+
+/* tab rincian pasien */
+.kl-tab { grid-template-columns: repeat(4, 1fr); }
+.kl-tab button { padding: 0 2px; font-size: 13.5px; }
+
+/* riwayat kunjungan */
+.kl-riwayat { margin-top: 12px; padding: 0 18px; border-radius: 22px; background: #fff; box-shadow: var(--pm-bayang); }
+.kl-riwayat summary { display: flex; align-items: center; gap: 12px; padding: 15px 0; list-style: none; cursor: pointer; }
+.kl-riwayat summary::-webkit-details-marker { display: none; }
+.kl-riwayat summary > span { flex: 1; min-width: 0; }
+.kl-riwayat summary b { display: block; font-size: 15px; font-weight: 600; color: var(--pm-tua); }
+.kl-riwayat summary small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--m-muted); overflow-wrap: anywhere; }
+.kl-riwayat summary > .ik { flex: none; width: 18px; height: 18px; color: var(--m-muted); transition: transform .2s; }
+.kl-riwayat[open] summary > .ik { transform: rotate(180deg); }
+.kl-dalam { padding: 2px 0 18px; border-top: 1px solid var(--pm-garis); }
+.kl-dalam h3 { margin-top: 16px; font-size: 14px; font-weight: 700; color: var(--pm-tua); }
+.kl-dalam .pr-vital { margin-top: 12px; padding-top: 0; border-top: 0; }
+.kl-hasil { width: 100%; margin-top: 4px; border-collapse: collapse; }
+.kl-hasil td { padding: 8px 0; font-size: 13.5px; line-height: 1.45; vertical-align: top; color: var(--pm-tua); overflow-wrap: anywhere; }
+.kl-hasil tr + tr td { border-top: 1px solid var(--pm-garis); }
+.kl-hasil td:last-child { width: 42%; padding-left: 12px; text-align: right; font-weight: 600; }
+.kl-hasil td.luar { color: #b83737; }
+.kl-hasil small { display: block; font-size: 12px; font-weight: 400; color: var(--m-muted); }
+
+/* berkas identitas */
+.kl-berkas { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.kl-berkas + .kl-berkas { border-top: 1px solid var(--pm-garis); }
+.kl-berkas > button:first-child { flex: none; width: 76px; height: 52px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #e8eef3; color: #8d99a7; display: grid; place-items: center; }
+.kl-berkas img { width: 100%; height: 100%; object-fit: cover; }
+.kl-berkas > div { flex: 1; min-width: 0; }
+.kl-berkas b { display: block; font-size: 14.5px; font-weight: 600; color: var(--pm-tua); }
+.kl-berkas small { font-size: 12.5px; color: var(--m-muted); }
+.kl-berkas label, .kl-berkas .hapus { flex: none; min-height: 44px; display: grid; place-items: center; border: 0; background: none; font-size: 13.5px; font-weight: 600; color: var(--pm-utama); }
+.kl-berkas .hapus { color: #b83737; }
+.kl-berkas label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.kl-berkas label:focus-within { outline: 2px solid var(--pm-langit-tua); border-radius: 8px; }
+.kl-cari-no { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.kl-cari-no button { height: 50px; padding: 0 16px; border: 1px solid var(--pm-garis); border-radius: 14px; background: #fff; font-size: 14px; font-weight: 600; color: var(--pm-tua); }
+.kl-cari-no button[disabled] { opacity: .5; }
+
+.p-klinik .pd-isian small span { display: inline; margin: 0; font-size: inherit; font-weight: 400; color: inherit; }
+.p-klinik .pd-isian small:has(> span:empty) { display: none; }

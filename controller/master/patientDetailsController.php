@@ -4,6 +4,7 @@
 //   POST _method=PUT, id_patient   -> ubah field yang dikirim
 // Hanya pasien milik faskes sesi.
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 mysqli_report(MYSQLI_REPORT_OFF);
 header("Content-Type: application/json; charset=utf-8");

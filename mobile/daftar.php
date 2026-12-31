@@ -163,11 +163,11 @@ try {
             WHERE $kond ORDER BY x.masuk LIMIT " . AN_BATAS, 'issi', [$idc, $hari, $besok, $idc]);
          foreach ($rows as $r) {
             $hasil['item'][] = ['a' => $r['a'], 'b' => $r['b'], 'c' => $r['c'], 'd' => $r['d'],
-               'url' => anUrl('../module/lab/permintaan-lab-detail', ['no' => $r['visit_ID'], 'rm' => (string) $r['nomor_rm'], 'id' => $r['idl']])];
+               'url' => anUrl('lab', ['no' => $r['visit_ID'], 'id' => $r['idl']])];
          }
          $hasil['judul'] = 'Antrean laboratorium';
          $hasil['kosong'] = ['tunggu' => 'Tidak ada pemeriksaan menunggu.', 'proses' => 'Tidak ada pemeriksaan yang hasilnya sebagian.', 'selesai' => 'Belum ada pemeriksaan selesai hari ini.'][$tab];
-         $hasil['semua'] = '../module/lab/permintaan-lab';
+         $hasil['semua'] = 'lab';
          break;
 
       // ---------- HRD: persetujuan cuti (keputusan lewat hrdController aksi cuti_putus) ----------

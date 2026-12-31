@@ -211,9 +211,10 @@
     opsi = opsi || {};
     var o = { method: opsi.cara || (opsi.data || opsi.json ? 'POST' : 'GET'), credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'medisafe-mobile' } };
     if (opsi.json) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opsi.json); }
-    else if (opsi.data) o.body = opsi.data instanceof URLSearchParams ? opsi.data : new URLSearchParams(opsi.data);
+    else if (opsi.data) o.body = opsi.data instanceof URLSearchParams || opsi.data instanceof FormData ? opsi.data : new URLSearchParams(opsi.data);
     return fetch(url, o).then(function (r) {
-      return r.json().catch(function () { return { galat: true, pesan: r.status === 401 ? 'Sesi berakhir, silakan masuk lagi.' : 'Server tidak merespon dengan benar. Coba beberapa saat lagi.' }; });
+      var kode = +r.headers.get('X-Kode') || (r.ok ? 0 : r.status);   // utility/jawabMobile.php
+      return r.json().then(function (j) { if (kode && j && !j.kode) j.kode = kode; return j; }).catch(function () { return { galat: true, kode: kode, pesan: r.status === 401 ? 'Sesi berakhir, silakan masuk lagi.' : 'Server tidak merespon dengan benar. Coba beberapa saat lagi.' }; });
     }, function () { return { galat: true, pesan: navigator.onLine ? 'Server tidak merespon.' : 'Tidak ada koneksi internet.' }; });
   }
 
