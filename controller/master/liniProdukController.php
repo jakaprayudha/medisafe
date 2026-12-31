@@ -7,6 +7,7 @@
  *   POST id_customer=.., lini=klinik|praktik -> simpan (hanya mengganti menu; tidak membuat/menghapus data)
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/liniProduk.php';

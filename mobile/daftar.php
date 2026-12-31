@@ -6,7 +6,7 @@
  * GET ?tab=<kunci> -> { ok, judul, sub, tab, tabs: [{kunci, label, jumlah}], ringkas: [{label, nilai}],
  *                       item: [{a, b, c, d, url, id?, aksi?}], kosong, semua }
  *   a = lencana kiri (no. antrean / jumlah), b = judul, c = keterangan, d = info kanan (jam / nominal),
- *   url = halaman web untuk menindaklanjuti item (relatif dari /mobile/), aksi = HRD: bisa disetujui/ditolak.
+ *   url = halaman aplikasi untuk menindaklanjuti item (relatif dari /mobile/), aksi = HRD: bisa disetujui/ditolak.
  * Status mengikuti halaman web masing-masing role; selalu dibatasi id_customer sesi. Persetujuan cuti HRD
  * memakai API yang sudah ada (controller/hrd/hrdController.php aksi cuti_putus), bukan endpoint ini.
  */
@@ -89,16 +89,16 @@ try {
             ['kunci' => 'selesai', 'label' => 'Selesai', 'jumlah' => (int) ($h['selesai'] ?? 0)]];
          $tab = anTab($hasil['tabs'], $tabMinta);
          $kond = ['daftar' => 'pv.visit_status NOT IN (10, 99)', 'checkin' => 'pv.visit_status = 10', 'selesai' => 'pv.visit_status IN (3, 4)'][$tab];
-         $rows = rkQ($koneksi, "SELECT pv.visit_antrian a, " . RK_NAMA . " b, CONCAT_WS(' · ', NULLIF(pv.id_poli, ''), prv.provider_name) c, TIME_FORMAT(pv.visit_time, '%H:%i') d
+         $rows = rkQ($koneksi, "SELECT pv.visit_ID, pv.visit_antrian a, " . RK_NAMA . " b, CONCAT_WS(' · ', NULLIF(pv.id_poli, ''), prv.provider_name) c, TIME_FORMAT(pv.visit_time, '%H:%i') d
             FROM pasien_visit pv LEFT JOIN ms_patient mp ON mp.id_patient = pv.id_patient LEFT JOIN ms_provider prv ON prv.id_provider = pv.id_provider
             WHERE $w AND $kond ORDER BY pv.id_visit DESC LIMIT " . AN_BATAS, 'is', [$idc, $hari]);
-         foreach ($rows as $r) $hasil['item'][] = $r + ['url' => '../module/admisi/listdatakunjungan'];
+         foreach ($rows as $r) $hasil['item'][] = ['a' => $r['a'], 'b' => $r['b'], 'c' => $r['c'], 'd' => $r['d'], 'url' => anUrl('kunjungan', ['no' => $r['visit_ID']])];
          $hasil['judul'] = 'Pendaftaran hari ini';
          $hasil['kosong'] = ['daftar' => 'Belum ada pendaftaran hari ini.', 'checkin' => 'Tidak ada booking Mobile JKN yang menunggu check-in.', 'selesai' => 'Belum ada kunjungan selesai.'][$tab];
-         $hasil['semua'] = '../module/admisi/listdatakunjungan';
+         $hasil['semua'] = 'kunjungan';
          break;
 
-      // ---------- kasir: tagihan hari ini (controller/visit/kasirList.php) -> module/admin/kasir_detail ----------
+      // ---------- kasir: tagihan hari ini (controller/visit/kasirList.php) -> mobile/kasir ----------
       case 'kasir':
          $w = 'pv.id_customer = ? AND pv.visit_status = 4 AND pv.visit_date = ?';
          $h = rkSatu($koneksi, "SELECT SUM(COALESCE(pv.status_bayar, 0) <> 1) belum, SUM(pv.status_bayar = 1) lunas,
@@ -114,14 +114,14 @@ try {
             WHERE $w AND $kond ORDER BY pv.visit_time LIMIT " . AN_BATAS, 'is', [$idc, $hari]);
          foreach ($rows as $r) {
             $hasil['item'][] = ['a' => $r['a'], 'b' => $r['b'], 'c' => $r['c'], 'd' => $tab === 'lunas' ? anRp((float) $r['uang']) : $r['jam'],
-               'url' => anUrl('../module/admin/kasir_detail', ['no' => $r['visit_ID'], 'rm' => (string) $r['nomor_rm']])];
+               'url' => anUrl('kasir', ['no' => $r['visit_ID']])];
          }
          $hasil['judul'] = 'Tagihan hari ini';
          $hasil['kosong'] = $tab === 'lunas' ? 'Belum ada pembayaran hari ini.' : 'Semua tagihan hari ini sudah lunas.';
-         $hasil['semua'] = '../module/admin/kasir';
+         $hasil['semua'] = 'kasir';
          break;
 
-      // ---------- apoteker: permintaan resep (controller/farmasi/permintaanResepList.php) -> farmasi_order_detail ----------
+      // ---------- apoteker: permintaan resep (controller/farmasi/permintaanResepList.php) -> mobile/resep ----------
       case 'apoteker':
          // per kunjungan: selesai bila semua tiket 3; menunggu bila ada tiket 1; disiapkan bila ada tiket 2 (draft dokter = 0 diabaikan)
          $per = "SELECT pp.id_visit, MIN(pp.id_permintaan_farmasi) idp, MIN(pp.created_at) masuk, MIN(pp.status_permintaan) mn,
@@ -139,11 +139,11 @@ try {
             WHERE $kond ORDER BY x.masuk LIMIT " . AN_BATAS, 'issi', [$idc, $hari, $besok, $idc]);
          foreach ($rows as $r) {
             $hasil['item'][] = ['a' => $r['a'], 'b' => $r['b'], 'c' => $r['c'], 'd' => $r['d'],
-               'url' => anUrl('../module/admin/farmasi_order_detail', ['no' => $r['visit_ID'], 'rm' => (string) $r['nomor_rm'], 'id' => $r['idp']])];
+               'url' => anUrl('resep', ['no' => $r['visit_ID']])];
          }
          $hasil['judul'] = 'Antrean resep';
          $hasil['kosong'] = ['tunggu' => 'Tidak ada resep menunggu.', 'siap' => 'Tidak ada resep yang sedang disiapkan.', 'selesai' => 'Belum ada resep selesai hari ini.'][$tab];
-         $hasil['semua'] = '../module/pharmacy/permintaan-resep';
+         $hasil['semua'] = 'resep';
          break;
 
       // ---------- analis lab: permintaan lab (controller/lab/permintaanLabList.php; selesai = ada hasil) -> permintaan-lab-detail ----------
@@ -211,7 +211,7 @@ try {
             foreach ($rows as $r) $hasil['item'][] = ['a' => (int) $r['n'], 'b' => $r['nama'] ?: ('Faskes #' . $r['id_customer']), 'c' => (int) $r['selesai'] . ' selesai', 'd' => '', 'url' => ''];
             $hasil['judul'] = 'Laporan seluruh faskes';
             $hasil['kosong'] = 'Belum ada kunjungan hari ini.';
-            $hasil['semua'] = '../module/admin/monitoring-antrean';
+            $hasil['semua'] = $role === 'superadmin' ? 'monitoring' : 'faskes';
             break;
          }
          $w = 'pv.id_customer = ? AND pv.visit_date = ? AND pv.visit_status <> 99'; // sama dengan dashboard
@@ -226,7 +226,7 @@ try {
          foreach ($rows as $r) $hasil['item'][] = ['a' => (int) $r['n'], 'b' => $r['nama'], 'c' => (int) $r['selesai'] . ' selesai', 'd' => rkRp((float) $r['uang']), 'url' => ''];
          $hasil['judul'] = 'Laporan hari ini';
          $hasil['kosong'] = 'Belum ada kunjungan hari ini.';
-         $hasil['semua'] = $role === 'administrator' ? '../module/admin/' : 'dashboard';
+         $hasil['semua'] = $role === 'administrator' ? '' : 'dashboard';
    }
    if ($hasil['tab'] === '' && $hasil['tabs']) $hasil['tab'] = $tab ?? $hasil['tabs'][0]['kunci'];
 } catch (Throwable $e) {

@@ -34,39 +34,41 @@ function mbJawab(array $d, int $kode = 200): void
 
 /**
  * Dua menu utama per role di menu bawah aplikasi (kiri & kanan tombol Absensi; Beranda dan Akun selalu ada).
- * url relatif dari /mobile/; menu yang mengarah ke modul web (../module/...) dibuka di versi web.
+ * url relatif dari /mobile/ dan selalu halaman aplikasi, tidak pernah halaman web (../module/...).
  */
 function mbMenu(string $role): array
 {
    $m = fn($label, $ikon, $url) => ['label' => $label, 'ikon' => $ikon, 'url' => $url];
    switch ($role) {
       case 'dokter':
-         return [$m('Periksa', 'stetoskop', 'periksa'), $m('Antrean', 'antrean', 'antrean')];
       case 'perawat':
       case 'bidan':
          return [$m('Periksa', 'stetoskop', 'periksa'), $m('Antrean', 'antrean', 'antrean')];
       case 'receptionis':
-         return [$m('Daftar', 'daftar', '../module/admisi/pendaftaran'), $m('Antrean', 'antrean', 'antrean')];
+         return [$m('Daftar', 'daftar', 'pendaftaran'), $m('Antrean', 'antrean', 'antrean')];
       case 'kasir':
-         return [$m('Kasir', 'kasir', '../module/admin/kasir'), $m('Tagihan', 'tagihan', 'antrean')];
+         return [$m('Kasir', 'kasir', 'kasir'), $m('Tagihan', 'tagihan', 'antrean')];
       case 'apoteker':
-         return [$m('Resep', 'resep', '../module/pharmacy/permintaan-resep'), $m('Antrean', 'antrean', 'antrean')];
+         return [$m('Resep', 'resep', 'resep'), $m('Antrean', 'antrean', 'antrean')];
       case 'analislab':
          return [$m('Lab', 'lab', 'lab'), $m('Antrean', 'antrean', 'antrean')];
       case 'hrd':
          return [$m('HRD', 'pegawai', 'hrd'), $m('Persetujuan', 'setuju', 'antrean')];
       case 'administrator':
-         return [$m('Monitoring', 'monitor', '../module/admin/monitoring-antrean'), $m('Laporan', 'laporan', 'antrean')];
+         return [$m('Faskes', 'faskes', 'faskes'), $m('Laporan', 'laporan', 'antrean')];
       case 'console':
-         return [$m('Antrean', 'tiket', '../module/admisi/counter-ticket'), $m('Panggil', 'panggil', '../module/admisi/counter-call')];
-      default: // admin, superadmin, role lain
-         return [$m('Dashboard', 'dashboard', in_array($role, ['admin', 'superadmin'], true) ? 'dashboard' : '../module/admin/'), $m('Laporan', 'laporan', (int) ($_SESSION['id_customer'] ?? 0) > 0 ? 'laporan' : 'antrean')];
+         return [$m('Tiket', 'tiket', 'tiket'), $m('Panggil', 'panggil', 'panggil')];
+      case 'admin':
+      case 'superadmin':
+         return [$m('Dashboard', 'dashboard', 'dashboard'), $m('Laporan', 'laporan', (int) ($_SESSION['id_customer'] ?? 0) > 0 ? 'laporan' : 'antrean')];
+      default: // role lain: menu kepegawaian
+         return [$m('Jadwal', 'kalender', 'jadwal'), $m('Cuti', 'cuti', 'saya')];
    }
 }
 
 /**
  * Empat kotak pintasan Beranda per role (menu kerja yang paling sering dipakai). Absensi tidak dimasukkan karena
- * sudah ada di kartu absensi dan tombol tengah menu bawah. url relatif dari /mobile/; ../module/... = versi web.
+ * sudah ada di kartu absensi dan tombol tengah menu bawah. url relatif dari /mobile/, selalu halaman aplikasi.
  */
 function mbPintas(string $role, array $kelola): array
 {
@@ -75,27 +77,45 @@ function mbPintas(string $role, array $kelola): array
    $jadwal = $p('Jadwal', 'kalender', 'jadwal', 'kuning');
    switch ($role) {
       case 'dokter':
-         return [$p('Periksa', 'stetoskop', 'periksa', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
       case 'perawat':
       case 'bidan':
          return [$p('Periksa', 'stetoskop', 'periksa', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
       case 'receptionis':
-         return [$p('Daftar', 'daftar', '../module/admisi/pendaftaran', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
+         return [$p('Daftar', 'daftar', 'pendaftaran', 'biru'), $p('Kunjungan', 'riwayat', 'kunjungan', 'hijau'), $pasien, $jadwal];
       case 'kasir':
-         return [$p('Kasir', 'kasir', '../module/admin/kasir', 'biru'), $p('Tagihan', 'tagihan', 'antrean', 'hijau'), $p('Laporan', 'laporan', 'laporan?r=kasir', 'kuning'), $pasien];
+         return [$p('Kasir', 'kasir', 'kasir', 'biru'), $p('Tagihan', 'tagihan', 'antrean', 'hijau'), $p('Laporan', 'laporan', 'laporan?r=kasir', 'kuning'), $p('Cek harga', 'cari', 'harga', 'ungu')];
       case 'apoteker':
-         return [$p('Resep', 'resep', '../module/pharmacy/permintaan-resep', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Stok obat', 'stok', '../module/admin/pharmacy', 'kuning'), $p('Kedaluwarsa', 'kedaluwarsa', 'laporan?r=expired', 'merah')];
+         return [$p('Resep', 'resep', 'resep', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Stok obat', 'stok', 'obat', 'kuning'), $p('Kedaluwarsa', 'kedaluwarsa', 'laporan?r=expired', 'merah')];
       case 'analislab':
          return [$p('Lab', 'lab', 'lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
       case 'hrd':
          return [$p('Pegawai', 'pegawai', 'hrd?m=pegawai', 'biru'), $p('Persetujuan', 'setuju', 'antrean', 'hijau'), $p('Absensi tim', 'jam', 'hrd?m=absensi', 'kuning'), $p('Jadwal', 'kalender', 'hrd?m=jadwal', 'ungu')];
       case 'administrator':
-         return [$p('Monitoring', 'monitor', '../module/admin/monitoring-antrean', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('Faskes', 'faskes', '../module/administrator/master-faskes', 'kuning'), $p('User', 'pengguna', '../module/admin/user', 'ungu')];
+         return [$p('Faskes', 'faskes', 'faskes', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $kelola['user'] ? $p('User', 'pengguna', 'user', 'kuning') : $p('Faskes baru', 'tambah', 'faskes?baru=1', 'kuning'), $p('Profil', 'akun', 'akun', 'ungu')];
       case 'console':
-         return [$p('Tiket', 'tiket', '../module/admisi/counter-ticket', 'biru'), $p('Panggil', 'panggil', '../module/admisi/counter-call', 'hijau'), $p('Profil', 'akun', 'akun', 'ungu'), $p('Versi web', 'web', '../module/admisi/counter-ticket', 'kuning')];
-      default: // admin, superadmin
-         return [$p('Dashboard', 'dashboard', in_array($role, ['admin', 'superadmin'], true) ? 'dashboard' : '../module/admin/', 'biru'), $p('Laporan', 'laporan', (int) ($_SESSION['id_customer'] ?? 0) > 0 ? 'laporan' : 'antrean', 'hijau'), $kelola['hrd'] ? $p('HRD', 'pegawai', 'hrd', 'kuning') : $pasien, $p('User', 'pengguna', $kelola['user'] ? 'user' : '../module/admin/user', 'ungu')];
+         return [$p('Tiket', 'tiket', 'tiket', 'biru'), $p('Panggil', 'panggil', 'panggil', 'hijau'), $p('Daftar poli', 'daftar', 'pendaftaran', 'kuning'),
+            $kelola['daftar'] && $kelola['daftar']['bpjs'] ? $p('Check-in', 'hp', 'tiket?m=jkn', 'ungu') : $p('Profil', 'akun', 'akun', 'ungu')];
+      case 'admin':
+      case 'superadmin':
+         if ((int) ($_SESSION['id_customer'] ?? 0) <= 0) { // akun pusat: akun admin tiap klinik dikelola dari Faskes
+            return [$p('Dashboard', 'dashboard', 'dashboard', 'biru'), $p('Laporan', 'laporan', 'antrean', 'hijau'), $p('Monitoring', 'monitor', 'monitoring', 'kuning'), $p('Faskes', 'faskes', 'faskes', 'ungu')];
+         }
+         return [$p('Dashboard', 'dashboard', 'dashboard', 'biru'), $p('Laporan', 'laporan', 'laporan', 'hijau'), $kelola['hrd'] ? $p('HRD', 'pegawai', 'hrd', 'kuning') : $pasien, $p('User', 'pengguna', 'user', 'ungu')];
+      default:
+         return [$jadwal, $p('Cuti', 'cuti', 'saya', 'hijau'), $p('Absensi', 'jam', 'absensi', 'biru'), $p('Profil', 'akun', 'akun', 'ungu')];
    }
+}
+
+/** Farmasi & kasir digabung di faskes ini? Hanya memengaruhi menu bawaan role kasir dan apoteker. */
+function mbGabung(mysqli $k, string $role, int $idc): bool
+{
+   if ($role !== 'kasir' && $role !== 'apoteker') return false;
+   $st = $k->prepare("SELECT f.status_farmasi_kasir FROM setting_clinic sc LEFT JOIN ms_faskes f ON f.id_clinic = sc.id WHERE sc.id_customer = ? LIMIT 1");
+   $st->bind_param('i', $idc);
+   $st->execute();
+   $gabung = (int) ($st->get_result()->fetch_row()[0] ?? 0) === 1;
+   $st->close();
+   return $gabung;
 }
 
 /**
@@ -121,15 +141,7 @@ function mbLaporan(mysqli $k, string $role, int $idc): array
       } else {
          $menu = amUserLogin($k);
          if ($menu === null) {
-            $gabung = false;
-            if ($role === 'kasir' || $role === 'apoteker') {
-               $st = $k->prepare("SELECT f.status_farmasi_kasir FROM setting_clinic sc LEFT JOIN ms_faskes f ON f.id_clinic = sc.id WHERE sc.id_customer = ? LIMIT 1");
-               $st->bind_param('i', $idc);
-               $st->execute();
-               $gabung = (int) ($st->get_result()->fetch_row()[0] ?? 0) === 1;
-               $st->close();
-            }
-            $menu = amBawaan($role, $gabung);
+            $menu = amBawaan($role, mbGabung($k, $role, $idc));
          }
          // diagnosis, tindakan & LB1 hanya untuk admin (endpoint-nya juga menolak peran lain)
          $boleh = array_diff(array_keys(array_filter($peta, fn($p) => in_array($p[0], $menu, true))), ['diagnosis', 'prosedur', 'lb1']);
@@ -142,13 +154,17 @@ function mbLaporan(mysqli $k, string $role, int $idc): array
 }
 
 /**
- * Halaman kelola di mobile (hrd, user, lab, pasien): aturan peran sama dengan API-nya; praktik mandiri tidak punya menu HRD di web.
- * lab & pasien mengikuti hak akses menu per user (utility/aksesMenu.php). pasien = false atau { ubah, bpjs }:
+ * Halaman kelola di mobile (hrd, user, lab, pasien, kasir): aturan peran sama dengan API-nya; praktik mandiri tidak punya menu HRD di web.
+ * Kasir tidak membuka data pasien (berisi rekam medis), sama seperti menu bawaannya di web, kecuali diberi akses oleh admin.
+ * lab, pasien & kasir mengikuti hak akses menu per user (utility/aksesMenu.php). pasien = false atau { ubah, bpjs }:
  * di Klinik Hewan data pasien tidak diubah lewat form pasien manusia, bpjs = tombol cari peserta BPJS.
+ * daftar = false atau { lokal, bpjs, hewan, kios }: aturan module/admisi/pendaftaran (console: kiosk, module/admisi/counter-ticket).
+ * loket = false atau { tiket, panggil }. faskes & monitoring hanya akun pusat.
  */
 function mbKelola(mysqli $k, string $role, int $idc): array
 {
-   if ($idc <= 0) return ['hrd' => false, 'user' => false, 'lab' => false, 'pasien' => false];
+   $pusat = ['faskes' => in_array($role, ['superadmin', 'administrator'], true), 'monitoring' => $role === 'superadmin'];
+   if ($idc <= 0) return ['hrd' => false, 'user' => false, 'lab' => false, 'pasien' => false, 'kasir' => false, 'resep' => false, 'obat' => false, 'daftar' => false, 'loket' => false] + $pusat;
    require_once __DIR__ . '/../utility/liniProduk.php';
    $admin = in_array($role, ['admin', 'superadmin', 'administrator'], true);
    require_once __DIR__ . '/../utility/aksesMenu.php';
@@ -156,9 +172,34 @@ function mbKelola(mysqli $k, string $role, int $idc): array
    $menu = amUserLogin($k); // null = menu bawaan peran
    $klinis = $admin || in_array($role, ['dokter', 'perawat', 'bidan', 'analislab'], true);
    $lab = $menu === null ? $klinis : in_array('lab/permintaan-lab', $menu, true);
-   $pasien = $menu === null ? $klinis || in_array($role, ['receptionis', 'kasir', 'apoteker'], true) : in_array('admisi/registrasi-new', $menu, true);
-   return ['hrd' => $role === 'hrd' || ($admin && !praktikMandiri($k, $idc)), 'user' => $admin, 'lab' => $lab,
-      'pasien' => $pasien ? ['ubah' => !klinikHewan($k, $idc), 'bpjs' => bpjsAktif($k, $idc) && lpMenu('bpjs', $k, $idc)] : false];
+   $pasien = $menu === null ? $klinis || in_array($role, ['receptionis', 'apoteker'], true) : in_array('admisi/registrasi-new', $menu, true);
+   try {
+      $punya = $admin ? [] : ($menu ?? amBawaan($role, mbGabung($k, $role, $idc)));
+      $kasir = $admin || in_array('admin/kasir', $punya, true);
+      $resep = $admin || in_array('pharmacy/permintaan-resep', $punya, true);
+      $obat = $admin || in_array('admin/pharmacy', $punya, true);
+   } catch (Throwable $e) {
+      error_log('[mobile/auth kasir] ' . $e->getMessage());
+      $kasir = $role === 'kasir' && $menu === null;
+      $resep = $obat = $role === 'apoteker' && $menu === null;
+      $punya = $menu ?? [];
+   }
+   $kios = $role === 'console';
+   $loket = ['tiket' => $admin || $kios || in_array('admisi/counter-ticket', $punya, true), 'panggil' => $admin || $kios || in_array('admisi/counter-call', $punya, true)];
+   $daftar = false;
+   if ($admin || $kios || in_array('admisi/registrasi-poliklinik', $punya, true)) {
+      $hewan = klinikHewan($k, $idc);
+      $bpjs = !$hewan && bpjsAktif($k, $idc);
+      $st = $k->prepare('SELECT 1 FROM setting_antrol WHERE id_customer = ? LIMIT 1');
+      $st->bind_param('i', $idc);
+      $st->execute();
+      $daftar = ['lokal' => !$bpjs || (bool) $st->get_result()->fetch_row(), 'bpjs' => $bpjs, 'hewan' => $hewan, 'kios' => $kios];
+      $st->close();
+   }
+   return ['hrd' => $role === 'hrd' || ($admin && !praktikMandiri($k, $idc)), 'user' => $admin, 'lab' => $lab, 'kasir' => $kasir, 'resep' => $resep,
+      'obat' => $obat ? ['bpjs' => bpjsAktif($k, $idc)] : false,
+      'pasien' => $pasien ? ['ubah' => !klinikHewan($k, $idc), 'bpjs' => bpjsAktif($k, $idc) && lpMenu('bpjs', $k, $idc)] : false,
+      'daftar' => $daftar, 'loket' => $loket['tiket'] || $loket['panggil'] ? $loket : false] + $pusat;
 }
 
 /** Data user untuk tampilan aplikasi (tanpa data sensitif). */
@@ -180,11 +221,10 @@ function mbUser(mysqli $k): array
       'username' => (string) ($_SESSION['username'] ?? ''),
       'role' => $role,
       'klinik' => $klinik,
-      // halaman versi web lengkap untuk role ini (relatif dari /mobile/)
-      'web' => $role === 'console' ? '../module/admisi/counter-ticket' : '../module/admin',
       'menu' => mbMenu($role),
       // pintasan ke halaman yang ditutup admin lewat hak akses menu tidak ditampilkan
-      'pintas' => array_values(array_filter(mbPintas($role, $kelola), fn($x) => !in_array($x['url'], ['lab', 'pasien'], true) || $kelola[$x['url']])),
+      'pintas' => array_values(array_filter(mbPintas($role, $kelola), fn($x) => $kelola[['lab' => 'lab', 'pasien' => 'pasien', 'kasir' => 'kasir', 'harga' => 'kasir', 'resep' => 'resep', 'obat' => 'obat',
+         'pendaftaran' => 'daftar', 'kunjungan' => 'daftar'][$x['url']] ?? ''] ?? true)),
       'kelola' => $kelola,
       'laporan' => mbLaporan($k, $role, $idc),
    ];

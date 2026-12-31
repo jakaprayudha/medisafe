@@ -3,6 +3,7 @@
  * Tindakan / jasa (pasien_billing) satu kunjungan — module/admin/kasir_detail.
  *
  * GET    ?no=<visit_ID>        -> { status, data:[...] }
+ * GET    ?tarif=1               -> { status, data:[{nama, harga}] }   tarif aktif faskes (pilihan tambah tindakan)
  * GET    ?id=<id_billing>      -> { status, user:{...} }   (nama "user" dipertahankan untuk kompatibilitas)
  * POST   nomor_visit, item, qty, diskon, kategori, catatan   -> tambah (harga dari ms_tarif faskes)
  * PUT    iduser|id, jumlah|harga, diskon, qty?, catatan?      -> ubah
@@ -13,6 +14,7 @@
  * qty/diskon negatif atau diskon melebihi subtotal, session_start() ganda (Notice sebelum JSON).
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 header('Content-Type: application/json; charset=utf-8');
 
@@ -63,6 +65,17 @@ function ambilItem(mysqli $k, int $id, string $idc): array
 try {
    switch ($_SERVER['REQUEST_METHOD']) {
       case 'GET':
+         if (isset($_GET['tarif'])) {
+            // pilihan & harga sama dengan yang disimpan POST: tarif terakhir per nama
+            $st = $koneksi->prepare("SELECT tarif_name, tarif_amount FROM ms_tarif WHERE id_customer = ? AND tarif_status = 1 AND tarif_name <> '' ORDER BY id_tarif");
+            $st->bind_param('s', $idc);
+            $st->execute();
+            $tarif = [];
+            foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) $tarif[$r['tarif_name']] = ['nama' => $r['tarif_name'], 'harga' => (int) $r['tarif_amount']];
+            $st->close();
+            usort($tarif, fn($a, $b) => strcasecmp($a['nama'], $b['nama']));
+            balas(200, ['status' => 'success', 'data' => $tarif]);
+         }
          if (isset($_GET['id'])) balas(200, ['status' => 'success', 'user' => ambilItem($koneksi, (int) $_GET['id'], $idc)]);
          $no = trim((string) ($_GET['no'] ?? ''));
          $st = $koneksi->prepare("SELECT * FROM pasien_billing WHERE id_visit = ? AND id_customer = ? ORDER BY id_billing");

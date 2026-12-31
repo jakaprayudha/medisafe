@@ -11,6 +11,7 @@
  * Peran: admin, receptionis, dokter, perawat, bidan. Hanya faskes produk Klinik Hewan (403 BUKAN_KLINIK_HEWAN).
  */
 require_once __DIR__ . '/../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/liniProduk.php';
 require_once __DIR__ . '/../../utility/hewan.php';

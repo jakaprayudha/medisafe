@@ -10,6 +10,7 @@
 //   DELETE ?id_penerimaan=
 
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../report/farmasiStokService.php';
 require_once __DIR__ . '/../master/marginHarga.php';
 require_once __DIR__ . '/../master/pharmacyAkses.php';

@@ -15,6 +15,7 @@
  * - getID / PUT / DELETE dulu tanpa cek faskes: kunjungan faskes mana pun bisa dibaca / diubah / dihapus.
  */
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 date_default_timezone_set('Asia/Jakarta');
 header('Content-Type: application/json; charset=utf-8');
 

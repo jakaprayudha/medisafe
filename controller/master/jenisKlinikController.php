@@ -8,6 +8,7 @@
  *   POST id_customer=.., jenis=pratama|utama -> simpan
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/jenisKlinik.php';

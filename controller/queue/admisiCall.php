@@ -3,10 +3,11 @@
  * Panggil antrean admisi (module/admisi/counter-call). POST type=call, idAntri, id (counter), nomor, name, loket.
  *
  * Perbaikan: idAntri / counter ditempel langsung ke SQL (SQL injection); tanpa cek login; tidak ada log.
- * Catatan: transaction_queue belum punya kolom faskes, jadi antrean belum terpisah per faskes.
+ * Hanya antrean faskes yang sedang login (dulu id antrean faskes lain juga bisa dipanggil).
  */
 header('Content-Type: application/json');
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../socket/sendSocket.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -28,15 +29,20 @@ $idAntri = (string) ($_POST['idAntri'] ?? '');
    PANGGIL BERIKUTNYA
 ========================= */
 if ($type === 'call') {
-   $st = $koneksi->prepare("SELECT * FROM `transaction_queue` WHERE `id_queue` = ? LIMIT 1");
-   $st->bind_param('s', $idAntri);
+   $st = $koneksi->prepare("SELECT * FROM `transaction_queue` WHERE `id_queue` = ? AND id_customer = ? LIMIT 1");
+   $st->bind_param('si', $idAntri, $kdRumahSakit);
    $st->execute();
    $result = $st->get_result()->fetch_assoc();
    $st->close();
+   if (!$result) {
+      http_response_code(404);
+      echo json_encode(['status' => 'error', 'message' => 'Antrean tidak ditemukan di faskes ini.']);
+      exit;
+   }
 
-   if ($result && $result['counter'] === null) {
-      $st = $koneksi->prepare("UPDATE `transaction_queue` SET status = 'dipanggil', counter = ? WHERE `id_queue` = ?");
-      $st->bind_param('ss', $id, $idAntri);
+   if ($result['counter'] === null) {
+      $st = $koneksi->prepare("UPDATE `transaction_queue` SET status = 'dipanggil', counter = ? WHERE `id_queue` = ? AND id_customer = ?");
+      $st->bind_param('ssi', $id, $idAntri, $kdRumahSakit);
       $st->execute();
       $st->close();
    }

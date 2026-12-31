@@ -5,6 +5,7 @@
 // Obat master bawaan (id_customer 0) tidak diubah langsung: saat pertama diubah dibuat salinan
 // khusus faskes (respon new_id) dan master bawaan disembunyikan untuk faskes tsb.
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/pharmacyAkses.php';
 require_once __DIR__ . '/marginHarga.php';
 require_once __DIR__ . '/../../utility/activityLog.php';

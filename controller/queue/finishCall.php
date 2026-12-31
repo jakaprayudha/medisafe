@@ -5,6 +5,7 @@
  */
 header('Content-Type: application/json');
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../socket/sendSocket.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 mysqli_report(MYSQLI_REPORT_OFF);
@@ -18,8 +19,9 @@ if ($kdRumahSakit <= 0) {
 $idAntri = (string) ($_POST['idAntri'] ?? '');
 
 $lama = logAmbilBaris($koneksi, 'transaction_queue', 'id_queue', $idAntri);
-$st = $koneksi->prepare("UPDATE transaction_queue SET status = 'selesai' WHERE status = 'dipanggil' AND id_queue = ?");
-$ok = $st && $st->bind_param('s', $idAntri) && $st->execute();
+if ($lama && (int) ($lama['id_customer'] ?? 0) !== $kdRumahSakit) $lama = null; // antrean faskes lain
+$st = $koneksi->prepare("UPDATE transaction_queue SET status = 'selesai' WHERE status = 'dipanggil' AND id_queue = ? AND id_customer = ?");
+$ok = $st && $st->bind_param('si', $idAntri, $kdRumahSakit) && $st->execute();
 if ($ok) {
    if ($st->affected_rows > 0 && $lama) {
       logAktivitas($koneksi, 'antrean', 'selesai', ['tipe' => 'antrean_admisi', 'id' => $idAntri, 'label' => trim(($lama['no_antrian'] ?? '') . ' · ' . ($lama['nama_pasien'] ?? ''), ' ·')],

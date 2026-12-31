@@ -73,7 +73,7 @@ try {
          $baru = rkSatu($koneksi, "SELECT COUNT(*) n FROM (SELECT pv.id_patient FROM pasien_visit pv WHERE pv.id_customer = ? AND pv.id_patient <> '' AND pv.visit_status <> 99
             GROUP BY pv.id_patient HAVING MIN(pv.visit_date) >= ? AND MIN(pv.visit_date) < ?) x", 'iss', [$idc, $hari, $besok]);
          $hasil['judul'] = 'Pendaftaran hari ini';
-         $hasil['url'] = '../module/admisi/listdatakunjungan';
+         $hasil['url'] = 'kunjungan';
          $hasil['kartu'] = [
             rkKartu('Kunjungan', (int) ($h['total'] ?? 0), 'terdaftar', 'biru', 'daftar'),
             rkKartu('Pasien baru', (int) ($baru['n'] ?? 0), 'orang', 'hijau', 'akun'),
@@ -89,7 +89,7 @@ try {
          $h = rkSatu($koneksi, "SELECT SUM(COALESCE(status_bayar, 0) <> 1) tunggu, SUM(status_bayar = 1) lunas, SUM(CASE WHEN status_bayar = 1 THEN amount_results ELSE 0 END) uang
             FROM pasien_visit WHERE id_customer = ? AND visit_status = 4 AND visit_date = ?", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Kasir hari ini';
-         $hasil['url'] = '../module/admin/kasir';
+         $hasil['url'] = 'kasir';
          $hasil['kartu'] = [
             rkKartu('Belum bayar', (int) ($h['tunggu'] ?? 0), 'tagihan', 'kuning', 'kasir'),
             rkKartu('Lunas', (int) ($h['lunas'] ?? 0), 'transaksi', 'hijau', 'cek'),
@@ -108,7 +108,7 @@ try {
             FROM permintaan_pharmacy pp WHERE pp.id_customer = ? AND pp.created_at >= ? AND pp.created_at < ? GROUP BY pp.id_visit";
          $h = rkSatu($koneksi, "SELECT SUM(s1 > 0) tunggu, SUM(s1 = 0 AND s2 > 0) siap, SUM(mn = 3) selesai FROM ($per) x", 'iss', [$idc, $hari, $besok]);
          $hasil['judul'] = 'Resep hari ini';
-         $hasil['url'] = '../module/pharmacy/permintaan-resep';
+         $hasil['url'] = 'resep';
          $hasil['kartu'] = [
             rkKartu('Menunggu', (int) ($h['tunggu'] ?? 0), 'resep', 'kuning', 'resep'),
             rkKartu('Disiapkan', (int) ($h['siap'] ?? 0), 'resep', 'biru', 'stok'),
@@ -159,7 +159,7 @@ try {
       case 'console':
          $h = rkSatu($koneksi, "SELECT COUNT(*) total, SUM(status = 'menunggu') tunggu, SUM(status IN ('dipanggil', 'selesai')) panggil FROM transaction_queue WHERE id_customer = ? AND queue_date = ?", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Antrean hari ini';
-         $hasil['url'] = '../module/admisi/counter-call';
+         $hasil['url'] = 'panggil';
          $hasil['kartu'] = [
             rkKartu('Tiket', (int) ($h['total'] ?? 0), 'diambil', 'biru', 'tiket'),
             rkKartu('Menunggu', (int) ($h['tunggu'] ?? 0), 'antrean', 'kuning', 'jam'),
@@ -178,7 +178,7 @@ try {
             $f = rkSatu($koneksi, "SELECT COUNT(*) n FROM ms_faskes WHERE faskes_status = 1");
             $h = rkSatu($koneksi, "SELECT SUM(visit_status <> 99) total, COUNT(DISTINCT id_customer) aktif FROM pasien_visit WHERE visit_date = ?", 's', [$hari]);
             $hasil['judul'] = 'Seluruh faskes hari ini';
-            $hasil['url'] = $role === 'superadmin' ? 'dashboard' : '../module/admin/monitoring-antrean';
+            $hasil['url'] = $role === 'superadmin' ? 'dashboard' : 'antrean';
             $hasil['kartu'] = [
                rkKartu('Faskes aktif', (int) ($f['n'] ?? 0), 'terdaftar', 'biru', 'faskes'),
                rkKartu('Melayani', (int) ($h['aktif'] ?? 0), 'faskes hari ini', 'hijau', 'monitor'),
@@ -190,7 +190,7 @@ try {
          $h = rkSatu($koneksi, "SELECT SUM(visit_status <> 99) total, SUM(visit_status = 4) selesai, SUM(CASE WHEN status_bayar = 1 THEN amount_results ELSE 0 END) uang
             FROM pasien_visit WHERE id_customer = ? AND visit_date = ?", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Klinik hari ini';
-         $hasil['url'] = $role === 'administrator' ? '../module/admin/' : 'dashboard';
+         $hasil['url'] = $role === 'administrator' ? 'antrean' : 'dashboard';
          $hasil['kartu'] = [
             rkKartu('Kunjungan', (int) ($h['total'] ?? 0), 'pasien', 'biru', 'pegawai'),
             rkKartu('Selesai', (int) ($h['selesai'] ?? 0), 'dilayani', 'hijau', 'cek'),

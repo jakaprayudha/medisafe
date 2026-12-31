@@ -3,7 +3,6 @@
   <div class="m-app dalam">
     <header class="pb-kepala">
       <div class="pb-merek"><img src="icons/icon-192.png" alt=""><span>Medisafe</span></div>
-      <a class="pb-tombol" id="mWeb" href="../module/admin" aria-label="Buka versi web lengkap"></a>
       <a class="pb-avatar" id="mAvatar" href="akun" aria-label="Akun saya">·</a>
     </header>
 
@@ -50,7 +49,7 @@
         <div class="ph-judul"><h2>Kehadiran bulan ini</h2><a href="absensi">Riwayat</a></div>
         <div class="ph-rekap">
           <a href="absensi"><span>Hadir</span><b><i id="mHadir">0</i> hari</b><small id="mHadirKet"></small></a>
-          <a href="../module/admin/hrd_saya"><span>Sisa cuti</span><b><i id="mCuti">0</i> hari</b><em><u id="mCutiBar"></u></em><small id="mCutiKet"></small></a>
+          <a href="saya"><span>Sisa cuti</span><b><i id="mCuti">0</i> hari</b><em><u id="mCutiBar"></u></em><small id="mCutiKet"></small></a>
         </div>
       </section>
     </main>
@@ -61,7 +60,6 @@
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
-      $('mWeb').innerHTML = MS.ikon('web');
 
       var jamNow = new Date().getHours();
       $('mSalam').textContent = jamNow < 11 ? 'Selamat pagi' : jamNow < 15 ? 'Selamat siang' : jamNow < 19 ? 'Selamat sore' : 'Selamat malam';
@@ -74,7 +72,6 @@
         $('mNama').textContent = x.nama || x.username;
         $('mAvatar').textContent = (kata[0] || x.username || '?').charAt(0).toUpperCase();
         $('mSalam').textContent = $('mSalam').textContent.split(' · ')[0] + (x.klinik ? ' · ' + x.klinik : '');
-        $('mWeb').href = x.web || '../module/admin';
         // 4 kotak pintasan sesuai peran (mobile/auth.php mbPintas)
         var pintas = x.pintas && x.pintas.length ? x.pintas : (x.menu || []).map(function (m) { return { label: m.label, ikon: m.ikon, url: m.url, warna: 'biru' }; });
         $('mPintas').innerHTML = pintas.slice(0, 4).map(function (m) {

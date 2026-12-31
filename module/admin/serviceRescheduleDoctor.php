@@ -7,6 +7,7 @@
  * "berhasil" hanya bila baris benar-benar ter-update; pesan error memakai statement yang benar.
  */
 include "../../database/connect.php";
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/visitGuard.php';
 header("Content-Type: application/json; charset=utf-8");
 

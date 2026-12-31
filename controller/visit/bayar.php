@@ -11,6 +11,7 @@
  * ulang (nomor transaksi tertimpa), tidak ada cek uang >= total di server.
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require __DIR__ . '/_tagihan.php';
 header('Content-Type: application/json; charset=utf-8');
 

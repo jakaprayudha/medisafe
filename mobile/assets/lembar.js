@@ -107,7 +107,7 @@
 
   // Halaman cetak web ditampilkan sebagai pratinjau di dalam aplikasi. Cetak otomatisnya ditahan sampai tombol ditekan.
   var lapisCetak = null;
-  function cetak(alamat, nama) {
+  function cetak(alamat, nama, lebar) {   // lebar: lebar halaman asli dalam piksel (struk thermal lebih sempit)
     tutup();
     var url = new URL(alamat, document.baseURI).href, w = document.createElement('div');
     w.className = 'pl-cetak'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Pratinjau cetak');
@@ -121,11 +121,11 @@
       if (lapisCetak !== w) return;
       if (!/<body/i.test(t) || /Session anda telah berakhir/i.test(t)) throw 0;
       var sisip = '<base href="' + esc(url) + '"><script>window.__cetak=window.print.bind(window);window.print=function(){};<\/script><style>.tools,.toolbar,.no-print{display:none!important}@media screen{body{padding:20px!important;margin:0!important;max-width:none!important}}</style>';
-      var fr = document.createElement('iframe'), ukur = document.createElement('div'), W = 1000, besar = false;
+      var fr = document.createElement('iframe'), ukur = document.createElement('div'), W = lebar || 1000, besar = false;
       fr.title = 'Pratinjau ' + nama; ukur.className = 'pl-ukur'; fr.style.width = W + 'px'; fr.style.height = '600px';
       function atur() {
         if (!fr.contentDocument || !fr.contentDocument.body) return;
-        var s = besar ? 1 : kertas.clientWidth / W;
+        var s = besar ? Math.max(1, kertas.clientWidth / W * 1.6) : kertas.clientWidth / W;
         fr.style.height = fr.contentDocument.documentElement.scrollHeight + 'px';
         fr.style.transform = 'scale(' + s + ')'; ukur.style.width = W * s + 'px'; ukur.style.height = fr.offsetHeight * s + 'px';
       }
@@ -163,10 +163,12 @@
     });
     return {
       mulai: jalan,
+      ganti: function (q) { history.replaceState(history.state, '', alamat(q)); jalan(); },
       ke: function (q) { history.pushState({ dalam: 1 }, '', alamat(q)); jalan(); },
       kembali: function () { if (!kotor) return naik(); buangDulu().then(function (ya) { if (ya) { kotor = false; naik(); } }); },
       selesai: function () { kotor = false; naik(); },
-      kotor: function () { kotor = true; }
+      kotor: function () { kotor = true; },
+      bersih: function () { kotor = false; }
     };
   }
 
