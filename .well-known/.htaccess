@@ -1,0 +1,4 @@
+# Google hanya menerima assetlinks.json sebagai application/json (server mengirim isi folder ini sebagai text/plain).
+<Files "assetlinks.json">
+ForceType application/json
+</Files>
