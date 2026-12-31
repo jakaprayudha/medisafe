@@ -558,6 +558,160 @@ body.swal2-shown {
   height: 14px;
 }
 
+/* ---------- aplikasi mobile ---------- */
+.app-hp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--ms-border);
+  border-radius: var(--ms-radius);
+  color: var(--ms-text);
+  text-decoration: none;
+  transition: border-color .2s, background .2s;
+}
+
+.app-hp:hover {
+  border-color: var(--ms-primary);
+  background: rgba(15, 155, 142, .04);
+}
+
+.app-hp:focus-visible,
+.app-tutup:focus-visible {
+  outline: 2px solid var(--ms-primary);
+  outline-offset: 2px;
+}
+
+.app-hp img {
+  flex: none;
+  border-radius: 10px;
+}
+
+.app-teks {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-teks b,
+.app-teks small {
+  display: block;
+}
+
+.app-teks b {
+  font-size: 14px;
+}
+
+.app-teks small {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ms-muted);
+}
+
+.app-hp svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ms-primary);
+}
+
+.app-dialog {
+  position: fixed;
+  margin: auto;
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--ms-text);
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(18, 38, 77, .3);
+}
+
+.app-dialog::backdrop {
+  background: rgba(18, 38, 77, .55);
+}
+
+.app-dialog h2 {
+  padding: 0 28px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ms-navy);
+}
+
+.app-sub {
+  margin: 8px 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ms-muted);
+}
+
+.app-qr {
+  display: block;
+  margin: 0 auto;
+}
+
+.app-url {
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.app-cara {
+  margin: 18px 0 20px;
+  list-style: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ms-muted);
+}
+
+.app-cara li {
+  padding: 10px 0;
+  border-top: 1px solid var(--ms-border);
+}
+
+.app-cara b {
+  display: block;
+  color: var(--ms-text);
+}
+
+.app-cara em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ms-text);
+}
+
+.app-coba {
+  text-decoration: none;
+}
+
+.app-tutup {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--ms-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.app-tutup:hover {
+  background: var(--ms-bg);
+}
+
+.app-tutup svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* ---------- animasi ---------- */
 @keyframes msFadeUp {
   from {
