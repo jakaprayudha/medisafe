@@ -49,6 +49,11 @@
           <span class="pa-teks"><b>Ganti password</b><small>Wajib memasukkan password lama</small></span>
           <span class="pa-panah" data-ik="panah"></span>
         </button>
+        <button type="button" class="pa-baris pa-link" id="mBio" hidden>
+          <span class="pa-ikon hijau" data-ik="absen"></span>
+          <span class="pa-teks"><b>Masuk dengan biometrik</b><small id="mBioKet">Sidik jari, wajah, atau PIN HP</small></span>
+          <span class="pa-status" id="mBioStatus"></span>
+        </button>
         <a class="pa-baris pa-link" href="saya">
           <span class="pa-ikon biru" data-ik="cuti"></span>
           <span class="pa-teks"><b>Cuti, jadwal &amp; slip gaji</b><small>Ajukan cuti, lihat jadwal dan slip</small></span>
@@ -101,9 +106,30 @@
     <button type="submit" class="m-btn pm-btn" id="mPwBtn"><span class="m-spin"></span><span class="t">Simpan password</span></button>
   </form>
 
+  <!-- lembar login biometrik -->
+  <div class="pa-lapis" id="mBioLapis" hidden></div>
+  <form class="pa-lembar" id="mFormBio" novalidate hidden aria-labelledby="mBioJudul" role="dialog" aria-modal="true">
+    <div class="pa-lembar-pegangan"></div>
+    <div class="pa-lembar-atas">
+      <h2 id="mBioJudul">Masuk dengan biometrik</h2>
+      <button type="button" class="pb-tombol" id="mBioTutup" aria-label="Tutup"></button>
+    </div>
+    <div id="mBioAktif">
+      <p class="pa-bio-ket">Masuk berikutnya cukup dengan sidik jari, wajah, atau PIN HP ini. Datanya tetap di HP dan tidak dikirim ke Medisafe.</p>
+      <p class="pa-catatan pa-bio-awas">Jangan aktifkan di HP yang dipakai bersama. Siapa pun yang sidik jari, wajah, atau PIN-nya terdaftar di HP ini bisa masuk ke akun Anda.</p>
+      <input type="text" name="username" autocomplete="username" id="mBioUser" hidden>
+      <div class="pm-field"><label class="pm-sr" for="bioPw">Password Anda</label>
+        <div class="pm-input"><span class="pm-ikon" data-ik="kunci"></span><input type="password" id="bioPw" placeholder="Password Anda" autocomplete="current-password" enterkeyhint="go" required></div></div>
+      <div class="m-alert" id="mBioAlert" role="alert"></div>
+      <button type="submit" class="m-btn pm-btn" id="mBioBtn"><span class="m-spin"></span><span class="t">Aktifkan di HP ini</span></button>
+    </div>
+    <div class="pa-bio-daftar" id="mBioDaftar"></div>
+  </form>
+
   <nav class="m-nav" id="mNav" aria-label="Menu utama"></nav>
   <div class="m-offline" id="mOffline">Anda sedang offline</div>
 
+  <script src="assets/biometrik.js?v=<?= $v ?>"></script>
   <script>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
@@ -119,6 +145,7 @@
         $('mKlinik').textContent = x.klinik || 'Medisafe';
         $('mUser').textContent = x.username;
         $('mPwUser').value = x.username;
+        $('mBioUser').value = x.username;
       });
       MS.hrd('saya').then(function (r) {
         if (!r.success || !r.terdaftar || !r.pegawai) return;
@@ -223,8 +250,72 @@
         MS.tombolMuat(btn, true, 'Menyimpan…');
         MS.api('ganti_password', { lama: pl.value, baru: pb.value, ulang: pu.value }).then(function (r) {
           MS.tombolMuat(btn, false, 'Simpan password');
-          if (r.ok) { tutup(); MS.toast(r.pesan || 'Password berhasil diganti.', 'ok'); return; }
+          if (r.ok) {
+            var adaBio = !!MS.bio.ingatan() || BIO.length;
+            MS.bio.lupakan(); // server mencabut semua perangkat saat password diganti
+            tutup(); muatBio();
+            MS.toast((r.pesan || 'Password berhasil diganti.') + (adaBio ? ' Aktifkan lagi login biometrik.' : ''), 'ok');
+            return;
+          }
           MS.alertSet(al, 'err', r.pesan || 'Gagal mengganti password.');
+        });
+      });
+
+      // ---------- login biometrik ----------
+      var BIO = [], bl = $('mBioLapis'), bf = $('mFormBio'), bp = $('bioPw'), ba = $('mBioAlert'), bb = $('mBioBtn');
+      function tglBio(t) { var d = new Date(String(t || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }); }
+      function muatBio() {
+        return Promise.all([MS.bio.siap(), MS.api('bio_perangkat', {}), MS.bio.sidik()]).then(function (h) {
+          var bisa = h[0], r = h[1], ini = h[2];
+          if (!r.ok || (!r.boleh && !r.perangkat.length)) { $('mBio').hidden = true; return; }
+          BIO = r.perangkat;
+          var aktif = BIO.some(function (x) { return x.sidik === ini; });
+          if (ini && !aktif && MS.bio.ingatan().nama === $('mNama').textContent) MS.bio.lupakan(); // sudah dicabut dari tempat lain
+          $('mBio').hidden = !bisa && !BIO.length;
+          $('mBioStatus').innerHTML = aktif ? '<span class="pa-pil ok">Aktif</span>' : '<span class="pa-pil' + (bisa ? ' biru' : ' abu') + '">' + (bisa ? 'Aktifkan' : BIO.length + ' HP') + '</span>';
+          $('mBioAktif').hidden = aktif || !bisa || !r.boleh;
+          $('mBioDaftar').innerHTML = !BIO.length ? '' : '<h3>Aktif di</h3>' + BIO.map(function (x) {
+            return '<div class="pa-baris"><span class="pa-teks"><b>' + MS.esc(x.nama) + (x.sidik === ini ? ' (HP ini)' : '') + '</b><small>' + (x.dipakai ? 'Terakhir masuk ' + tglBio(x.dipakai) : 'Diaktifkan ' + tglBio(x.dibuat)) + '</small></span>'
+              + '<button type="button" class="pa-pil blok" data-cabut="' + x.id + '" aria-label="Matikan login biometrik di ' + MS.esc(x.nama) + '">Matikan</button></div>';
+          }).join('');
+          $('mBioDaftar').querySelectorAll('[data-cabut]').forEach(function (b) {
+            b.onclick = function () {
+              var x = BIO.filter(function (y) { return String(y.id) === b.getAttribute('data-cabut'); })[0];
+              b.disabled = true;
+              MS.api('bio_hapus', { id: x.id }).then(function (r) {
+                MS.toast(r.pesan, r.ok ? 'ok' : 'err');
+                if (r.ok && x.sidik === ini) MS.bio.lupakan();
+                if (r.ok && BIO.length === 1) tutupBio();
+                muatBio();
+              });
+            };
+          });
+        });
+      }
+      muatBio();
+      function tutupBio() {
+        if (bb.disabled) return;
+        bl.classList.remove('buka'); bf.classList.remove('buka');
+        setTimeout(function () { bl.hidden = true; bf.hidden = true; bp.value = ''; MS.alertHapus(ba); }, 220);
+      }
+      $('mBioTutup').innerHTML = MS.ikon('tutup');
+      $('mBio').addEventListener('click', function () {
+        bl.hidden = false; bf.hidden = false;
+        requestAnimationFrame(function () { bl.classList.add('buka'); bf.classList.add('buka'); });
+      });
+      $('mBioTutup').addEventListener('click', tutupBio);
+      bl.addEventListener('click', tutupBio);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !bf.hidden) tutupBio(); });
+      bf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        MS.alertHapus(ba);
+        if ($('mBioAktif').hidden || bb.disabled || MS.tandaiKosong([bp])) return;
+        MS.tombolMuat(bb, true, 'Menunggu verifikasi…');
+        MS.bio.aktifkan(bp.value).then(function (r) {
+          MS.tombolMuat(bb, false, 'Aktifkan di HP ini');
+          if (!r.ok) { MS.alertSet(ba, 'err', r.pesan || 'Login biometrik gagal diaktifkan.'); return; }
+          tutupBio(); muatBio();
+          MS.toast(r.pesan, 'ok');
         });
       });
 

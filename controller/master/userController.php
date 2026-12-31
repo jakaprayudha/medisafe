@@ -3,6 +3,7 @@ include '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/kioskSesi.php';
+require_once __DIR__ . '/../../utility/biometrik.php';
 require_once __DIR__ . '/../../utility/layananBpjs.php';
 require_once __DIR__ . '/../../utility/aksesMenu.php';
 
@@ -416,7 +417,18 @@ function getData($id_customer)
    [$byCode, $byName] = petaDokter(dokterFaskes($koneksi, $id_customer));
    $self = $_SESSION['uid_user'] ?? null;
 
+   $bio = []; // jumlah perangkat login biometrik per user
+   if (bmAdaTabel($koneksi)) {
+      $st = $koneksi->prepare("SELECT uid_user, COUNT(*) AS n FROM auth_biometrik WHERE id_customer=? GROUP BY uid_user");
+      $st->bind_param("i", $id_customer);
+      $st->execute();
+      foreach ($st->get_result()->fetch_all(MYSQLI_ASSOC) as $r) $bio[$r['uid_user']] = (int) $r['n'];
+      $st->close();
+      unset($r);
+   }
+
    foreach ($data as &$r) {
+      $r['biometrik'] = $bio[$r['uid_user']] ?? 0;
       $r['is_self'] = $r['uid_user'] === $self;
       $r['terkunci'] = !bolehUbah($r);
       $r['ttd'] = !empty($r['signature_user']);
@@ -525,12 +537,20 @@ function updateData($id_customer)
       $st = $koneksi->prepare("UPDATE ms_users SET status=? WHERE id_user=? AND id_customer=?");
       $st->bind_param("iii", $s, $id, $id_customer);
       if ($st->execute()) {
+         if (!$s) bmCabut($koneksi, (string) $lama['uid_user']); // login biometrik diaktifkan lagi oleh user bila akunnya aktif kembali
          if (!$s) kioskCabut($koneksi, (string) $lama['uid_user']); // login kiosk 30 hari ikut dicabut
          logAktivitas($koneksi, 'user', $s ? 'aktifkan' : 'nonaktifkan', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']],
             $lama['fullname'] . ' (' . $lama['roles'] . ')', ['status' => $lama['status']], ['status' => $s]);
          jawab(['status' => 'success', 'message' => $s ? 'User diaktifkan.' : 'User dinonaktifkan, tidak bisa login lagi.']);
       }
       jawab(['status' => 'error', 'message' => 'Gagal update status.'], 500);
+   }
+
+   // ================= CABUT LOGIN BIOMETRIK (HP hilang / diganti) =================
+   if (isset($_GET['cabut_biometrik'])) {
+      $n = bmCabut($koneksi, (string) $lama['uid_user']);
+      if ($n) logAktivitas($koneksi, 'user', 'biometrik_cabut', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']], "Login biometrik $n perangkat dicabut admin");
+      jawab(['status' => 'success', 'message' => $n ? 'Login biometrik dicabut. User masuk dengan password.' : 'Tidak ada login biometrik yang aktif.']);
    }
 
    $set = [];
@@ -610,6 +630,7 @@ function updateData($id_customer)
    $st->bind_param(str_repeat('s', count($vals) - 2) . "ii", ...$vals);
 
    if ($st->execute()) {
+      if ($gantiPw) bmCabut($koneksi, (string) $lama['uid_user']);
       if ($gantiPw) kioskCabut($koneksi, (string) $lama['uid_user']); // login kiosk 30 hari ikut dicabut
       [$l, $b] = logBeda($lama, $baruLog);
       if ($l || $b) logAktivitas($koneksi, 'user', 'ubah', ['tipe' => 'user', 'id' => $lama['uid_user'], 'label' => $lama['username']], 'Ubah data user', $l, $b);
@@ -644,6 +665,7 @@ function deleteData($id_customer)
    $st = $koneksi->prepare("DELETE FROM ms_users WHERE id_user=? AND id_customer=?");
    $st->bind_param("ii", $id, $id_customer);
    if ($st->execute() && $st->affected_rows > 0) {
+      bmCabut($koneksi, (string) $u['uid_user']);
       kioskCabut($koneksi, (string) $u['uid_user']);
       logAktivitas($koneksi, 'user', 'hapus', ['tipe' => 'user', 'id' => $u['uid_user'], 'label' => $u['username']], $u['fullname'] . ' (' . $u['roles'] . ')', $u);
       jawab(['status' => 'success', 'message' => 'User dihapus.']);

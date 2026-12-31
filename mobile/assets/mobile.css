@@ -726,3 +726,15 @@ a.pq-item:active { transform: scale(.985); background: var(--pm-muda); }
 .pm-input:focus-within .pm-ikon { background: var(--pm-utama); color: #fff; }
 .pq-no { color: var(--pm-langit-tua); }
 .pa-peran { color: var(--pm-langit-tua); }
+
+/* ---------- login biometrik ---------- */
+.m-btn.pm-bio { margin-top: 10px; background: #fff; border: 1.5px solid #d5e2ec; color: var(--pm-tua); }
+.pm-bio .ikb { display: inline-flex; }
+.pm-bio .ikb svg { width: 22px; height: 22px; }
+.pm-bio.loading .ikb { display: none; }
+.pm-bio[hidden], .pa-baris[hidden] { display: none; }
+.pa-bio-ket { margin: 0; color: #5b6676; font-size: 14px; line-height: 1.55; }
+.pa-bio-awas { margin: 12px 0 16px; }
+.pa-bio-daftar h3 { margin: 18px 0 0; font-size: 14px; font-weight: 700; color: var(--pm-tua); }
+.pa-bio-daftar .pa-baris { padding: 10px 0; }
+.pa-pil.biru { min-height: 36px; padding: 0 16px; background: var(--pm-muda); color: var(--pm-langit-tua); font-size: 13px; }

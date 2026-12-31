@@ -50,6 +50,14 @@ function authMasuk(mysqli $koneksi, string $username, string $password, string $
       $up->close();
    }
 
+   authMulaiSesi($koneksi, $datauser);
+   logAktivitas($koneksi, 'auth', 'login', ['tipe' => 'user', 'id' => $datauser['uid_user'], 'label' => $datauser['username']], 'Login sebagai ' . $datauser['roles'] . $label);
+   return ['ok' => true, 'user' => $datauser];
+}
+
+/** Isi sesi untuk user yang identitasnya SUDAH diverifikasi pemanggil (password di atas, atau biometrik di mobile/auth.php). */
+function authMulaiSesi(mysqli $koneksi, array $datauser): void
+{
    session_regenerate_id(true);
    unset($_SESSION['switch_dari'], $_SESSION['kode_dokter']); // login baru: bukan sesi switch user
 
@@ -70,7 +78,4 @@ function authMasuk(mysqli $koneksi, string $username, string $password, string $
    $_SESSION['id_customer'] = $datauser['id_customer'];
    $_SESSION['status'] = $datauser['status'];
    $_SESSION['fullname'] = $datauser['fullname'];
-
-   logAktivitas($koneksi, 'auth', 'login', ['tipe' => 'user', 'id' => $datauser['uid_user'], 'label' => $datauser['username']], 'Login sebagai ' . $datauser['roles'] . $label);
-   return ['ok' => true, 'user' => $datauser];
 }
