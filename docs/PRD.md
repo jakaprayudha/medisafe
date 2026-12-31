@@ -326,7 +326,7 @@ Lihat [README](../README.md#hak-akses-menu-per-user).
 
 ### Aplikasi mobile
 
-Tujuan: semua peran bisa menjalankan pekerjaan hariannya dari HP, tanpa membuka versi web. Alamatnya `app.medisafe.id/mobile`, bisa dipasang ke layar utama HP. Akun, data, dan aturannya sama dengan web.
+Tujuan: semua peran bisa menjalankan pekerjaan hariannya dari HP, tanpa membuka versi web. Alamatnya `app.medisafe.id/mobile`, bisa dipasang ke layar utama HP lewat kartu **Mobile Apps Medisafe** (kode QR dan cara pasang) di halaman login web. Akun, data, dan aturannya sama dengan web.
 
 Menu bawah berisi Beranda, dua menu sesuai peran, Absensi di tengah, dan Akun.
 
@@ -356,16 +356,19 @@ Menu bawah berisi Beranda, dua menu sesuai peran, Absensi di tengah, dan Akun.
 | Absensi | Masuk/pulang dengan foto wajah, jarak ke klinik, dan perangkat |
 | Cuti & slip gaji | Jadwal 7 hari, ajukan/batalkan cuti, slip gaji milik sendiri |
 | Admin | Dashboard, 12 laporan (Excel dan cetak), HRD lengkap, kelola user dan hak akses menu |
+| Login biometrik | Masuk dengan sidik jari, wajah, atau PIN HP. Diaktifkan sendiri di menu Akun dengan memasukkan password sekali; perangkat aktif bisa dilihat dan dimatikan, maksimal 5 per akun. Admin bisa mencabutnya di menu User mobile |
 | Akun | Profil, izin kamera/lokasi/notifikasi, ganti password. Lupa password tetap lewat admin klinik |
 
 Keputusan produk:
 - **Kasir tidak membuka rekam medis pasien.** Menu Pasien di kasir diganti Cek harga. Admin tetap bisa memberi akses lewat Hak Akses Menu.
 - Menu mengikuti hak akses per user dan produk faskes; pintasan yang ditutup admin tidak ditampilkan.
+- **Biometrik melengkapi password, tidak menggantikannya.** Data sidik jari dan wajah tetap di HP. Mengganti password mematikan login biometrik di semua HP; menonaktifkan akun juga mencabutnya. Akun Console Antrean tidak bisa memakainya.
 - Data pasien tidak disimpan di HP, sehingga aplikasi perlu koneksi internet.
 
 Batasan:
 - Masih hanya di web: foto kunjungan, tanda tangan, unggah SEP/FKPP, dokumen obat, profil dan kontrak faskes, serta mengubah jadwal dokter.
 - Fitur RME di luar form pemeriksaan (resep, lab, tindakan, dst.) memakai halaman web yang disesuaikan tampilannya untuk HP.
+- Login biometrik jangan diaktifkan di HP bersama: siapa pun yang sidik jari, wajah, atau PIN-nya terdaftar di HP itu bisa masuk ke akun tersebut. Di iPhone, kuncinya bisa ikut tersinkron ke perangkat Apple lain dengan Apple ID yang sama.
 - Foto absen hanya memastikan ada wajah, belum mencocokkan dengan wajah pegawai; HRD yang memeriksa.
 
 Lihat [README](../README.md#aplikasi-mobile-pwa-mobile).
@@ -495,8 +498,17 @@ Urutan sesuai prioritas yang disarankan.
 
 ### Aplikasi mobile — tahap berikutnya
 
-#### 14. APK Android
-- Bungkus `/mobile` menjadi APK. Manifest, ikon, dan service worker sudah siap; pembungkusan, penandatanganan, dan distribusinya belum dikerjakan.
+#### 14. Terbit di Play Store
+- **Sudah:** APK dan AAB versi 1.0.0 (`id.medisafe.app`), ikon, gambar utama, dan 5 tangkapan layar. Aplikasi menampilkan `/mobile` yang sedang berjalan, jadi rilis mobile langsung ikut berubah tanpa unggah ulang.
+- **Belum:**
+  - Verifikasi domain lolos (perlu satu aturan di konfigurasi server). Sampai itu terpasang, bilah alamat browser terlihat di aplikasi.
+  - Akun developer Google **organisasi** dengan nomor D-U-N-S, wajib untuk aplikasi medis.
+  - Halaman kebijakan privasi publik, ditautkan di Play Store dan di dalam aplikasi.
+  - Akun uji untuk reviewer Google di faskes demo, tanpa data pasien asli.
+  - Formulir Health apps dan Data safety (data kesehatan, foto wajah, lokasi).
+  - Sidik jari App signing key dari Play Console, ditambahkan setelah AAB pertama diunggah.
+  - Cadangan kunci tanda tangan di tempat aman.
+- **Selesai bila:** aplikasi bisa diunduh dari Play Store dan tampil layar penuh tanpa bilah alamat.
 
 #### 15. Fitur yang masih hanya di web
 - Foto kunjungan, tanda tangan, unggah SEP/FKPP, dokumen obat, serta profil dan kontrak faskes.
@@ -513,6 +525,11 @@ Urutan sesuai prioritas yang disarankan.
 
 ## Catatan rilis
 
+- Login biometrik mobile (31 Desember 2026): sudah live. Migrasi `20261231b_login_biometrik.sql` (tabel `auth_biometrik`) sudah dijalankan di produksi.
+  - Diuji secara lokal: percobaan masuk dengan data palsu (pemutaran ulang, kunci lain, situs lain) ditolak; aktivasi, login, pencabutan, dan ganti password berjalan di Chrome dengan sensor virtual. Login password web dan mobile tidak berubah.
+  - Belum diuji: HP Android dan iPhone sungguhan, serta di dalam APK.
+- Aplikasi Android 1.0.0 (31 Desember 2026): APK dan AAB sudah dibuat dan ditandatangani, belum terbit. Diuji di emulator sampai halaman login, dengan verifikasi domain dilewati; login, kamera, lokasi, dan notifikasi di dalam APK belum diuji. Berkas verifikasi domain sudah live, tetapi ditolak Google karena server mengirimnya dengan jenis yang salah (lihat butir 14).
+- Kartu Mobile Apps Medisafe di halaman login web (31 Desember 2026): sudah live, tanpa migrasi. Kode QR sudah dicek mengarah ke alamat yang benar; pemasangan di HP sungguhan belum diuji.
 - Aplikasi mobile (30–31 Desember 2026): sudah live untuk semua peran.
   - Migrasi `20261231_absensi_bukti.sql` (tabel `hrd_absensi_bukti`, `hrd_setting_lokasi`) **belum dijalankan** di produksi; tabel dibuat otomatis saat modul HRD atau absensi pertama dibuka. Pastikan folder `uploads/absensi/` di server bisa ditulis web server.
   - Diuji secara lokal di browser ukuran HP dengan akun tiap peran, database uji, dan BPJS tiruan. Setelah rilis, halaman produksi hanya dicek bisa dibuka, belum dengan login.
