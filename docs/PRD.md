@@ -1,9 +1,9 @@
-# PRD — Pengembangan Medisafe (RME, Antrean, Surat, HRD & BPJS)
+# PRD — Pengembangan Medisafe (RME, Antrean, Surat, HRD, BPJS & Aplikasi Mobile)
 
-Dokumen ini mencatat fitur RME, antrean/kiosk, surat, dan HRD yang sudah selesai dan yang direncanakan berikutnya.
+Dokumen ini mencatat fitur RME, antrean/kiosk, surat, HRD, dan aplikasi mobile yang sudah selesai dan yang direncanakan berikutnya.
 Perbarui setiap kali fitur dikerjakan, selesai, atau prioritasnya berubah.
 
-Terakhir diperbarui: 25 Desember 2026
+Terakhir diperbarui: 31 Desember 2026
 
 ## Prinsip
 
@@ -324,9 +324,55 @@ Lihat [README](../README.md#hak-akses-menu-per-user).
 | Menu RME berkelompok | RME Poliklinik, Rawat Inap, Persalinan | Dua baris: kelompok di atas (Pemeriksaan, Obat, Penunjang, Tindakan, dst.), isi kelompok di bawah. Tujuan tiap menu tidak berubah |
 | Gaya tab seragam | Menu Farmasi, detail dokter, detail tenaga kesehatan, daftar pemeriksaan perawat (poli & rawat inap) | Satu baris, senada dengan menu RME |
 
-### HRD (versi web)
+### Aplikasi mobile
 
-Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Semua role bisa membuka **Absensi & Cuti Saya** dari menu profil bila akunnya ditautkan ke data pegawai.
+Tujuan: semua peran bisa menjalankan pekerjaan hariannya dari HP, tanpa membuka versi web. Alamatnya `app.medisafe.id/mobile`, bisa dipasang ke layar utama HP. Akun, data, dan aturannya sama dengan web.
+
+Menu bawah berisi Beranda, dua menu sesuai peran, Absensi di tengah, dan Akun.
+
+| Peran | Menu utama | Pintasan lain di Beranda |
+|---|---|---|
+| Dokter, perawat, bidan | Periksa, Antrean | Pasien, Jadwal dokter |
+| Pendaftaran | Daftar, Antrean | Kunjungan, Pasien, Jadwal dokter |
+| Kasir | Kasir, Tagihan | Laporan kasir, Cek harga |
+| Farmasi | Resep, Antrean | Stok obat, Obat kedaluwarsa |
+| Analis lab | Lab, Antrean | Pasien, Jadwal dokter |
+| HRD | HRD, Persetujuan cuti | Pegawai, Absensi tim, Jadwal shift |
+| Admin klinik | Dashboard, Laporan | HRD (praktik mandiri: Pasien), User |
+| Console antrean | Tiket, Panggil | Daftar poli, Check-in Mobile JKN (klinik BPJS) |
+| Superadmin (pusat) | Dashboard, Laporan | Monitoring antrean online, Faskes |
+| Administrator (pusat) | Faskes, Laporan | Faskes baru, Profil |
+
+| Fitur | Yang bisa dilakukan |
+|---|---|
+| Beranda | Ringkasan hari ini dan grafik 7/30 hari sesuai peran |
+| Periksa | Antrean pasien, rekam medis, form pemeriksaan, fitur RME lain, dan riwayat iCare BPJS di dalam aplikasi |
+| Pendaftaran & kunjungan | Cari pasien, cek kepesertaan BPJS, daftarkan ke poli dan dokter; check-in, tanda vital, ganti dokter, ubah waktu, batalkan, cetak tiket |
+| Loket | Ambil nomor, check-in Mobile JKN, panggil dan selesaikan antrean |
+| Pasien | Cari, riwayat, dokumen, rujukan, tambah/ubah data, rekam wajah |
+| Kasir | Rincian tagihan (tindakan & obat) dan pembayaran; Cek harga menampilkan tarif tindakan dan harga obat tanpa data pasien |
+| Farmasi | Proses resep, stok dan kartu stok, penerimaan, data obat |
+| Lab | Daftar permintaan, isi hasil per parameter, cetak |
+| Absensi | Masuk/pulang dengan foto wajah, jarak ke klinik, dan perangkat |
+| Cuti & slip gaji | Jadwal 7 hari, ajukan/batalkan cuti, slip gaji milik sendiri |
+| Admin | Dashboard, 12 laporan (Excel dan cetak), HRD lengkap, kelola user dan hak akses menu |
+| Akun | Profil, izin kamera/lokasi/notifikasi, ganti password. Lupa password tetap lewat admin klinik |
+
+Keputusan produk:
+- **Kasir tidak membuka rekam medis pasien.** Menu Pasien di kasir diganti Cek harga. Admin tetap bisa memberi akses lewat Hak Akses Menu.
+- Menu mengikuti hak akses per user dan produk faskes; pintasan yang ditutup admin tidak ditampilkan.
+- Data pasien tidak disimpan di HP, sehingga aplikasi perlu koneksi internet.
+
+Batasan:
+- Masih hanya di web: foto kunjungan, tanda tangan, unggah SEP/FKPP, dokumen obat, profil dan kontrak faskes, serta mengubah jadwal dokter.
+- Fitur RME di luar form pemeriksaan (resep, lab, tindakan, dst.) memakai halaman web yang disesuaikan tampilannya untuk HP.
+- Foto absen hanya memastikan ada wajah, belum mencocokkan dengan wajah pegawai; HRD yang memeriksa.
+
+Lihat [README](../README.md#aplikasi-mobile-pwa-mobile).
+
+### HRD
+
+Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Semua role bisa membuka **Absensi & Cuti Saya** dari menu profil bila akunnya ditautkan ke data pegawai. Semua fitur ini juga tersedia di [aplikasi mobile](#aplikasi-mobile); akun yang belum ditautkan akan ditautkan otomatis saat pertama membuka absensi di sana.
 
 | Fitur | Tempat | Catatan |
 |---|---|---|
@@ -334,6 +380,7 @@ Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Sem
 | Data pegawai | HRD > Data Pegawai | Identitas, jabatan/unit, status kerja, tautan akun login, STR/SIP, gaji pokok, tunjangan/potongan tetap, kuota cuti. Pegawai berriwayat hanya bisa dinonaktifkan |
 | Jadwal shift | HRD > Jadwal Shift | Master shift (termasuk shift malam lewat tengah malam, toleransi telat), grid bulanan klik-per-sel, isi massal per hari dalam rentang tanggal |
 | Absensi mandiri | Absensi & Cuti Saya | Tombol masuk/pulang; opsional dibatasi IP jaringan klinik. Telat dihitung dari jam masuk shift + toleransi |
+| Bukti absen mobile | Aplikasi mobile > Absensi; diperiksa di HRD > Absensi | Foto wajah, jarak ke klinik, dan perangkat. HRD melihat tanda untuk absen di luar area, wajah tidak terdeteksi, perangkat baru, dan satu HP dipakai beberapa pegawai. Titik klinik diambil dari pengaturan HRD atau koordinat Satu Sehat; radius bawaan 100 m. Absen dari luar area bawaannya tetap diterima, bisa diatur agar ditolak |
 | Absensi (HRD) | HRD > Absensi | Daftar harian + koreksi manual (tercatat di log aktivitas), rekap bulanan (hadir, telat, izin, sakit, cuti, alpa, jam kerja) + CSV, pengaturan IP & kuota cuti bawaan |
 | Cuti & izin | HRD > Cuti & Izin, Absensi & Cuti Saya | Jenis: cuti tahunan, cuti khusus, izin, sakit. Persetujuan HRD; cek saldo cuti tahunan dan tanggal bentrok. Hari dihitung per hari kalender |
 | Penggajian sederhana | HRD > Penggajian | Draft per bulan dari gaji pokok + komponen tetap + rekap kehadiran; ubah per pegawai; finalkan (terkunci); slip cetak & CSV. Pegawai hanya melihat slip miliknya yang sudah final |
@@ -427,7 +474,8 @@ Urutan sesuai prioritas yang disarankan.
 ### HRD — tahap berikutnya
 
 #### 9. HRD versi mobile
-- Absen dari aplikasi mobile (lokasi/geofence + foto), memakai API `controller/hrd/hrdController.php` yang sudah ada.
+- Selesai (31 Desember 2026), lihat [Aplikasi mobile](#aplikasi-mobile).
+- Belum: pencocokan foto absen dengan wajah pegawai.
 
 #### 10. Payroll lanjutan
 - Potongan otomatis (alpa, telat), PPh 21, BPJS Kesehatan & Ketenagakerjaan, lembur dari jam kerja, ekspor transfer bank.
@@ -445,8 +493,33 @@ Urutan sesuai prioritas yang disarankan.
 #### 13. Ambang & notifikasi
 - Ambang "lambat" bisa diatur per layanan (saat ini 5 detik), dan notifikasi ke admin bila gangguan berlangsung lebih dari beberapa menit.
 
+### Aplikasi mobile — tahap berikutnya
+
+#### 14. APK Android
+- Bungkus `/mobile` menjadi APK. Manifest, ikon, dan service worker sudah siap; pembungkusan, penandatanganan, dan distribusinya belum dikerjakan.
+
+#### 15. Fitur yang masih hanya di web
+- Foto kunjungan, tanda tangan, unggah SEP/FKPP, dokumen obat, serta profil dan kontrak faskes.
+
+#### 16. Kunci akses di tingkat API
+- Sebagian API kasir dan riwayat pasien hanya memeriksa login dan klinik, belum peran. Menu kasir sudah tidak menampilkan rekam medis, tetapi pembatasannya belum dijaga di API. Terkait butir 11.
+- Tutup akses URL langsung ke folder foto absen (`uploads/absensi/`).
+
+### Pengingat WhatsApp
+
+#### 17. Pengingat WA otomatis
+- **Lingkup:** vaksin hewan, kontrol hewan dan kecantikan, serta recall gigi, memakai gateway WhatsApp yang sudah ada dengan pilihan per klinik.
+- **Status:** rancangan disepakati, belum dikerjakan. Butuh cron di server.
+
 ## Catatan rilis
 
+- Aplikasi mobile (30–31 Desember 2026): sudah live untuk semua peran.
+  - Migrasi `20261231_absensi_bukti.sql` (tabel `hrd_absensi_bukti`, `hrd_setting_lokasi`) **belum dijalankan** di produksi; tabel dibuat otomatis saat modul HRD atau absensi pertama dibuka. Pastikan folder `uploads/absensi/` di server bisa ditulis web server.
+  - Diuji secara lokal di browser ukuran HP dengan akun tiap peran, database uji, dan BPJS tiruan. Setelah rilis, halaman produksi hanya dicek bisa dibuka, belum dengan login.
+  - Belum diuji: HP sungguhan, printer thermal, suara panggilan, serta koneksi BPJS, PCare, dan Dinkes asli. Coba dulu di satu klinik.
+  - Bila HP masih menampilkan versi lama, tutup aplikasi lalu buka lagi.
+- Antrean loket per faskes (31 Desember 2026): daftar, panggil, dan selesai antrean loket kini hanya untuk faskes yang login. Sebelumnya antrean semua faskes tercampur, juga di versi web. Tanpa migrasi; diuji secara lokal.
+- Kedip mata eKYC TTE lebih peka (30 Desember 2026): kedipan biasa kini cukup, tidak perlu memejam lama dan rapat. Sudah live, tanpa migrasi; belum ada hasil uji kamera di lapangan yang tercatat.
 - Migrasi dijalankan berurutan dari folder `migrations/`. Status di produksi per 10 Desember 2026: semua migrasi sampai `20261210b_surat_verifikasi.sql` sudah dijalankan (termasuk `pasien_anestesi`, `pasien_operasi`, `rme_catatan`, `kiosk_token`, `surat_verifikasi`).
 - Indikator Mobile JKN hanya kunjungan selesai (30 Desember 2026): pembilang dan pembagi kini hanya kunjungan yang selesai dilayani; sudah live, tanpa migrasi. Dilaporkan karena angka per tanggal berbeda dengan dashboard BPJS; data produksi dicek (hanya baca): booking belum check-in dan pendaftaran yang tidak diselesaikan ikut terhitung di rumus lama, selisih 1–20 poin per hari tergantung klinik. Diuji secara lokal. Rumus resmi BPJS belum dipastikan; perlu dicocokkan dengan angka dashboard BPJS satu faskes.
 - Perbaikan collation tabel produk (30 Desember 2026): 15 tabel Klinik Hewan, Kecantikan, Gigi, dan unit jejaring Puskesmas memakai collation berbeda dengan tabel kunjungan sehingga gabungan data gagal (error 1267, dicek di produksi untuk vaksin hewan, rencana gigi, dan treatment estetika). Migrasi `20261231_kolasi_produk.sql` sudah dijalankan di produksi; aplikasi juga menyamakannya otomatis saat modul dibuka. Uji gabungan vaksin hewan–kunjungan di produksi berhasil setelah migrasi.
