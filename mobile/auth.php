@@ -71,8 +71,8 @@ function mbMenu(string $role): array
 function mbPintas(string $role, array $kelola): array
 {
    $p = fn($label, $ikon, $url, $warna) => ['label' => $label, 'ikon' => $ikon, 'url' => $url, 'warna' => $warna];
-   $pasien = $p('Pasien', 'pasien', '../module/admin/patient', 'ungu');
-   $jadwal = $p('Jadwal', 'kalender', '../module/admin/jadwal_dokter', 'kuning');
+   $pasien = $p('Pasien', 'pasien', 'pasien', 'ungu');
+   $jadwal = $p('Jadwal', 'kalender', 'jadwal', 'kuning');
    switch ($role) {
       case 'dokter':
          return [$p('Periksa', 'stetoskop', 'periksa', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
@@ -86,7 +86,7 @@ function mbPintas(string $role, array $kelola): array
       case 'apoteker':
          return [$p('Resep', 'resep', '../module/pharmacy/permintaan-resep', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Stok obat', 'stok', '../module/admin/pharmacy', 'kuning'), $p('Kedaluwarsa', 'kedaluwarsa', 'laporan?r=expired', 'merah')];
       case 'analislab':
-         return [$p('Lab', 'lab', 'lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $p('Pasien', 'pasien', 'pasien', 'ungu'), $jadwal];
+         return [$p('Lab', 'lab', 'lab', 'biru'), $p('Antrean', 'antrean', 'antrean', 'hijau'), $pasien, $jadwal];
       case 'hrd':
          return [$p('Pegawai', 'pegawai', 'hrd?m=pegawai', 'biru'), $p('Persetujuan', 'setuju', 'antrean', 'hijau'), $p('Absensi tim', 'jam', 'hrd?m=absensi', 'kuning'), $p('Jadwal', 'kalender', 'hrd?m=jadwal', 'ungu')];
       case 'administrator':
@@ -183,7 +183,8 @@ function mbUser(mysqli $k): array
       // halaman versi web lengkap untuk role ini (relatif dari /mobile/)
       'web' => $role === 'console' ? '../module/admisi/counter-ticket' : '../module/admin',
       'menu' => mbMenu($role),
-      'pintas' => mbPintas($role, $kelola),
+      // pintasan ke halaman yang ditutup admin lewat hak akses menu tidak ditampilkan
+      'pintas' => array_values(array_filter(mbPintas($role, $kelola), fn($x) => !in_array($x['url'], ['lab', 'pasien'], true) || $kelola[$x['url']])),
       'kelola' => $kelola,
       'laporan' => mbLaporan($k, $role, $idc),
    ];
