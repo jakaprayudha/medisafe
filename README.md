@@ -436,14 +436,15 @@ Kunci: `ranap`, `ugd`, `lab`, `bpjs`, `pcare`, `satusehat` (termasuk IDSH), `din
 
 ## Aplikasi mobile (PWA `/mobile`)
 
-Aplikasi untuk HP yang bisa dipasang dari browser (manifest + service worker) dan disiapkan untuk dibungkus jadi APK. Semua menu dibuka di dalam aplikasi, tidak ada tautan ke halaman web. Data dan aturan bisnis tetap dari `controller/` yang dipakai web; `mobile/` hanya berisi tampilan dan endpoint baca pelengkap.
+Aplikasi untuk HP yang bisa dipasang dari browser (manifest + service worker) atau lewat [aplikasi Android](#aplikasi-android-apk--aab). Semua menu dibuka di dalam aplikasi, tidak ada tautan ke halaman web. Data dan aturan bisnis tetap dari `controller/` yang dipakai web; `mobile/` hanya berisi tampilan dan endpoint baca pelengkap.
 
 ### Bagian utama
 
 | Bagian | File |
 |---|---|
 | Login, sesi, ganti password, menu & hak akses | `mobile/auth.php`: `mbMenu()` (2 menu bawah per peran), `mbPintas()` (4 pintasan Beranda), `mbKelola()` (halaman yang boleh dibuka), `mbLaporan()` (laporan yang boleh dibuka) |
-| Aturan login bersama web & mobile | `utility/authMasuk.php` (`authMasuk()`) |
+| Aturan login bersama web & mobile | `utility/authMasuk.php`: `authMasuk()` (password), `authMulaiSesi()` (isi sesi setelah identitas terverifikasi) |
+| Login biometrik | `utility/biometrik.php`, `mobile/assets/biometrik.js`, lihat [Login biometrik](#login-biometrik) |
 | Kepala halaman | `mobile/_kepala.php` (`<base>` ke folder `/mobile/`, versi aset `$v`) |
 | Endpoint data (hanya baca) | `ringkasan.php` (Beranda), `daftar.php` (Antrean), `rekam.php` (rekam medis), `kunjungan_data.php`, `antrean_data.php`, `jadwal_data.php`, `farmasi_data.php`, `harga_data.php`; helper `_data.php` (`rkMulai`, `rkQ`, `rkSatu`, `rkJawab`) |
 | Status galat untuk mobile | `utility/jawabMobile.php` |
@@ -458,6 +459,7 @@ JS bersama di `mobile/assets/`:
 | `angka.js` (`MD`) | Format angka & tanggal, periode, panel, grafik (Chart.js) |
 | `kerangka.js` (`MK`) | Kerangka halaman satu tampilan: judul, permintaan data, kartu pasien |
 | `adaptor.js` | Mengganti select2, SweetAlert, modal, dan flatpickr dengan komponen mobile di form pemeriksaan; logikanya tetap `controller/doctor/kunjunganrj.js` |
+| `biometrik.js` (`MS.bio`) | Aktifkan dan masuk dengan biometrik |
 | `ikon.js` | Ikon |
 
 ### Halaman
@@ -465,7 +467,7 @@ JS bersama di `mobile/assets/`:
 | Halaman | Isi | Sumber data / padanan web |
 |---|---|---|
 | `index`, `reset` | Login, lupa password (hanya mencatat permintaan; admin klinik yang mereset) | `auth.php` |
-| `home`, `akun` | Beranda per peran; profil, izin perangkat, ganti password | `ringkasan.php`, `auth.php` |
+| `home`, `akun` | Beranda per peran; profil, izin perangkat, ganti password, login biometrik | `ringkasan.php`, `auth.php` |
 | `absensi`, `saya` | Absen dengan bukti; jadwal shift, cuti, slip gaji sendiri | `controller/hrd/hrdController.php` |
 | `antrean` | Daftar kerja hari ini sesuai peran | `daftar.php` |
 | `periksa`, `rekam-medis`, `form-periksa`, `form-periksa-b`, `rme` | Antrean periksa, rekam medis, form RME tipe 1 & 2, fitur RME lain | `rekam.php`, `controller/visit/*` |
@@ -484,9 +486,51 @@ JS bersama di `mobile/assets/`:
 - **Status galat.** Server produksi mengganti isi respons 4xx/5xx dengan halaman HTML sehingga pesan JSON hilang. Endpoint khusus mobile selalu menjawab 200 dengan `ok`, `pesan`, dan `kode`. Controller web yang juga dipanggil aplikasi cukup menambahkan `require_once utility/jawabMobile.php` setelah `connect.php`: untuk header `X-Requested-With: medisafe-mobile`, status ≥ 400 dikirim sebagai 200 + header `X-Kode`. Respons untuk web tidak berubah.
 - **Nama file.** `antrean.php` dan `auth.php` ada di `$public_pages` produksi. Jangan pakai nama itu untuk endpoint data; gunakan `*_data.php`.
 - **Hak akses.** `mbKelola()` dan `mbLaporan()` mengikuti menu bawaan peran, `akses_menu` per user, dan lini produk, tetapi hanya mengatur tampilan. Endpoint tetap wajib memeriksa peran dan `id_customer` sendiri.
-- **Service worker.** Setiap perubahan tampilan mobile: naikkan `VERSI` dan `?v=` di `sw.js` serta `$v` di `_kepala.php` (saat ini v15), dan tambahkan halaman/aset baru ke `KERANGKA`. Endpoint `.php` tidak pernah di-cache; halaman disimpan tanpa parameter URL agar nomor RM tidak tertinggal di HP.
+- **Service worker.** Setiap perubahan tampilan mobile: naikkan `VERSI` dan `?v=` di `sw.js` serta `$v` di `_kepala.php` (saat ini v16), dan tambahkan halaman/aset baru ke `KERANGKA`. Cloudflare menyimpan `sw.js` sampai 4 jam (`max-age=14400`), jadi versi barunya bisa terlambat terbaca; halaman tetap langsung baru karena diambil dari jaringan dan asetnya memakai `?v=`. Endpoint `.php` tidak pernah di-cache; halaman disimpan tanpa parameter URL agar nomor RM tidak tertinggal di HP.
 - **Tautan** menu harus relatif terhadap `/mobile/`, tidak ke `../module/`.
 - **Kamera, lokasi, dan service worker** hanya berjalan di HTTPS (atau `localhost`).
+
+### Login biometrik
+
+Sidik jari, wajah, atau PIN HP lewat WebAuthn, tanpa library tambahan. Pencocokan dilakukan HP; server hanya menyimpan kunci publik per perangkat di `auth_biometrik` (`migrations/20261231b_login_biometrik.sql`, juga dibuat otomatis oleh `bmSiapTabel()`).
+
+| Aksi `POST mobile/auth.php` | Isi |
+|---|---|
+| `bio_siap` | `password`: verifikasi password, kirim tantangan untuk mengaktifkan |
+| `bio_daftar` | `id`, `client`, `auth`, `kunci`, `perangkat`: simpan kunci publik |
+| `bio_opsi` | Tantangan login (tanpa sesi) |
+| `bio_masuk` | `id`, `client`, `auth`, `ttd`: verifikasi tanda tangan, lalu `authMulaiSesi()` |
+| `bio_perangkat`, `bio_hapus` | Daftar dan cabut perangkat akun sendiri |
+
+- Tantangan disimpan di sesi, sekali pakai, berlaku 5 menit. Server memeriksa jenis, asal, domain, verifikasi pemilik HP, tanda tangan (ES256 atau RS256), dan hitungan pemakaian.
+- `sidik_password` mengikat kunci ke password saat ini. Password yang diganti lewat jalur mana pun membuat semua kunci lama tidak berlaku (`kode` 410, aplikasi menghapus ingatannya di HP). Hal yang sama terjadi bila hash password di-upgrade.
+- Mengaktifkan wajib memasukkan password. Ditolak untuk role `console` dan sesi switch user; maksimal 5 perangkat per akun (`BM_MAKS`).
+- Akun nonaktif dan akun yang sedang terkunci tetap ditolak. Jalur baru yang menonaktifkan atau menghapus user sebaiknya memanggil `bmCabut()`, di samping `kioskCabut()`.
+- Admin mencabut lewat `mobile/user` (`PUT userController.php?cabut_biometrik=1`).
+- Kunci terikat ke domain: pindah dari `app.medisafe.id` berarti semua user mengaktifkan ulang.
+- Aktivasi, pencabutan, dan login tercatat di log aktivitas.
+- Uji lokal: buka lewat `http://localhost` (bukan `127.0.0.1`), dengan virtual authenticator di Chrome DevTools > WebAuthn.
+
+### Aplikasi Android (APK & AAB)
+
+Proyeknya di folder terpisah `medisafe-android`, di luar repo ini supaya kunci tanda tangan tidak ikut ke server web. Belum punya repo git. Cara build, kunci, dan syarat Play Store ada di README folder itu.
+
+- Trusted Web Activity: menampilkan `https://app.medisafe.id/mobile/` di Chrome layar penuh, jadi rilis mobile langsung ikut tampil. Build ulang hanya bila ikon, nama, izin Android, alamat, atau target API berubah.
+- Package `id.medisafe.app`, versi 1.0.0, target API 36.
+- Verifikasi domain: `.well-known/assetlinks.json` berisi sidik jari kunci penanda tangan. Setelah AAB pertama diunggah, tambahkan juga SHA-256 **App signing key** dari Play Console.
+- **Belum lolos verifikasi:** server mengirim berkas itu sebagai `text/plain`, sedangkan Google mewajibkan `application/json`. Selama itu bilah alamat browser terlihat di aplikasi. Folder `.well-known` tampaknya dilayani langsung oleh nginx sehingga `.well-known/.htaccess` diabaikan; perlu aturan di konfigurasi server:
+
+```nginx
+location = /.well-known/assetlinks.json {
+    root /FOLDER/APLIKASI/MEDISAFE;
+    types { }
+    default_type application/json;
+}
+```
+
+Cek hasilnya: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://app.medisafe.id&relation=delegate_permission/common.handle_all_urls` harus menampilkan `id.medisafe.app` tanpa `errorCode`.
+
+Halaman login web (`index.php`) punya kartu **Mobile Apps Medisafe**: di komputer menampilkan kode QR (`assets/images/qr-mobile.svg`, berisi alamat produksi) dan cara pasang, di HP langsung membuka `/mobile`.
 
 ### Absensi dengan bukti
 
