@@ -14,7 +14,7 @@ require_once 'controller/auth.php';
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js" integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="assets/css/login.css?v=2">
+  <link rel="stylesheet" href="assets/css/login.css?v=3">
 </head>
 
 <body>
@@ -96,6 +96,14 @@ require_once 'controller/auth.php';
           </button>
         </form>
 
+        <a class="app-hp" id="appHp" href="mobile/">
+          <img src="mobile/icons/icon-192.png" alt="" width="42" height="42">
+          <span class="app-teks"><b>Mobile Apps Medisafe</b><small>Pasang aplikasi atau coba langsung</small></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </a>
+
         <div class="secure">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -106,7 +114,38 @@ require_once 'controller/auth.php';
     </main>
   </div>
 
+  <dialog class="app-dialog" id="appDialog" aria-labelledby="appJudul">
+    <button type="button" class="app-tutup" id="appTutup" aria-label="Tutup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+    <h2 id="appJudul">Mobile Apps Medisafe</h2>
+    <p class="app-sub">Pindai kode ini dengan kamera HP untuk memasang, lalu masuk dengan akun yang sama.</p>
+    <img class="app-qr" id="appQr" src="assets/images/qr-mobile.svg" alt="Kode QR ke app.medisafe.id/mobile" width="190" height="190">
+    <p class="app-url">app.medisafe.id/mobile</p>
+    <ul class="app-cara">
+      <li><b>Android (Chrome)</b>Ketuk <em>Pasang aplikasi di HP</em>, atau menu &#8942; lalu <em>Tambahkan ke layar utama</em>.</li>
+      <li><b>iPhone (Safari)</b>Ketuk tombol Bagikan, lalu <em>Tambah ke Layar Utama</em>.</li>
+    </ul>
+    <a class="btn-auth app-coba" href="mobile/">Coba di browser ini</a>
+  </dialog>
+
   <script src="assets/js/auth-form.js?v=1"></script>
+  <script>
+    // Komputer: tampilkan kode QR. HP/tablet (layar sentuh): tautan langsung membuka aplikasi mobile.
+    (function() {
+      var a = document.getElementById('appHp'), d = document.getElementById('appDialog');
+      if (!d.showModal) return;
+      a.addEventListener('click', function(e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+        e.preventDefault();
+        d.showModal();
+      });
+      document.getElementById('appTutup').addEventListener('click', function() { d.close(); });
+      d.addEventListener('click', function(e) { if (e.target === d) d.close(); });
+    })();
+  </script>
 </body>
 <?php
 require 'assets/template/library.php';
