@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.medisafe.app",
+      "sha256_cert_fingerprints": [
+        "3F:A4:F7:A1:D9:CC:EC:F2:33:63:DA:58:64:D2:82:BF:E8:53:22:C9:98:B6:82:D3:AD:73:2B:8B:BB:20:C5:C7"
+      ]
+    }
+  }
+]
