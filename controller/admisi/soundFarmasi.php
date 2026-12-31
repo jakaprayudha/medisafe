@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../socket/sendSocket.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 header('Content-Type: application/json');
 $uid = $_SESSION['uid_user'];
 $text = strtolower($_POST['text']);

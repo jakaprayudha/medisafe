@@ -13,6 +13,7 @@
  */
 header('Content-Type: application/json; charset=utf-8');
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/visitGuard.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 require_once __DIR__ . '/../../utility/vitalSign.php';

@@ -4,6 +4,7 @@
  * GET ?no=<visit_ID> -> { status, kunjungan:{...}, tagihan:{obat[], jasa[], total_obat, total_jasa, total, tiket_belum_selesai} }
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require __DIR__ . '/_tagihan.php';
 header('Content-Type: application/json; charset=utf-8');
 

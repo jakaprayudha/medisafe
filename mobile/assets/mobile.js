@@ -134,15 +134,15 @@
     if (!el) return;
     var menu = (user && user.menu) || [];
     var m1 = menu[0], m2 = menu[1];
-    var item = function (href, nama, label, kunci, luar) {
+    var item = function (href, nama, label, kunci) {
       return '<a class="m-nav-item' + (aktif === kunci ? ' aktif' : '') + '" href="' + esc(href) + '"' + (aktif === kunci ? ' aria-current="page"' : '') + '>'
         + ikon(nama, 'ik', aktif === kunci ? 'fill' : '') + '<span>' + esc(label) + '</span></a>';
     };
     var kosong = '<span class="m-nav-item kosong"></span>';
     el.innerHTML = item('home', 'beranda', 'Beranda', 'home')
-      + (m1 ? item(m1.url, m1.ikon, m1.label, m1.url === aktif ? aktif : 'r1', /^\.\.\//.test(m1.url)) : kosong)
+      + (m1 ? item(m1.url, m1.ikon, m1.label, m1.url === aktif ? aktif : 'r1') : kosong)
       + '<a class="m-nav-fab' + (aktif === 'absensi' ? ' aktif' : '') + '" href="absensi"' + (aktif === 'absensi' ? ' aria-current="page"' : '') + '><span class="m-fab-bulat">' + ikon('absen') + '</span><span>Absensi</span></a>'
-      + (m2 ? item(m2.url, m2.ikon, m2.label, m2.url === aktif ? aktif : 'r2', /^\.\.\//.test(m2.url)) : kosong)
+      + (m2 ? item(m2.url, m2.ikon, m2.label, m2.url === aktif ? aktif : 'r2') : kosong)
       + item('akun', 'akun', 'Akun', 'akun');
   }
   // halaman dalam aplikasi: tampilkan menu dari cache dulu, lalu perbarui dari server

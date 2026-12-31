@@ -49,9 +49,9 @@
           <span class="pa-teks"><b>Ganti password</b><small>Wajib memasukkan password lama</small></span>
           <span class="pa-panah" data-ik="panah"></span>
         </button>
-        <a class="pa-baris pa-link" href="../module/admin/hrd_saya">
+        <a class="pa-baris pa-link" href="saya">
           <span class="pa-ikon biru" data-ik="cuti"></span>
-          <span class="pa-teks"><b>Cuti, jadwal &amp; slip gaji</b><small>Dibuka di versi web</small></span>
+          <span class="pa-teks"><b>Cuti, jadwal &amp; slip gaji</b><small>Ajukan cuti, lihat jadwal dan slip</small></span>
           <span class="pa-panah" data-ik="panah"></span>
         </a>
       </div>
@@ -64,11 +64,6 @@
           <span class="pa-teks"><b>Pasang aplikasi di HP</b><small>Buka langsung dari layar utama</small></span>
           <span class="pa-panah" data-ik="panah"></span>
         </button>
-        <a class="pa-baris pa-link" href="../module/admin" id="mWeb">
-          <span class="pa-ikon biru" data-ik="web"></span>
-          <span class="pa-teks"><b>Versi web lengkap</b><small>Semua menu Medisafe</small></span>
-          <span class="pa-panah" data-ik="panah"></span>
-        </a>
         <button type="button" class="pa-baris pa-link" id="mPerbarui">
           <span class="pa-ikon kuning" data-ik="segarkan"></span>
           <span class="pa-teks"><b>Perbarui aplikasi</b><small>Muat ulang tampilan versi terbaru</small></span>
@@ -124,7 +119,6 @@
         $('mKlinik').textContent = x.klinik || 'Medisafe';
         $('mUser').textContent = x.username;
         $('mPwUser').value = x.username;
-        if (x.web) $('mWeb').href = x.web;
       });
       MS.hrd('saya').then(function (r) {
         if (!r.success || !r.terdaftar || !r.pegawai) return;

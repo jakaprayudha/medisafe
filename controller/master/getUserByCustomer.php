@@ -5,6 +5,7 @@
  * dikirim ke browser. Sekarang hanya nama & username admin klinik (sama dengan yang diubah userAdminController.php).
  */
 require '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../../utility/security.php';
 header('Content-Type: application/json');
 requireRole(['superadmin', 'administrator']);

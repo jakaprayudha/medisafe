@@ -220,6 +220,7 @@ function createData($id_customer)
       echo json_encode([
          'status' => 'success',
          'message' => 'Data pasien berhasil disimpan',
+         'id_patient' => $idBaru,
          'patient_number' => $patientNumber,
          'nomor_rm' => $nomorRM
       ]);

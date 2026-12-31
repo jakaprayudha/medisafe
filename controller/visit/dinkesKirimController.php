@@ -5,6 +5,7 @@
  *   POST aksi=cek   visit=<visit_ID> -> dkCekRemote (GET ke Dinkes: sudah ada atau belum)
  */
 require_once __DIR__ . '/../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../dinkes/dinkesService.php';
 header('Content-Type: application/json; charset=utf-8');
 

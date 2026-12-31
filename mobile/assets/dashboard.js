@@ -128,7 +128,7 @@
   }
 
   // ==================== SUPERADMIN (seluruh faskes) ====================
-  function urlWeb(u) { return u && /^module\/[\w\/.?=&#-]+$/.test(u) ? '../' + u : ''; }
+  function tujuan(h) { return /master-faskes/.test(h || '') ? 'faskes' : ''; }   // tindak lanjut lain hanya informasi, menunya tidak ada di aplikasi mobile
   function renderPusat(d) {
     data = d;
     var k = d.kpi, kj = d.kunjungan, peta = {}, tren = [], top = kj.top || [];
@@ -146,7 +146,7 @@
       + '<section class="ph-panel pd-angka">' + angka('Faskes', ang(k.faskes.total), ang(k.faskes.aktif) + ' aktif, ' + ang(k.faskes.pending) + ' belum aktif')
         + angka('Pasien', ang(k.pasien.total), 'terdaftar') + angka('Dokter', ang(k.dokter.total), ang(k.dokter.terverifikasi) + ' punya IDSH')
         + angka('SatuSehat', k.satusehat.total ? ang(k.satusehat.persentase) + '%' : '–', k.satusehat.total ? ang(k.satusehat.gagal) + ' gagal dari ' + ang(k.satusehat.total) : 'tidak ada pengiriman') + '</section>'
-      + panel('Perlu tindak lanjut', perlu.length ? perlu.map(function (a) { return baris(a.title, esc(a.text), '', '', urlWeb(a.href)); }).join('') : kosong('Tidak ada. Semua indikator utama dalam kondisi baik.'))
+      + panel('Perlu tindak lanjut', perlu.length ? perlu.map(function (a) { return baris(a.title, esc(a.text), '', '', tujuan(a.href)); }).join('') : kosong('Tidak ada. Semua indikator utama dalam kondisi baik.'))
       + panel('Faskes teraktif', daftarBatang(top.map(function (x) { return batang(x.nama, +x.n, +top[0].n, ang(x.n), pc(x.n, k.kunjungan.total)); }), 'Belum ada kunjungan pada periode ini.'))
       + panel('Kualitas data', '<div class="pd-batang">' + mutu('IDSH dokter', d.idsh.dokter, d.idsh.dokter.terverifikasi) + mutu('IDSH pasien', d.idsh.pasien, d.idsh.pasien.terverifikasi) + mutu('Kelengkapan RME', d.rme, d.rme.lengkap) + '</div>')
       + panel('Layanan sistem', d.integration.map(function (i) { return baris(i.name, esc(i.description), i.status === 'online' ? 'Normal' : i.status === 'warning' ? 'Perlu dicek' : i.status === 'error' ? 'Bermasalah' : 'Tidak aktif', ST[i.status] || ''); }).join(''))

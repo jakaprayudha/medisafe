@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json');
 include '../../database/connect.php';
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 require_once __DIR__ . '/../socket/sendSocket.php';
 require_once __DIR__ . '/../../utility/activityLog.php';
 mysqli_report(MYSQLI_REPORT_OFF);

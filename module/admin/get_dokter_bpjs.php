@@ -5,6 +5,7 @@
  * plus jumlah pasien yang masih menunggu hari ini (membantu memilih dokter dengan antrean lebih sedikit).
  */
 include "../../database/connect.php";
+require_once __DIR__ . '/../../utility/jawabMobile.php';
 header("Content-Type: application/json; charset=utf-8");
 
 $idc = (int) ($_SESSION['id_customer'] ?? 0);

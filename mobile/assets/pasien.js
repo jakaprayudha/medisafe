@@ -95,7 +95,7 @@
     $('kIsi').innerHTML = '<section class="ph-panel" style="margin-top:0"><div class="kl-pasien"><button type="button" class="pr-foto" id="pFoto" aria-label="Foto pasien">' + esc(nama.charAt(0).toUpperCase()) + '</button><div><b>' + esc(nama) + '</b><small>' + esc(gabung([MS.rm(d.nomor_rm), d.patient_gender, umur(d.patient_datebirth)])) + '</small><small>' + (kosongkah(d.patient_bpjs) ? 'Bukan peserta BPJS' : 'BPJS ' + esc(d.patient_bpjs)) + '</small></div></div>'
       + (kosongkah(d.patient_allergy) ? '' : '<p class="pr-alergi">' + MS.ikon('awas', 'ik', 'fill') + '<span><b>Alergi</b> ' + esc(d.patient_allergy) + '</span></p>')
       + '<div class="pk-dua">' + (wa.length >= 9 ? '<a class="pk-tombol" style="display:grid;place-items:center;margin:0" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '<button type="button" disabled>Tanpa no. HP</button>')
-      + (izin.ubah ? '<button type="button" id="pWajah">' + (d.face_image ? 'Rekam ulang wajah' : 'Rekam wajah') + '</button>' : '') + '</div></section>'
+      + (izin.ubah ? '<button type="button" id="pWajah">' + (d.face_image ? 'Rekam ulang wajah' : 'Rekam wajah') + '</button>' : '') + '</div>' + (user.kelola.daftar && !user.kelola.daftar.kios ? '<a class="pk-tombol" style="display:grid;place-items:center" href="pendaftaran?pt=' + esc(P.id) + '">Daftarkan ke poli</a>' : '') + '</section>'
       + '<div class="pl-tab kl-tab" id="pTab" role="tablist">' + TAB.map(function (t) { return '<button type="button" role="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="pBadan" role="tabpanel"></div>';
     var foto = []; if (d.patient_foto) foto.push('../uploads/patient/' + encodeURIComponent(d.patient_foto)); if (d.face_image) foto.push(wajah(d.face_image));
     (function coba(i) {
@@ -373,8 +373,9 @@
       if (v.patient_mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.patient_mail)) return S('patient_mail', 'Format email tidak valid.');
       if (jenis === 'darurat') { var k = [['name', 'Nama'], ['relation', 'Hubungan'], ['phone', 'No. HP']].filter(function (x) { return !v['patient_emergency_contact_' + x[0]]; })[0]; if (k) return S('patient_emergency_contact_' + k[0], k[1] + ' kontak darurat wajib diisi.'); }
       if (baru) return ML.proses(F, function () { return kirim(API, { data: v }); }, function (h) {
+        var daftar = h.data.id_patient && user.kelola.daftar && !user.kelola.daftar.kios;
         L.data = []; f.q = ''; f.s = ''; f.u = 'baru'; posisi = 0;
-        MS.tanya({ judul: 'Pasien terdaftar', isi: v.patient_name + ' mendapat no. rekam medis ' + h.data.nomor_rm + '.', jenis: 'ok', ya: 'Selesai', tidak: null }).then(function () { R.selesai(); });
+        MS.tanya({ judul: 'Pasien terdaftar', isi: v.patient_name + ' mendapat no. rekam medis ' + h.data.nomor_rm + '.', jenis: 'ok', ya: daftar ? 'Daftarkan ke poli' : 'Selesai', tidak: daftar ? 'Nanti saja' : null }).then(function (ya) { if (daftar && ya) { R.bersih(); location.replace('pendaftaran?pt=' + h.data.id_patient); } else R.selesai(); });
       });
       v.id_patient = P.id; v._method = 'PUT';
       ML.proses(F, function () { return kirim(RINCI, { data: v }); }, function (h) { Object.keys(v).forEach(function (n) { if (/^(patient_|nomor_rm)/.test(n)) P.d[n] = v[n]; }); MS.toast(h.pesan || 'Tersimpan.', 'ok'); tab = 'data'; R.selesai(); });
