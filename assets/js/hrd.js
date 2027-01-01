@@ -65,16 +65,44 @@ window.HRD = (function () {
     const w = { hadir: 'success', izin: 'info', sakit: 'warning', cuti: 'primary', alpa: 'danger', libur: 'secondary' }[st] || 'secondary';
     return `<span class="badge bg-${w}-subtle text-${w}">${esc(STATUS_ABSEN[st] || st)}</span>`;
   }
-  /** unduh array baris sebagai CSV (dibuka Excel) */
-  function csv(nama, header, rows) {
-    const sel = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const isi = [header, ...rows].map(r => r.map(sel).join(';')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + isi], { type: 'text/csv;charset=utf-8' }));
-    a.download = nama;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  /** Unduh laporan dari controller/hrd/laporan.php; pesan gagal dari server ditampilkan. d: { jenis, format, ... } */
+  async function unduh(d, tombol) {
+    const t = tombol && $(tombol).prop('disabled', true);
+    try {
+      const r = await fetch('controller/hrd/laporan.php?' + new URLSearchParams(d), { cache: 'no-store', credentials: 'same-origin' });
+      if (!r.ok || !/pdf|spreadsheet/.test(r.headers.get('Content-Type') || '')) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j.message || 'Laporan gagal dibuat (HTTP ' + r.status + ').');
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'laporan-hrd.' + d.format;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) {
+      Swal.fire('Gagal', e.message || 'Tidak bisa terhubung ke server.', 'error');
+    } finally {
+      if (t) t.prop('disabled', false);
+    }
+  }
+  /** Dua tombol PDF & Excel. isi() mengembalikan parameter laporan, atau null untuk membatalkan. */
+  function tombolUnduh(wadah, isi) {
+    $(wadah).html('<button type="button" class="btn btn-sm btn-outline-danger" data-unduh="pdf"><i class="fas fa-file-pdf me-1"></i>PDF</button> <button type="button" class="btn btn-sm btn-outline-success" data-unduh="xlsx"><i class="fas fa-file-excel me-1"></i>Excel</button>')
+      .off('click.unduh').on('click.unduh', '[data-unduh]', function () { const d = isi(); if (d) unduh({ ...d, format: $(this).data('unduh') }, this); });
   }
 
-  return { API, BULAN, HARI, JENIS_CUTI, STATUS_ABSEN, STATUS_KERJA, esc, api, kirim, sukses, rupiah, angka, tgl, jam, namaBulan, bulanIni, hariIni, durasi, badgeCuti, badgeAbsen, csv };
+  const JENIS_PENGAJUAN = { koreksi: 'Koreksi absensi', lembur: 'Lembur' };
+  /** isi pengajuan koreksi/lembur dalam satu baris (sudah aman untuk HTML) */
+  function isiPengajuan(g) {
+    if (g.jenis === 'lembur') return `${jam(g.jam_mulai)}–${jam(g.jam_selesai)} (${durasi(g.menit)})`;
+    return [g.jam_mulai && 'masuk ' + jam(g.jam_mulai), g.jam_selesai && 'pulang ' + jam(g.jam_selesai)].filter(Boolean).join(', ');
+  }
+  /** periksa isian koreksi/lembur sebelum dikirim; mengembalikan pesan kesalahan atau '' */
+  function salahPengajuan(d) {
+    if (d.jenis === 'lembur' && (!d.jam_mulai || !d.jam_selesai)) return 'Isi jam mulai dan jam selesai lembur.';
+    if (d.jenis === 'koreksi' && !d.jam_mulai && !d.jam_selesai) return 'Isi jam masuk atau jam pulang yang benar.';
+    return '';
+  }
+
+  return { JENIS_PENGAJUAN, isiPengajuan, salahPengajuan, unduh, tombolUnduh, API, BULAN, HARI, JENIS_CUTI, STATUS_ABSEN, STATUS_KERJA, esc, api, kirim, sukses, rupiah, angka, tgl, jam, namaBulan, bulanIni, hariIni, durasi, badgeCuti, badgeAbsen };
 })();

@@ -543,13 +543,14 @@ Halaman login web (`index.php`) punya kartu **Mobile Apps Medisafe**: di kompute
 
 ## HRD
 
-Modul kepegawaian: data pegawai, jadwal shift, absensi mandiri, cuti/izin, dan penggajian sederhana.
+Modul kepegawaian: data pegawai, jadwal shift, absensi mandiri, koreksi absensi, lembur, cuti/izin, penggajian sederhana, dan laporan PDF/Excel.
 
 | Bagian | File |
 |---|---|
-| Tabel, helper, rekap kehadiran | `utility/hrd.php` (`hrdSiapTabel`, `hrdRekap`, `hrdIpDiizinkan`), `migrations/20261211_hrd.sql` |
+| Tabel, helper, rekap kehadiran | `utility/hrd.php` (`hrdSiapTabel`, `hrdRekap`, `hrdIpDiizinkan`), `migrations/20261211_hrd.sql`, `20270101_hrd_pengajuan.sql` |
 | API (semua aksi, JSON) | `controller/hrd/hrdController.php` |
-| Halaman kelola | `module/admin/hrd_dashboard`, `hrd_pegawai`, `hrd_jadwal`, `hrd_absensi`, `hrd_cuti`, `hrd_gaji`, `hrd_slip` (kerangka `_hrd_atas.php` / `_hrd_bawah.php`, JS `assets/js/hrd.js`) |
+| Laporan PDF/Excel | `controller/hrd/laporan.php` (`jenis=rekap\|rincian\|cuti\|lembur\|jadwal\|pegawai\|gaji`, `format=pdf\|xlsx`), isi laporan di `utility/hrdLaporan.php`. Dipakai web dan mobile |
+| Halaman kelola | `module/admin/hrd_dashboard`, `hrd_pegawai`, `hrd_jadwal`, `hrd_absensi`, `hrd_cuti`, `hrd_pengajuan`, `hrd_laporan`, `hrd_gaji`, `hrd_slip` (kerangka `_hrd_atas.php` / `_hrd_bawah.php`, JS `assets/js/hrd.js`) |
 | Halaman pegawai | `module/admin/hrd_saya` (link "Absensi & Cuti Saya" di menu profil `navbar.php`) |
 | Versi mobile | `mobile/hrd` (kelola), `mobile/absensi` dan `mobile/saya` (pegawai), lihat [Aplikasi mobile](#aplikasi-mobile-pwa-mobile) |
 | Menu & role | `menu/menu-hrd.php` (role `hrd`), grup HRD di `menu/menu-admin.php`, `sidebar.php`, role di `userController.php` / `user.php` |
@@ -564,8 +565,13 @@ Aturan perhitungan:
 - **Absen pulang** menutup absen masuk terbuka maksimal 20 jam ke belakang (`HRD_JAM_BUKA_MAKS`), sehingga shift malam tercatat di tanggal masuk.
 - **Alpa**: hari berjadwal (sampai kemarin) tanpa absensi dan tanpa cuti/izin disetujui.
 - **Cuti tahunan**: kuota per pegawai per tahun kalender; pengajuan ditolak bila melebihi sisa (termasuk yang masih menunggu).
+- **Koreksi absensi**: diajukan pegawai untuk paling lama 31 hari ke belakang (`KOREKSI_HARI`); absensi baru berubah setelah disetujui.
+- **Lembur**: maksimal 12 jam per pengajuan, boleh lewat tengah malam; hanya yang disetujui masuk rekap dan draft gaji.
+- **Pembatalan cuti** yang sudah disetujui mengembalikan kuota; tanggalnya kembali dihitung sebagai hari kerja.
+- **Rekap** memuat pegawai nonaktif yang punya absensi di bulan itu.
+- **Batas laporan**: rentang tanggal 92 hari; PDF 700 baris (`HL_PDF_MAKS`), selebihnya pakai Excel. Pegawai non-pengelola hanya bisa mengunduh rincian miliknya (`saya=1`).
 - **Batas IP**: daftar IP/pola `x.x.x.*` di `hrd_setting`. `X-Forwarded-For` hanya dipercaya bila koneksi datang dari alamat privat/lokal (proxy internal), agar tidak bisa dipalsukan.
-- **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
+- **Penggajian**: draft menyalin gaji pokok, komponen tetap, dan rekap kehadiran (snapshot). Bila tarif di `hrd_setting_gaji` diisi (bawaan 0), draft baru juga mendapat baris Lembur, Alpa, dan Terlambat. Setelah final tidak bisa diubah/dihapus; slip pegawai hanya yang final.
 
 ## Indikator Mobile JKN
 

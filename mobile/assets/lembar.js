@@ -24,6 +24,7 @@
     if (lembar.hidden) return;
     kirim = null; berubah = false;
     lapis.classList.remove('buka'); lembar.classList.remove('buka');
+    clearTimeout(jamTutup);   // tutup bisa terpanggil dua kali; pewaktu lama akan menutup lembar berikutnya
     jamTutup = setTimeout(function () { lapis.hidden = lembar.hidden = true; $('lLembarIsi').innerHTML = ''; }, 230);
     if (asal && document.contains(asal)) asal.focus({ preventScroll: true });
   }
@@ -105,6 +106,57 @@
     simpan(new File(['\ufeff' + [kepala].concat(baris).map(function (r) { return r.map(sel).join(';'); }).join('\r\n')], nama, { type: 'text/csv' }), nama);
   }
 
+  // Laporan HRD PDF/Excel (controller/hrd/laporan.php, sama dengan web): pilih format, unduh, lalu bisa dibagikan
+  function laporan(judul, d) {
+    var isi = buka(judul, '<div class="pl-aksi"><button type="button" data-f="pdf">' + MS.ikon('dokumen') + '<span>PDF<small>Dengan kop klinik, siap cetak</small></span></button><button type="button" data-f="xlsx">' + MS.ikon('unduh') + '<span>Excel<small>Bisa dihitung dan diolah lagi</small></span></button></div>' + peringatan());
+    isi.querySelectorAll('[data-f]').forEach(function (b) {
+      b.onclick = function () {
+        var f = b.getAttribute('data-f'), ket = b.querySelector('small'), semula = ket.textContent, semua = isi.querySelectorAll('[data-f]');
+        semua.forEach(function (x) { x.disabled = true; }); ket.textContent = 'Menyiapkan file…'; MS.alertHapus(isi.querySelector('[data-alert]'));
+        fetch('../controller/hrd/laporan.php?' + new URLSearchParams(Object.assign({}, d, { format: f })), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+          var tipe = r.headers.get('Content-Type') || '';
+          if (!r.ok || !/pdf|spreadsheet/.test(tipe)) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || 'Laporan gagal dibuat. Coba lagi.'); });
+          var nama = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'laporan-hrd.' + f;
+          return r.blob().then(function (x) { tutup(); simpan(new File([x], nama, { type: tipe.split(';')[0] }), nama); });
+        }).catch(function (e) {
+          if (!document.contains(b)) return MS.toast(e.message, 'err');
+          semua.forEach(function (x) { x.disabled = false; }); ket.textContent = semula;
+          MS.alertSet(isi.querySelector('[data-alert]'), 'err', e instanceof TypeError ? 'Tidak ada koneksi internet.' : e.message);
+        });
+      };
+    });
+  }
+
+  // ---------- pengajuan koreksi absensi & lembur (dipakai Kepegawaian saya dan HRD) ----------
+  var AJU = { koreksi: 'Koreksi absensi', lembur: 'Lembur' };
+  function jamAju(t) { return t ? String(t).slice(11, 16) : ''; }
+  function lamaAju(m) { m = +m || 0; return [Math.floor(m / 60) && Math.floor(m / 60) + ' jam', m % 60 && m % 60 + ' menit'].filter(Boolean).join(' ') || '0 menit'; }
+  function isiAju(g) { return g.jenis === 'lembur' ? jamAju(g.jam_mulai) + ' sampai ' + jamAju(g.jam_selesai) + ', ' + lamaAju(g.menit) : [g.jam_mulai && 'masuk ' + jamAju(g.jam_mulai), g.jam_selesai && 'pulang ' + jamAju(g.jam_selesai)].filter(Boolean).join(', '); }
+  // o: { jenis, tanggal, kunci (jenis tidak bisa diganti), pegawai [[id, nama]], kirim(d) -> janji, lalu(hasil) }
+  function ajukan(o) {
+    buka(o.pegawai ? 'Input lembur pegawai' : o.kunci ? 'Ajukan ' + AJU[o.jenis].toLowerCase() : 'Ajukan koreksi atau lembur',
+      (o.pegawai ? pilihan('Pegawai', 'id_pegawai', '', [['', 'Pilih pegawai']].concat(o.pegawai)) : '') + (o.kunci ? '<input type="hidden" name="jenis" value="' + o.jenis + '">' : pilihan('Jenis', 'jenis', o.jenis, [['koreksi', AJU.koreksi], ['lembur', AJU.lembur]]))
+      + isian('Tanggal', 'tanggal', o.tanggal || MD.hariIni(), { tipe: 'date', wajib: 1 }) + dua(isian('Jam masuk', 'jam_mulai', '', { tipe: 'time' }), isian('Jam pulang', 'jam_selesai', '', { tipe: 'time' }))
+      + '<p class="pk-ket" id="lAju" style="margin-top:6px"></p>' + area('Alasan', 'alasan', '', { maks: 500, wajib: 1, isi: 'Contoh: lupa absen pulang' }) + peringatan() + tombol(o.pegawai ? 'Simpan' : 'Kirim pengajuan'), function (f) {
+      var d = nilai(f), l = d.jenis === 'lembur';
+      if (o.pegawai && !d.id_pegawai) return salah(f, 'id_pegawai', 'Pilih pegawai.');
+      if (!d.tanggal) return salah(f, 'tanggal', 'Isi tanggalnya.');
+      if (l && !d.jam_mulai) return salah(f, 'jam_mulai', 'Isi jam mulai lembur.');
+      if (l && !d.jam_selesai) return salah(f, 'jam_selesai', 'Isi jam selesai lembur.');
+      if (!l && !d.jam_mulai && !d.jam_selesai) return salah(f, 'jam_mulai', 'Isi jam masuk atau jam pulang yang benar.');
+      if (!d.alasan) return salah(f, 'alasan', l ? 'Isi pekerjaan yang dilemburkan.' : 'Isi alasannya.');
+      d.aksi = 'pengajuan_ajukan';
+      proses(f, function () { return o.kirim(d); }, function (h) { tutup(); MS.toast(h.pesan, 'ok'); o.lalu(h); });
+    }, true);
+    function atur() {
+      var l = lembar.querySelector('[name=jenis]').value === 'lembur', s = function (n, t) { lembar.querySelector('[name=' + n + ']').previousElementSibling.textContent = t; };
+      s('jam_mulai', l ? 'Mulai' : 'Jam masuk'); s('jam_selesai', l ? 'Selesai' : 'Jam pulang');
+      lembar.querySelector('[name=alasan]').placeholder = l ? 'Contoh: stok opname obat' : 'Contoh: lupa absen pulang';
+      $('lAju').textContent = l ? 'Jam selesai lebih kecil dari jam mulai berarti selesai keesokan harinya.' : 'Isi hanya jam yang salah atau belum tercatat. Absensi berubah setelah disetujui HRD.';
+    }
+    lembar.querySelector('[name=jenis]').addEventListener('change', atur); atur();
+  }
+
   // Halaman cetak web ditampilkan sebagai pratinjau di dalam aplikasi. Cetak otomatisnya ditahan sampai tombol ditekan.
   var lapisCetak = null;
   function cetak(alamat, nama, lebar) {   // lebar: lebar halaman asli dalam piksel (struk thermal lebih sempit)
@@ -173,5 +225,5 @@
   }
 
   window.ML = { buka: buka, tutup: tutup, terbuka: terbuka, isian: isian, pilihan: pilihan, area: area, saklar: saklar, dua: dua, peringatan: peringatan, tombol: tombol, uang: uang, angka: angka,
-    nilai: nilai, salah: salah, proses: proses, simpan: simpan, csv: csv, cetak: cetak, tutupCetak: tutupCetak, rute: rute, el: lembar };
+    nilai: nilai, salah: salah, proses: proses, simpan: simpan, csv: csv, laporan: laporan, ajukan: ajukan, isiAju: isiAju, lamaAju: lamaAju, AJU: AJU, cetak: cetak, tutupCetak: tutupCetak, rute: rute, el: lembar };
 })();

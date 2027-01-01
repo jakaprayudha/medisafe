@@ -49,7 +49,9 @@
             <li><a href="module/admin/hrd_jadwal">Jadwal Shift</a></li>
             <li><a href="module/admin/hrd_absensi">Absensi</a></li>
             <li><a href="module/admin/hrd_cuti">Cuti &amp; Izin</a></li>
+            <li><a href="module/admin/hrd_pengajuan">Koreksi &amp; Lembur</a></li>
             <li><a href="module/admin/hrd_gaji">Penggajian</a></li>
+            <li><a href="module/admin/hrd_laporan">Laporan HRD</a></li>
             <li><a href="module/admin/hrd_saya">Absensi &amp; Cuti Saya</a></li>
          </ul>
       </li>

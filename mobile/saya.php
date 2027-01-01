@@ -1,10 +1,10 @@
 <?php
 /**
- * Kepegawaian saya untuk semua role: jadwal 7 hari, cuti & izin (ajukan, batalkan), dan slip gaji milik sendiri.
- * API sama dengan module/admin/hrd_saya: controller/hrd/hrdController (saya, cuti_ajukan, cuti_batal). Absensi ada di mobile/absensi.
+ * Kepegawaian saya untuk semua role: jadwal 7 hari, cuti & izin, koreksi absensi & lembur (ajukan, batalkan), dan slip gaji milik sendiri.
+ * API sama dengan module/admin/hrd_saya: controller/hrd/hrdController (saya, cuti_ajukan, cuti_batal, pengajuan_ajukan, pengajuan_batal). Absensi ada di mobile/absensi.
  * Logika: assets/saya.js. Potongan bersama: assets/lembar.js & assets/angka.js.
  */
-$judul = 'Cuti dan slip gaji';
+$judul = 'Kepegawaian saya';
 $warnaTema = '#f6f9fb';
 $gaya = ['dashboard', 'laporan', 'periksa', 'kelola', 'klinik'];
 require __DIR__ . '/_kepala.php';
@@ -14,7 +14,7 @@ require __DIR__ . '/_kepala.php';
     <header class="pb-kepala">
       <button type="button" class="pb-tombol" id="kKembali" aria-label="Kembali"></button>
       <div class="pq-judul">
-        <h1 id="kJudul">Cuti dan slip gaji</h1>
+        <h1 id="kJudul">Kepegawaian saya</h1>
         <small id="kSub">&nbsp;</small>
       </div>
       <button type="button" class="pb-tombol pd-saring" id="kAksi" hidden></button>

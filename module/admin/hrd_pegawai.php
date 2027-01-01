@@ -3,7 +3,7 @@ $title = 'Data Pegawai';
 $hrdJudul = 'Data Pegawai';
 $hrdSub = 'Master pegawai, tautan akun login (untuk absen mandiri), dokumen STR/SIP, dan komponen gaji tetap.';
 $hrdIkon = 'fa-users';
-$hrdAksi = '<button class="btn btn-primary" id="btnTambah"><i class="fas fa-plus me-1"></i>Tambah Pegawai</button>';
+$hrdAksi = '<span class="d-flex gap-2 align-items-center" id="bUnduh"></span><button class="btn btn-primary" id="btnTambah"><i class="fas fa-plus me-1"></i>Tambah Pegawai</button>';
 $hrdCss = '.komp-row .form-control{font-size:.85rem}';
 ob_start(); ?>
 <div class="modal fade" id="mPeg" tabindex="-1">
@@ -111,7 +111,8 @@ $kuotaDefault = hrdSetting($koneksi, (int) ($_SESSION['id_customer'] ?? 0))['kuo
 <?php require '_hrd_bawah.php'; ?>
 <script>
   (function() {
-    const { api, kirim, sukses, esc, tgl, rupiah, angka, STATUS_KERJA, hariIni } = HRD;
+    const { api, kirim, sukses, esc, tgl, rupiah, angka, STATUS_KERJA, hariIni, tombolUnduh } = HRD;
+    tombolUnduh('#bUnduh', () => ({ jenis: 'pegawai' }));
     const KUOTA_DEFAULT = <?= (int) $kuotaDefault ?>;
     const modal = new bootstrap.Modal(document.getElementById('mPeg'));
     const f = document.getElementById('fPeg');

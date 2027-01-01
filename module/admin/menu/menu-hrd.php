@@ -6,7 +6,9 @@ $menuHrd = [
    ['hrd_jadwal', 'Jadwal Shift', 'Jadwal Shift', 'solar:calendar-linear'],
    ['hrd_absensi', 'Absensi', 'Absensi', 'solar:clock-circle-linear'],
    ['hrd_cuti', 'Cuti & Izin', 'Cuti & Izin', 'solar:suitcase-linear'],
+   ['hrd_pengajuan', 'Koreksi & Lembur', 'Koreksi & Lembur', 'solar:clipboard-check-linear'],
    ['hrd_gaji', 'Penggajian', 'Penggajian', 'solar:wallet-money-linear'],
+   ['hrd_laporan', 'Laporan HRD', 'Laporan HRD', 'solar:document-text-linear'],
 ];
 ?>
 <nav class="sidebar-nav scroll-sidebar" data-simplebar="">

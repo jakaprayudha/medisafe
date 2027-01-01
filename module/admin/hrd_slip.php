@@ -113,7 +113,7 @@ $namaPeriode = fn($p) => $bulan[(int) substr($p, 5, 2)] . ' ' . substr($p, 0, 4)
       <div class="hadir">
         Kehadiran: <?= (int) ($h['hadir'] ?? 0) ?> hadir dari <?= (int) ($h['jadwal'] ?? 0) ?> hari berjadwal ·
         telat <?= (int) ($h['telat_kali'] ?? 0) ?>x · izin <?= (int) ($h['izin'] ?? 0) ?> · sakit <?= (int) ($h['sakit'] ?? 0) ?> ·
-        cuti <?= (int) ($h['cuti'] ?? 0) ?> · alpa <?= (int) ($h['alpa'] ?? 0) ?>
+        cuti <?= (int) ($h['cuti'] ?? 0) ?> · alpa <?= (int) ($h['alpa'] ?? 0) ?><?= !empty($h['lembur_menit']) ? ' · lembur ' . hrdDurasi((int) $h['lembur_menit']) : '' ?>
       </div>
       <div class="ttd">
         <div>Penerima<div class="garis"><?= $e($d['nama']) ?></div></div>
