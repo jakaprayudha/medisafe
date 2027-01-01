@@ -28,6 +28,24 @@ ob_start(); ?>
     </form>
   </div>
 </div>
+<div class="modal fade" id="mPengajuan" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" id="fPengajuan" autocomplete="off">
+      <div class="modal-header"><h5 class="modal-title">Koreksi Absensi / Lembur</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-6"><label class="form-label">Jenis</label><select class="form-select" name="jenis" id="pJenis"><option value="koreksi">Koreksi absensi</option><option value="lembur">Lembur</option></select></div>
+          <div class="col-6"><label class="form-label">Tanggal</label><input type="date" class="form-control" name="tanggal" required></div>
+          <div class="col-6"><label class="form-label" id="pMulai">Jam masuk</label><input type="time" class="form-control" name="jam_mulai"></div>
+          <div class="col-6"><label class="form-label" id="pSelesai">Jam pulang</label><input type="time" class="form-control" name="jam_selesai"></div>
+          <div class="col-12 hrd-kecil" id="pInfo"></div>
+          <div class="col-12"><label class="form-label">Alasan</label><textarea class="form-control" name="alasan" rows="2" maxlength="500" required></textarea></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary" type="submit">Kirim Pengajuan</button></div>
+    </form>
+  </div>
+</div>
 <?php $hrdModal = ob_get_clean();
 require '_hrd_atas.php'; ?>
 <div id="belum" class="d-none">
@@ -39,6 +57,7 @@ require '_hrd_atas.php'; ?>
   </div></div>
 </div>
 <div id="isi" class="d-none">
+  <div class="alert alert-warning d-none d-flex flex-wrap justify-content-between align-items-center gap-2" id="lupa"></div>
   <div class="row g-3 mb-3">
     <div class="col-lg-5">
       <div class="card hrd-card h-100">
@@ -69,7 +88,10 @@ require '_hrd_atas.php'; ?>
     <div class="col-lg-7">
       <div class="card hrd-card">
         <div class="card-body">
-          <h5 class="fw-semibold mb-3">Riwayat absensi bulan ini</h5>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-semibold mb-0">Riwayat absensi</h5>
+            <div class="d-flex flex-wrap gap-2"><input type="month" class="form-control form-control-sm" id="rBulan" aria-label="Bulan" style="width:150px"><span class="d-flex gap-2" id="rUnduh"></span></div>
+          </div>
           <div class="table-responsive"><table class="table hrd-table mb-0">
             <thead><tr><th>Tanggal</th><th>Shift</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Telat</th></tr></thead>
             <tbody id="riwayat"></tbody>
@@ -88,6 +110,15 @@ require '_hrd_atas.php'; ?>
           <div id="cutiList"></div>
         </div>
       </div>
+      <div class="card hrd-card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-semibold mb-0">Koreksi absensi &amp; lembur</h5>
+            <button class="btn btn-sm btn-primary" id="bPengajuan"><i class="fas fa-plus me-1"></i>Ajukan</button>
+          </div>
+          <div id="pengajuanList"></div>
+        </div>
+      </div>
       <div class="card hrd-card">
         <div class="card-body">
           <h5 class="fw-semibold mb-3">Slip gaji</h5>
@@ -100,7 +131,8 @@ require '_hrd_atas.php'; ?>
 <?php require '_hrd_bawah.php'; ?>
 <script>
   (function() {
-    const { api, kirim, sukses, esc, tgl, jam, badgeAbsen, badgeCuti, JENIS_CUTI, HARI, BULAN, rupiah, namaBulan, hariIni } = HRD;
+    const { api, kirim, sukses, esc, tgl, jam, badgeAbsen, badgeCuti, JENIS_CUTI, HARI, BULAN, rupiah, namaBulan, hariIni, bulanIni, JENIS_PENGAJUAN, isiPengajuan, salahPengajuan, tombolUnduh } = HRD;
+    const mPeng = new bootstrap.Modal(document.getElementById('mPengajuan')), fP = document.getElementById('fPengajuan');
     const mCuti = new bootstrap.Modal(document.getElementById('mCuti'));
     const fC = document.getElementById('fCuti');
     let D = null, selisih = 0; // selisih jam browser vs server
@@ -154,9 +186,14 @@ require '_hrd_atas.php'; ?>
       }
       $('#jadwal').html(chip);
 
-      $('#riwayat').html(j.riwayat.length ? j.riwayat.map(a => `<tr><td>${tgl(a.tanggal)}</td><td>${esc(a.shift || '-')}</td><td>${badgeAbsen(a.status)}</td>
-          <td>${jam(a.jam_masuk)}</td><td>${jam(a.jam_pulang)}</td><td>${+a.telat_menit ? `<span class="text-warning">${a.telat_menit} mnt</span>` : '-'}</td></tr>`).join('')
-        : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada absensi bulan ini.</td></tr>');
+      if ($('#rBulan').val() && $('#rBulan').val() !== bulanIni()) muatRiwayat(); else { $('#rBulan').val(bulanIni()); tampilRiwayat(j.riwayat); }
+
+      const lp = j.lupa_pulang || [];
+      $('#lupa').toggleClass('d-none', !lp.length).html(lp.length ? `<span>Anda belum absen pulang pada <b>${tgl(lp[0].tanggal)}</b>${lp.length > 1 ? ` dan ${lp.length - 1} hari lain` : ''}. Jam kerjanya belum terhitung.</span><button class="btn btn-sm btn-warning p-koreksi" data-t="${lp[0].tanggal}">Ajukan koreksi</button>` : '');
+      $('#pengajuanList').html(j.pengajuan.length ? j.pengajuan.map(g => `<div class="d-flex justify-content-between align-items-start border-bottom py-2">
+          <div><div class="fw-semibold small">${JENIS_PENGAJUAN[g.jenis]} · ${tgl(g.tanggal)}</div><div class="hrd-kecil">${isiPengajuan(g)}</div>${g.catatan ? `<div class="hrd-kecil">Catatan: ${esc(g.catatan)}</div>` : ''}</div>
+          <div class="text-end">${badgeCuti(g.status)}${g.status === 'diajukan' ? `<div><a href="javascript:;" class="small text-danger p-batal" data-id="${g.id}">Batalkan</a></div>` : ''}</div></div>`).join('')
+        : '<div class="text-muted small">Belum ada pengajuan.</div>');
 
       const sc = j.saldo_cuti;
       $('#saldo').html(`Cuti tahunan ${new Date().getFullYear()}: sisa <b>${sc.kuota - sc.pakai}</b> dari ${sc.kuota} hari${sc.tunggu ? ` (${sc.tunggu} hari menunggu persetujuan)` : ''}`);
@@ -171,6 +208,51 @@ require '_hrd_atas.php'; ?>
           <span><i class="fas fa-file-invoice text-primary me-2"></i>${esc(namaBulan(x.periode))}</span><span class="fw-semibold">${rupiah(x.gaji_bersih)}</span></a>`).join('')
         : '<div class="text-muted small">Belum ada slip gaji.</div>');
     }
+
+    function tampilRiwayat(rows) {
+      $('#riwayat').html(rows.length ? rows.map(a => `<tr><td>${tgl(a.tanggal)}</td><td>${esc(a.shift || '-')}</td><td>${badgeAbsen(a.status)}</td>
+          <td>${jam(a.jam_masuk)}</td><td>${jam(a.jam_pulang)}</td><td>${+a.telat_menit ? `<span class="text-warning">${a.telat_menit} mnt</span>` : '-'}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada absensi pada bulan ini.</td></tr>');
+    }
+    async function muatRiwayat() {
+      const b = $('#rBulan').val();
+      if (!b) return;
+      const j = await api({ aksi: 'riwayat', bulan: b });
+      if (j.success) tampilRiwayat(j.riwayat); else Swal.fire('Gagal', j.message, 'error');
+    }
+    $('#rBulan').on('change', muatRiwayat);
+    tombolUnduh('#rUnduh', () => {
+      const b = $('#rBulan').val();
+      if (!b) return null;
+      const [y, m] = b.split('-').map(Number);
+      return { jenis: 'rincian', saya: 1, dari: b + '-01', sampai: b + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0') };
+    });
+
+    // ===== koreksi absensi & lembur =====
+    function aturPengajuan() {
+      const l = fP.jenis.value === 'lembur';
+      $('#pMulai').text(l ? 'Mulai' : 'Jam masuk');
+      $('#pSelesai').text(l ? 'Selesai' : 'Jam pulang');
+      $('#pInfo').text(l ? 'Jam selesai lebih kecil dari jam mulai berarti selesai keesokan harinya.' : 'Isi hanya jam yang salah atau belum tercatat. Absensi berubah setelah disetujui HRD.');
+    }
+    function bukaPengajuan(jenis, t) { fP.reset(); fP.jenis.value = jenis; fP.tanggal.value = t || hariIni(); aturPengajuan(); mPeng.show(); }
+    $('#pJenis').on('change', aturPengajuan);
+    $('#bPengajuan').on('click', () => bukaPengajuan('koreksi'));
+    $(document).on('click', '.p-koreksi', function() { bukaPengajuan('koreksi', $(this).data('t')); });
+    $(fP).on('submit', async function(e) {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(fP)), salah = salahPengajuan(d);
+      if (salah) return Swal.fire('Belum lengkap', salah, 'warning');
+      const h = await kirim({ ...d, aksi: 'pengajuan_ajukan' });
+      if (!h) return;
+      mPeng.hide();
+      sukses(h.message);
+      muat();
+    });
+    $(document).on('click', '.p-batal', async function() {
+      const r = await Swal.fire({ icon: 'warning', title: 'Batalkan pengajuan?', showCancelButton: true, confirmButtonText: 'Batalkan', cancelButtonText: 'Tidak' });
+      if (r.isConfirmed && await kirim({ aksi: 'pengajuan_batal', id: $(this).data('id') })) muat();
+    });
 
     async function absen(tipe) {
       const r = await Swal.fire({ icon: 'question', title: tipe === 'masuk' ? 'Absen masuk sekarang?' : 'Absen pulang sekarang?', text: 'Jam tercatat ' + $('#jam').text(), showCancelButton: true, confirmButtonText: 'Ya', cancelButtonText: 'Batal' });

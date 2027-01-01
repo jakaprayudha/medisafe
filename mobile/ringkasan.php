@@ -140,19 +140,24 @@ try {
 
       // ---------- HRD: kepegawaian (controller/hrd/hrdController.php ringkasan) ----------
       case 'hrd':
+         require_once __DIR__ . '/../utility/hrd.php';
+         hrdSiapTabel($koneksi);
          $a = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_pegawai WHERE id_customer = ? AND aktif = 1", 'i', [$idc]);
-         $c = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_cuti WHERE id_customer = ? AND status = 'diajukan'", 'i', [$idc]);
+         $c = rkSatu($koneksi, "SELECT (SELECT COUNT(*) FROM hrd_cuti WHERE id_customer = ? AND status = 'diajukan') cuti, (SELECT COUNT(*) FROM hrd_pengajuan WHERE id_customer = ? AND status = 'diajukan') aju", 'ii', [$idc, $idc]);
+         $aju = (int) ($c['aju'] ?? 0);
          $j = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_jadwal j JOIN hrd_pegawai p ON p.id = j.id_pegawai AND p.aktif = 1 WHERE j.id_customer = ? AND j.tanggal = ? AND j.id_shift IS NOT NULL", 'is', [$idc, $hari]);
          $hasil['judul'] = 'Kepegawaian';
-         $hasil['url'] = 'hrd?m=cuti';
+         $hasil['url'] = $aju && !(int) ($c['cuti'] ?? 0) ? 'antrean#pengajuan' : 'antrean';
          $hasil['kartu'] = [
             rkKartu('Pegawai aktif', (int) ($a['n'] ?? 0), 'orang', 'biru', 'pegawai'),
             rkKartu('Terjadwal', (int) ($j['n'] ?? 0), 'hari ini', 'hijau', 'kalender'),
-            rkKartu('Cuti diajukan', (int) ($c['n'] ?? 0), 'perlu diproses', 'kuning', 'cuti'),
+            rkKartu('Pengajuan', (int) ($c['cuti'] ?? 0) + $aju, 'perlu diproses', 'kuning', 'cuti'),
          ];
-         $rows = rkQ($koneksi, "SELECT DATE_FORMAT(c.tgl_mulai, '%d/%m') a, p.nama b, CONCAT(DATEDIFF(c.tgl_selesai, c.tgl_mulai) + 1, ' hari') c
-            FROM hrd_cuti c JOIN hrd_pegawai p ON p.id = c.id_pegawai WHERE c.id_customer = ? AND c.status = 'diajukan' ORDER BY c.tgl_mulai LIMIT 3", 'i', [$idc]);
-         $hasil['daftar'] = ['judul' => 'Pengajuan cuti', 'kosong' => 'Tidak ada pengajuan cuti.', 'item' => $rows];
+         $rows = rkQ($koneksi, "SELECT DATE_FORMAT(x.t, '%d/%m') a, p.nama b, x.k c FROM (
+               SELECT id_pegawai, tgl_mulai t, CONCAT('Cuti/izin ', hari, ' hari') k FROM hrd_cuti WHERE id_customer = ? AND status = 'diajukan'
+               UNION ALL SELECT id_pegawai, tanggal, IF(jenis = 'lembur', 'Lembur', 'Koreksi absensi') FROM hrd_pengajuan WHERE id_customer = ? AND status = 'diajukan'
+            ) x JOIN hrd_pegawai p ON p.id = x.id_pegawai ORDER BY x.t LIMIT 3", 'ii', [$idc, $idc]);
+         $hasil['daftar'] = ['judul' => 'Menunggu persetujuan', 'kosong' => 'Tidak ada pengajuan yang menunggu.', 'item' => $rows];
          break;
 
       // ---------- console (kiosk antrean): transaction_queue ----------

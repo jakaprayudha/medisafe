@@ -50,6 +50,7 @@ require '_hrd_atas.php'; ?>
           <button class="btn btn-sm btn-light" id="bHariIni">Hari ini</button>
           <input type="search" class="form-control form-control-sm" id="qCari" placeholder="Cari pegawai…" style="max-width:220px">
           <div class="ms-auto d-flex gap-3 small" id="ringkas"></div>
+          <a class="btn btn-sm btn-light" href="module/admin/hrd_laporan"><i class="fas fa-file-alt me-1"></i>Laporan per tanggal</a>
         </div>
         <div class="table-responsive">
           <table class="table hrd-table mb-0">
@@ -65,15 +66,15 @@ require '_hrd_atas.php'; ?>
       <div class="card-body">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
           <input type="month" class="form-control form-control-sm" id="qBulan" style="max-width:170px">
-          <button class="btn btn-sm btn-outline-success ms-auto" id="bCsv"><i class="fas fa-file-excel me-1"></i>Unduh CSV</button>
+          <div class="ms-auto d-flex gap-2" id="bRekap"></div>
         </div>
         <div class="table-responsive">
           <table class="table hrd-table mb-0">
-            <thead><tr><th>Pegawai</th><th class="text-center">Jadwal</th><th class="text-center">Hadir</th><th class="text-center">Telat</th><th class="text-center">Izin</th><th class="text-center">Sakit</th><th class="text-center">Cuti</th><th class="text-center">Alpa</th><th class="text-end">Jam kerja</th></tr></thead>
+            <thead><tr><th>Pegawai</th><th class="text-center">Jadwal</th><th class="text-center">Hadir</th><th class="text-center">Telat</th><th class="text-center">Izin</th><th class="text-center">Sakit</th><th class="text-center">Cuti</th><th class="text-center">Alpa</th><th class="text-end">Jam kerja</th><th class="text-end">Lembur</th></tr></thead>
             <tbody id="tRekap"></tbody>
           </table>
         </div>
-        <div class="hrd-kecil mt-2">Alpa = hari berjadwal yang sudah lewat tanpa absensi dan tanpa cuti/izin yang disetujui. Tanpa jadwal shift, alpa tidak dihitung.</div>
+        <div class="hrd-kecil mt-2">Alpa = hari berjadwal yang sudah lewat tanpa absensi dan tanpa cuti/izin yang disetujui. Tanpa jadwal shift, alpa tidak dihitung. Lembur diambil dari pengajuan yang disetujui.</div>
       </div>
     </div>
   </div>
@@ -103,6 +104,15 @@ require '_hrd_atas.php'; ?>
             <div class="input-group"><input type="number" class="form-control" name="kuota_cuti" min="0" max="60"><span class="input-group-text">hari</span></div>
             <div class="form-text">Untuk pegawai baru; kuota per pegawai bisa diubah di Data Pegawai.</div>
           </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Lembur dan potongan kehadiran di draft gaji</label>
+            <div class="row g-2">
+              <div class="col-sm-4"><label class="form-label small" for="tLembur">Upah lembur per jam</label><div class="input-group"><span class="input-group-text">Rp</span><input class="form-control text-end uang" name="upah_lembur_jam" id="tLembur" inputmode="numeric" placeholder="0"></div></div>
+              <div class="col-sm-4"><label class="form-label small" for="tAlpa">Potongan per hari alpa</label><div class="input-group"><span class="input-group-text">Rp</span><input class="form-control text-end uang" name="potongan_alpa_hari" id="tAlpa" inputmode="numeric" placeholder="0"></div></div>
+              <div class="col-sm-4"><label class="form-label small" for="tTelat">Potongan per menit telat</label><div class="input-group"><span class="input-group-text">Rp</span><input class="form-control text-end uang" name="potongan_telat_menit" id="tTelat" inputmode="numeric" placeholder="0"></div></div>
+            </div>
+            <div class="form-text">Dikosongkan = tidak dihitung otomatis. Berlaku untuk draft gaji yang dibuat setelah ini, dan tetap bisa diubah per pegawai selama masih draft.</div>
+          </div>
           <button class="btn btn-primary" type="submit">Simpan Pengaturan</button>
         </form>
       </div>
@@ -112,12 +122,13 @@ require '_hrd_atas.php'; ?>
 <?php require '_hrd_bawah.php'; ?>
 <script>
   (function() {
-    const { api, kirim, sukses, esc, jam, durasi, badgeAbsen, STATUS_ABSEN, JENIS_CUTI, hariIni, bulanIni, namaBulan, csv } = HRD;
+    const { api, kirim, sukses, esc, jam, durasi, badgeAbsen, STATUS_ABSEN, JENIS_CUTI, hariIni, bulanIni, namaBulan, angka, tombolUnduh } = HRD;
     let harian = [], rekap = [];
     const modal = new bootstrap.Modal(document.getElementById('mAbsen'));
     const f = document.getElementById('fAbsen');
     $('#abStatus').html(Object.entries(STATUS_ABSEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''));
-    $('#qTgl').val(hariIni());
+    const tglUrl = new URLSearchParams(location.search).get('tgl');
+    $('#qTgl').val(/^\d{4}-\d{2}-\d{2}$/.test(tglUrl || '') ? tglUrl : hariIni());
     $('#qBulan').val(bulanIni());
 
     // ===== bukti absen dari aplikasi mobile: foto, lokasi, perangkat =====
@@ -232,23 +243,20 @@ require '_hrd_atas.php'; ?>
     // ===== rekap =====
     async function muatRekap() {
       const j = await api({ aksi: 'rekap', bulan: $('#qBulan').val() });
-      if (!j.success) { $('#tRekap').html(`<tr><td colspan="9" class="text-danger text-center py-4">${esc(j.message)}</td></tr>`); return; }
+      if (!j.success) { $('#tRekap').html(`<tr><td colspan="10" class="text-danger text-center py-4">${esc(j.message)}</td></tr>`); return; }
       rekap = j.data || [];
       const c = (v, w) => +v ? `<span class="text-${w} fw-semibold">${v}</span>` : '<span class="text-muted">0</span>';
       $('#tRekap').html(rekap.length ? rekap.map(r => `<tr>
-          <td><div class="fw-semibold">${esc(r.nama)}</div><div class="hrd-kecil">${esc([r.jabatan, r.unit].filter(Boolean).join(' · '))}</div></td>
-          <td class="text-center">${r.jadwal}</td><td class="text-center">${c(r.hadir, 'success')}</td>
+          <td><div class="fw-semibold">${esc(r.nama)}${+r.aktif ? '' : ' <span class="badge bg-secondary-subtle text-secondary">Nonaktif</span>'}</div><div class="hrd-kecil">${esc([r.jabatan, r.unit].filter(Boolean).join(' · '))}</div></td>
+          <td class="text-center">${r.jadwal}</td><td class="text-center">${c(r.hadir, 'success')}${+r.lupa_pulang ? `<div class="hrd-kecil">${r.lupa_pulang} tanpa pulang</div>` : ''}</td>
           <td class="text-center">${+r.telat_kali ? `<span class="text-warning fw-semibold">${r.telat_kali}x</span><div class="hrd-kecil">${r.telat_menit} mnt</div>` : '<span class="text-muted">0</span>'}</td>
           <td class="text-center">${c(r.izin, 'info')}</td><td class="text-center">${c(r.sakit, 'warning')}</td><td class="text-center">${c(r.cuti, 'primary')}</td>
-          <td class="text-center">${c(r.alpa, 'danger')}</td><td class="text-end">${durasi(r.menit_kerja)}</td></tr>`).join('')
-        : '<tr><td colspan="9" class="text-center text-muted py-4">Belum ada pegawai aktif.</td></tr>');
+          <td class="text-center">${c(r.alpa, 'danger')}</td><td class="text-end">${durasi(r.menit_kerja)}</td><td class="text-end">${+r.lembur_menit ? durasi(r.lembur_menit) : '<span class="text-muted">-</span>'}</td></tr>`).join('')
+        : '<tr><td colspan="10" class="text-center text-muted py-4">Belum ada pegawai aktif.</td></tr>');
     }
     $('#tabRekap').on('shown.bs.tab', muatRekap);
     $('#qBulan').on('change', muatRekap);
-    $('#bCsv').on('click', () => {
-      csv(`rekap-absensi-${$('#qBulan').val()}.csv`, ['Nama', 'NIP', 'Jabatan', 'Unit', 'Hari berjadwal', 'Hadir', 'Telat (kali)', 'Telat (menit)', 'Izin', 'Sakit', 'Cuti', 'Alpa', 'Jam kerja'],
-        rekap.map(r => [r.nama, r.nip, r.jabatan, r.unit, r.jadwal, r.hadir, r.telat_kali, r.telat_menit, r.izin, r.sakit, r.cuti, r.alpa, (r.menit_kerja / 60).toFixed(1)]));
-    });
+    tombolUnduh('#bRekap', () => $('#qBulan').val() ? { jenis: 'rekap', bulan: $('#qBulan').val() } : null);
 
     // ===== pengaturan =====
     const fS = document.getElementById('fSet');
@@ -258,6 +266,7 @@ require '_hrd_atas.php'; ?>
       fS.ip_absen.value = j.data.ip_absen;
       fS.kuota_cuti.value = j.data.kuota_cuti;
       $('#ipAnda').text(j.ip_anda);
+      Object.entries(j.gaji).forEach(([k, v]) => { fS[k].value = +v ? (+v).toLocaleString('id-ID') : ''; });
       const l = j.lokasi;
       satusehat = l.satusehat;
       fS.lat.value = l.sumber === 'hrd' ? l.lat : '';
@@ -275,6 +284,7 @@ require '_hrd_atas.php'; ?>
       $('#lihatPeta').toggleClass('d-none', !t).attr('href', 'https://www.google.com/maps?q=' + encodeURIComponent(t));
     }
     $(fS).on('input', '[name=lat],[name=lng]', infoLokasi);
+    $(fS).on('input', '.uang', function() { const n = angka(this.value); this.value = n ? n.toLocaleString('id-ID') : ''; });
     $('#pakaiLokasi').on('click', () => {
       if (!navigator.geolocation) return Swal.fire('Gagal', 'Browser ini tidak mendukung lokasi.', 'error');
       navigator.geolocation.getCurrentPosition(p => {
@@ -291,7 +301,8 @@ require '_hrd_atas.php'; ?>
     $(fS).on('submit', async function(e) {
       e.preventDefault();
       const h = await kirim({ aksi: 'setting_simpan', ip_absen: fS.ip_absen.value, kuota_cuti: fS.kuota_cuti.value,
-        lat: fS.lat.value, lng: fS.lng.value, radius: fS.radius.value, wajib_foto: fS.wajib_foto.checked ? 1 : '', tolak_luar: fS.tolak_luar.checked ? 1 : '' });
+        lat: fS.lat.value, lng: fS.lng.value, radius: fS.radius.value, wajib_foto: fS.wajib_foto.checked ? 1 : '', tolak_luar: fS.tolak_luar.checked ? 1 : '',
+        upah_lembur_jam: angka(fS.upah_lembur_jam.value), potongan_alpa_hari: angka(fS.potongan_alpa_hari.value), potongan_telat_menit: angka(fS.potongan_telat_menit.value) });
       if (h) sukses(h.message);
     });
 

@@ -3,7 +3,7 @@ $title = 'Jadwal Shift';
 $hrdJudul = 'Jadwal Shift';
 $hrdSub = 'Klik sel untuk memilih shift. Jadwal dipakai untuk menghitung keterlambatan dan alpa.';
 $hrdIkon = 'fa-calendar-alt';
-$hrdAksi = '<button class="btn btn-light" id="btnShift"><i class="fas fa-clock me-1"></i>Master Shift</button>'
+$hrdAksi = '<span class="d-flex gap-2 align-items-center" id="bUnduh"></span><button class="btn btn-light" id="btnShift"><i class="fas fa-clock me-1"></i>Master Shift</button>'
   . '<button class="btn btn-primary" id="btnMassal"><i class="fas fa-th me-1"></i>Isi Massal</button>';
 $hrdCss = '
   .jd-wrap{overflow:auto;max-height:calc(100vh - 260px)}
@@ -96,7 +96,7 @@ require '_hrd_atas.php'; ?>
 <?php require '_hrd_bawah.php'; ?>
 <script>
   (function() {
-    const { api, kirim, sukses, esc, HARI, JENIS_CUTI, bulanIni, hariIni } = HRD;
+    const { api, kirim, sukses, esc, HARI, JENIS_CUTI, bulanIni, hariIni, tombolUnduh } = HRD;
     let bulan = bulanIni(), D = { pegawai: [], shift: [], jadwal: [], cuti: [] }, peta = {}, cutiPeta = {};
     const mShift = new bootstrap.Modal(document.getElementById('mShift'));
     const mMassal = new bootstrap.Modal(document.getElementById('mMassal'));
@@ -197,6 +197,7 @@ require '_hrd_atas.php'; ?>
           <button class="btn btn-sm btn-light text-danger s-hapus" data-id="${s.id}"><i class="fas fa-trash"></i></button></td></tr>`).join('')
         : '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada shift. Contoh: Pagi (P) 07:00–14:00, Siang (S) 14:00–21:00, Malam (M) 21:00–07:00.</td></tr>');
     }
+    tombolUnduh('#bUnduh', () => ({ jenis: 'jadwal', bulan }));
     $('#btnShift').on('click', () => { resetShift(); tabelShift(); mShift.show(); });
     $('#shBaru').on('click', resetShift);
     $(document).on('click', '.s-edit', function() {

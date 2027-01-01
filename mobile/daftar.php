@@ -172,19 +172,36 @@ try {
 
       // ---------- HRD: persetujuan cuti (keputusan lewat hrdController aksi cuti_putus) ----------
       case 'hrd':
+         require_once __DIR__ . '/../utility/hrd.php';
+         hrdSiapTabel($koneksi);
+         $aju = rkSatu($koneksi, "SELECT COUNT(*) n FROM hrd_pengajuan WHERE id_customer = ? AND status = 'diajukan'", 'i', [$idc]);
          $h = rkSatu($koneksi, "SELECT SUM(status = 'diajukan') diajukan,
                SUM(status = 'disetujui' AND diputuskan_at >= NOW() - INTERVAL 60 DAY) disetujui, SUM(status = 'ditolak' AND diputuskan_at >= NOW() - INTERVAL 60 DAY) ditolak
             FROM hrd_cuti WHERE id_customer = ?", 'i', [$idc]);
-         $hasil['tabs'] = [['kunci' => 'diajukan', 'label' => 'Menunggu', 'jumlah' => (int) ($h['diajukan'] ?? 0)],
+         $hasil['tabs'] = [['kunci' => 'diajukan', 'label' => 'Cuti', 'jumlah' => (int) ($h['diajukan'] ?? 0)],
+            ['kunci' => 'pengajuan', 'label' => 'Koreksi & lembur', 'jumlah' => (int) ($aju['n'] ?? 0)],
             ['kunci' => 'disetujui', 'label' => 'Disetujui', 'jumlah' => (int) ($h['disetujui'] ?? 0)],
             ['kunci' => 'ditolak', 'label' => 'Ditolak', 'jumlah' => (int) ($h['ditolak'] ?? 0)]];
          $tab = anTab($hasil['tabs'], $tabMinta);
+         $bln = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+         $tgl = fn($d) => (int) substr($d, 8, 2) . ' ' . $bln[(int) substr($d, 5, 2)];
+         if ($tab === 'pengajuan') {
+            $jm = fn($d) => substr((string) $d, 11, 5);
+            foreach (rkQ($koneksi, "SELECT g.*, p.nama FROM hrd_pengajuan g JOIN hrd_pegawai p ON p.id = g.id_pegawai WHERE g.id_customer = ? AND g.status = 'diajukan' ORDER BY g.tanggal LIMIT " . AN_BATAS, 'i', [$idc]) as $r) {
+               $isi = $r['jenis'] === 'lembur' ? 'Lembur ' . $jm($r['jam_mulai']) . '–' . $jm($r['jam_selesai']) . ' (' . hrdDurasi((int) $r['menit']) . ')'
+                  : 'Koreksi: ' . implode(', ', array_filter([$r['jam_mulai'] ? 'masuk ' . $jm($r['jam_mulai']) : '', $r['jam_selesai'] ? 'pulang ' . $jm($r['jam_selesai']) : '']));
+               $hasil['item'][] = ['id' => (int) $r['id'], 'a' => $tgl($r['tanggal']), 'b' => $r['nama'], 'c' => $isi . ($r['alasan'] ? ' · ' . $r['alasan'] : ''), 'd' => '', 'url' => '', 'aksi' => true, 'putus' => 'pengajuan_putus'];
+            }
+            $hasil['judul'] = 'Persetujuan';
+            $hasil['sub'] = 'Pengajuan pegawai';
+            $hasil['kosong'] = 'Tidak ada koreksi atau lembur yang menunggu.';
+            $hasil['semua'] = 'hrd?m=pengajuan';
+            break;
+         }
          $rows = rkQ($koneksi, "SELECT c.id, c.jenis, c.hari, c.alasan, c.catatan, c.tgl_mulai, c.tgl_selesai, p.nama
             FROM hrd_cuti c JOIN hrd_pegawai p ON p.id = c.id_pegawai
             WHERE c.id_customer = ? AND c.status = ?" . ($tab === 'diajukan' ? ' ORDER BY c.tgl_mulai' : ' AND c.diputuskan_at >= NOW() - INTERVAL 60 DAY ORDER BY c.diputuskan_at DESC') . " LIMIT " . AN_BATAS,
             'is', [$idc, $tab]);
-         $bln = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-         $tgl = fn($d) => (int) substr($d, 8, 2) . ' ' . $bln[(int) substr($d, 5, 2)];
          foreach ($rows as $r) {
             $ket = (AN_JENIS_CUTI[$r['jenis']] ?? $r['jenis']) . ' · ' . (int) $r['hari'] . ' hari';
             $catat = $tab === 'diajukan' ? $r['alasan'] : $r['catatan'];
@@ -192,7 +209,7 @@ try {
                'c' => $ket . ($catat ? ' · ' . $catat : ''), 'd' => $r['tgl_mulai'] === $r['tgl_selesai'] ? '' : 's/d ' . $tgl($r['tgl_selesai']),
                'url' => '', 'aksi' => $tab === 'diajukan'];
          }
-         $hasil['judul'] = 'Persetujuan cuti';
+         $hasil['judul'] = 'Persetujuan';
          $hasil['sub'] = 'Pengajuan pegawai';
          $hasil['kosong'] = ['diajukan' => 'Tidak ada pengajuan yang menunggu.', 'disetujui' => 'Belum ada yang disetujui 60 hari terakhir.', 'ditolak' => 'Belum ada yang ditolak 60 hari terakhir.'][$tab];
          $hasil['semua'] = 'hrd?m=cuti';

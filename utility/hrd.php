@@ -12,6 +12,8 @@ const HRD_ROLE_KELOLA = ['admin', 'hrd', 'superadmin', 'administrator'];
 const HRD_STATUS_KERJA = ['tetap' => 'Tetap', 'kontrak' => 'Kontrak', 'honorer' => 'Honorer', 'magang' => 'Magang/PKL', 'mitra' => 'Mitra'];
 const HRD_JENIS_CUTI = ['cuti_tahunan' => 'Cuti tahunan', 'cuti_khusus' => 'Cuti khusus', 'izin' => 'Izin', 'sakit' => 'Sakit'];
 const HRD_STATUS_ABSEN = ['hadir' => 'Hadir', 'izin' => 'Izin', 'sakit' => 'Sakit', 'cuti' => 'Cuti', 'alpa' => 'Alpa', 'libur' => 'Libur'];
+/** pengajuan pegawai selain cuti (tabel hrd_pengajuan) */
+const HRD_JENIS_PENGAJUAN = ['koreksi' => 'Koreksi absensi', 'lembur' => 'Lembur'];
 /** absen pulang masih boleh menutup absen masuk sampai sekian jam (shift malam lewat tengah malam) */
 const HRD_JAM_BUKA_MAKS = 20;
 
@@ -189,6 +191,32 @@ function hrdSiapTabel(mysqli $db): void
          tolak_luar TINYINT(1) NOT NULL DEFAULT 0,
          updated_at DATETIME NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_pengajuan (
+         id INT AUTO_INCREMENT PRIMARY KEY,
+         id_customer INT NOT NULL,
+         id_pegawai INT NOT NULL,
+         jenis VARCHAR(10) NOT NULL,
+         tanggal DATE NOT NULL,
+         jam_mulai DATETIME NULL,
+         jam_selesai DATETIME NULL,
+         menit INT NOT NULL DEFAULT 0,
+         alasan VARCHAR(500) NULL,
+         status VARCHAR(12) NOT NULL DEFAULT 'diajukan',
+         diajukan_oleh VARCHAR(100) NULL,
+         diputuskan_oleh VARCHAR(100) NULL,
+         diputuskan_at DATETIME NULL,
+         catatan VARCHAR(255) NULL,
+         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+         KEY idx_customer_status (id_customer, status),
+         KEY idx_pegawai (id_pegawai, tanggal)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+      "CREATE TABLE IF NOT EXISTS hrd_setting_gaji (
+         id_customer INT PRIMARY KEY,
+         upah_lembur_jam BIGINT NOT NULL DEFAULT 0,
+         potongan_alpa_hari BIGINT NOT NULL DEFAULT 0,
+         potongan_telat_menit BIGINT NOT NULL DEFAULT 0,
+         updated_at DATETIME NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
    ];
    foreach ($sql as $q) $db->query($q);
 }
@@ -307,6 +335,19 @@ function hrdSetting(mysqli $db, int $idc): array
    return ['ip_absen' => (string) ($s['ip_absen'] ?? ''), 'kuota_cuti' => (int) ($s['kuota_cuti'] ?? 12)];
 }
 
+/** tarif yang dipakai draft gaji; 0 = tidak dihitung otomatis */
+function hrdSettingGaji(mysqli $db, int $idc): array
+{
+   $s = hrdSatu($db, "SELECT upah_lembur_jam, potongan_alpa_hari, potongan_telat_menit FROM hrd_setting_gaji WHERE id_customer = ?", 'i', [$idc]);
+   return ['upah_lembur_jam' => (int) ($s['upah_lembur_jam'] ?? 0), 'potongan_alpa_hari' => (int) ($s['potongan_alpa_hari'] ?? 0), 'potongan_telat_menit' => (int) ($s['potongan_telat_menit'] ?? 0)];
+}
+
+/** "2 jam 30 menit" */
+function hrdDurasi(int $menit): string
+{
+   return trim((intdiv($menit, 60) ? intdiv($menit, 60) . ' jam ' : '') . ($menit % 60 || $menit < 60 ? ($menit % 60) . ' menit' : ''));
+}
+
 /**
  * IP pemakai. X-Forwarded-For hanya dipercaya bila koneksi datang dari proxy di jaringan privat/lokal
  * (kalau server langsung terbuka ke internet, header itu bisa dipalsukan untuk melewati batas IP absensi).
@@ -356,7 +397,8 @@ function hrdCutiTerpakai(mysqli $db, int $idPegawai, int $tahun, ?int $kecualiId
 
 /**
  * Rekap kehadiran satu bulan untuk pegawai (semua bila $idPegawai null).
- * alpa = hari berjadwal (sudah lewat) tanpa absensi dan tanpa cuti/izin disetujui.
+ * alpa = hari berjadwal (sudah lewat) tanpa absensi dan tanpa cuti/izin disetujui. Jadwal setelah tgl_keluar diabaikan.
+ * Pegawai nonaktif ikut bila punya absensi pada bulan itu. lupa_pulang = hadir tanpa absen pulang (hari yang sudah lewat).
  */
 function hrdRekap(mysqli $db, int $idc, string $bulan, ?int $idPegawai = null): array
 {
@@ -364,10 +406,11 @@ function hrdRekap(mysqli $db, int $idc, string $bulan, ?int $idPegawai = null): 
    $akhir = date('Y-m-t', strtotime($awal));
    $batasAlpa = min($akhir, date('Y-m-d', strtotime('-1 day')));
    $fp = $idPegawai ? ' AND id_pegawai = ' . (int) $idPegawai : '';
-   $peg = hrdQ($db, "SELECT id, nama, nip, jabatan, unit FROM hrd_pegawai WHERE id_customer = ?" . ($idPegawai ? ' AND id = ' . (int) $idPegawai : ' AND aktif = 1') . " ORDER BY nama", 'i', [$idc]);
+   $peg = hrdQ($db, "SELECT id, nama, nip, jabatan, unit, aktif, tgl_keluar FROM hrd_pegawai p WHERE id_customer = ?"
+      . ($idPegawai ? ' AND id = ' . (int) $idPegawai : " AND (aktif = 1 OR EXISTS (SELECT 1 FROM hrd_absensi a WHERE a.id_pegawai = p.id AND a.tanggal BETWEEN '$awal' AND '$akhir'))") . " ORDER BY nama", 'i', [$idc]);
    $hasil = [];
    foreach ($peg as $p) {
-      $hasil[$p['id']] = $p + ['jadwal' => 0, 'hadir' => 0, 'telat_kali' => 0, 'telat_menit' => 0, 'izin' => 0, 'sakit' => 0, 'cuti' => 0, 'alpa' => 0, 'menit_kerja' => 0];
+      $hasil[$p['id']] = $p + ['jadwal' => 0, 'hadir' => 0, 'telat_kali' => 0, 'telat_menit' => 0, 'izin' => 0, 'sakit' => 0, 'cuti' => 0, 'alpa' => 0, 'menit_kerja' => 0, 'lupa_pulang' => 0, 'lembur_menit' => 0];
    }
    if (!$hasil) return [];
    $absen = [];
@@ -379,6 +422,7 @@ function hrdRekap(mysqli $db, int $idc, string $bulan, ?int $idPegawai = null): 
          $h['hadir']++;
          if ((int) $a['telat_menit'] > 0) { $h['telat_kali']++; $h['telat_menit'] += (int) $a['telat_menit']; }
          if ($a['jam_masuk'] && $a['jam_pulang']) $h['menit_kerja'] += max(0, (int) ((strtotime($a['jam_pulang']) - strtotime($a['jam_masuk'])) / 60));
+         elseif ($a['jam_masuk'] && $a['tanggal'] <= $batasAlpa && strtotime($a['jam_masuk']) < time() - HRD_JAM_BUKA_MAKS * 3600) $h['lupa_pulang']++;
       } elseif (isset($h[$a['status']])) {
          $h[$a['status']]++;
       }
@@ -396,12 +440,85 @@ function hrdRekap(mysqli $db, int $idc, string $bulan, ?int $idPegawai = null): 
    }
    foreach (hrdQ($db, "SELECT id_pegawai, tanggal FROM hrd_jadwal WHERE id_customer = ? AND id_shift IS NOT NULL AND tanggal BETWEEN ? AND ?$fp", 'iss', [$idc, $awal, $akhir]) as $j) {
       if (!isset($hasil[$j['id_pegawai']])) continue;
+      if ($hasil[$j['id_pegawai']]['tgl_keluar'] && $j['tanggal'] > $hasil[$j['id_pegawai']]['tgl_keluar']) continue;
       $hasil[$j['id_pegawai']]['jadwal']++;
       if ($j['tanggal'] <= $batasAlpa && empty($absen[$j['id_pegawai']][$j['tanggal']]) && empty($libur[$j['id_pegawai']][$j['tanggal']])) {
          $hasil[$j['id_pegawai']]['alpa']++;
       }
    }
+   foreach (hrdQ($db, "SELECT id_pegawai, SUM(menit) m FROM hrd_pengajuan WHERE id_customer = ? AND jenis = 'lembur' AND status = 'disetujui' AND tanggal BETWEEN ? AND ?$fp GROUP BY id_pegawai", 'iss', [$idc, $awal, $akhir]) as $l) {
+      if (isset($hasil[$l['id_pegawai']])) $hasil[$l['id_pegawai']]['lembur_menit'] = (int) $l['m'];
+   }
    return array_values($hasil);
+}
+
+/**
+ * Rincian kehadiran per tanggal (urut pegawai, tanggal) dengan aturan yang sama dengan hrdRekap(): hari berabsensi, cuti/izin
+ * disetujui, dan hari berjadwal yang terlewat. Hari libur dan hari yang belum terjadi tidak ditampilkan.
+ */
+function hrdRincian(mysqli $db, int $idc, string $dari, string $sampai, ?int $idPegawai = null): array
+{
+   $hariIni = date('Y-m-d');
+   $fp = $idPegawai ? ' AND id_pegawai = ' . (int) $idPegawai : '';
+   $isi = [];
+   foreach (hrdQ($db, "SELECT a.*, s.nama AS shift FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_customer = ? AND a.tanggal BETWEEN ? AND ?" . str_replace('id_pegawai', 'a.id_pegawai', $fp), 'iss', [$idc, $dari, $sampai]) as $a) {
+      $isi[$a['id_pegawai']][$a['tanggal']] = $a;
+   }
+   $jarak = [];
+   foreach (hrdQ($db, "SELECT b.id_absensi, b.tipe, b.jarak, b.dalam_area FROM hrd_absensi_bukti b JOIN hrd_absensi a ON a.id = b.id_absensi WHERE a.id_customer = ? AND a.tanggal BETWEEN ? AND ?", 'iss', [$idc, $dari, $sampai]) as $b) {
+      $jarak[$b['id_absensi']][$b['tipe']] = $b;
+   }
+   $jadwal = [];
+   foreach (hrdQ($db, "SELECT j.id_pegawai, j.tanggal, s.nama FROM hrd_jadwal j JOIN hrd_shift s ON s.id = j.id_shift WHERE j.id_customer = ? AND j.tanggal BETWEEN ? AND ?" . str_replace('id_pegawai', 'j.id_pegawai', $fp), 'iss', [$idc, $dari, $sampai]) as $j) {
+      $jadwal[$j['id_pegawai']][$j['tanggal']] = $j['nama'];
+   }
+   $cuti = [];
+   foreach (hrdQ($db, "SELECT id_pegawai, jenis, tgl_mulai, tgl_selesai, alasan FROM hrd_cuti WHERE id_customer = ? AND status = 'disetujui' AND tgl_mulai <= ? AND tgl_selesai >= ?$fp", 'iss', [$idc, $sampai, $dari]) as $c) {
+      for ($t = max($dari, $c['tgl_mulai']); $t <= min($sampai, $c['tgl_selesai']); $t = date('Y-m-d', strtotime($t . ' +1 day'))) $cuti[$c['id_pegawai']][$t] = $c;
+   }
+   $lembur = [];
+   foreach (hrdQ($db, "SELECT id_pegawai, tanggal, SUM(menit) m FROM hrd_pengajuan WHERE id_customer = ? AND jenis = 'lembur' AND status = 'disetujui' AND tanggal BETWEEN ? AND ?$fp GROUP BY id_pegawai, tanggal", 'iss', [$idc, $dari, $sampai]) as $l) {
+      $lembur[$l['id_pegawai']][$l['tanggal']] = (int) $l['m'];
+   }
+   $hasil = [];
+   foreach (hrdQ($db, "SELECT id, nama, nip, jabatan, unit, aktif, tgl_keluar FROM hrd_pegawai WHERE id_customer = ?" . ($idPegawai ? ' AND id = ' . (int) $idPegawai : '') . " ORDER BY nama, id", 'i', [$idc]) as $p) {
+      $id = $p['id'];
+      if (!$idPegawai && !(int) $p['aktif'] && empty($isi[$id])) continue;
+      for ($t = $dari; $t <= $sampai; $t = date('Y-m-d', strtotime($t . ' +1 day'))) {
+         $a = $isi[$id][$t] ?? null;
+         $c = $cuti[$id][$t] ?? null;
+         $s = $jadwal[$id][$t] ?? null;
+         if ($s && $p['tgl_keluar'] && $t > $p['tgl_keluar']) $s = null;
+         $menitLembur = $lembur[$id][$t] ?? 0;
+         if (!$a && !$c && !($s && $t <= $hariIni) && !$menitLembur) continue;
+         $b = ['nama' => $p['nama'], 'nip' => $p['nip'], 'jabatan' => $p['jabatan'], 'unit' => $p['unit'], 'tanggal' => $t, 'shift' => $a['shift'] ?? $s,
+            'status' => '', 'kunci' => '', 'jam_masuk' => null, 'jam_pulang' => null, 'telat_menit' => 0, 'menit_kerja' => 0, 'lembur_menit' => $menitLembur, 'lokasi' => '', 'keterangan' => ''];
+         if ($a) {
+            $b['kunci'] = $a['status'];
+            $b['status'] = HRD_STATUS_ABSEN[$a['status']] ?? $a['status'];
+            $b['jam_masuk'] = $a['jam_masuk'];
+            $b['jam_pulang'] = $a['jam_pulang'];
+            $b['telat_menit'] = $a['status'] === 'hadir' ? (int) $a['telat_menit'] : 0;
+            if ($a['status'] === 'hadir' && $a['jam_masuk'] && $a['jam_pulang']) $b['menit_kerja'] = max(0, (int) ((strtotime($a['jam_pulang']) - strtotime($a['jam_masuk'])) / 60));
+            $lupa = $a['status'] === 'hadir' && $a['jam_masuk'] && !$a['jam_pulang'] && $t < $hariIni && strtotime($a['jam_masuk']) < time() - HRD_JAM_BUKA_MAKS * 3600;
+            $b['keterangan'] = implode('; ', array_filter([$lupa ? 'Belum absen pulang' : '', (string) $a['keterangan']]));
+            $luar = [];
+            foreach (['masuk', 'pulang'] as $tp) if (isset($jarak[$a['id']][$tp]) && $jarak[$a['id']][$tp]['jarak'] !== null) $luar[] = (int) $jarak[$a['id']][$tp]['dalam_area'] ? 'Di area' : 'Luar ' . number_format((int) $jarak[$a['id']][$tp]['jarak'], 0, ',', '.') . ' m';
+            $b['lokasi'] = implode(' / ', array_unique($luar)) ?: ($a['sumber'] === 'manual' ? 'Diisi HRD' : '');
+         } elseif ($c) {
+            $b['kunci'] = in_array($c['jenis'], ['izin', 'sakit'], true) ? $c['jenis'] : 'cuti';
+            $b['status'] = HRD_JENIS_CUTI[$c['jenis']] ?? $c['jenis'];
+            $b['keterangan'] = (string) $c['alasan'];
+         } elseif ($s && $t <= $hariIni) {
+            $b['kunci'] = $t < $hariIni ? 'alpa' : 'belum';
+            $b['status'] = $t < $hariIni ? 'Alpa' : 'Belum absen';
+         } else {
+            $b['status'] = 'Lembur';
+         }
+         $hasil[] = $b;
+      }
+   }
+   return $hasil;
 }
 
 function hrdRupiah($n): string

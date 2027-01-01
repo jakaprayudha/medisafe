@@ -10,12 +10,17 @@
  *   GET  aksi=absensi_foto id=<bukti>      -> JPEG (foto sendiri; HRD: semua pegawai faskes ini)
  *   POST aksi=cuti_ajukan jenis, tgl_mulai, tgl_selesai, alasan  [id_pegawai: hanya HRD]
  *   POST aksi=cuti_batal  id
+ *   GET  aksi=riwayat     bulan            -> riwayat & rekap absensi sendiri bulan tertentu
+ *   POST aksi=pengajuan_ajukan jenis=koreksi|lembur, tanggal, jam_mulai, jam_selesai, alasan  [id_pegawai: hanya HRD]
+ *   POST aksi=pengajuan_batal  id
  *
  * Kelola (admin, hrd, superadmin, administrator):
  *   ringkasan | pegawai_list | pegawai_get | pegawai_simpan | pegawai_hapus | akun_list
  *   shift_list | shift_simpan | shift_hapus | jadwal_get | jadwal_simpan | jadwal_massal
  *   absensi_harian | absensi_simpan | absensi_hapus | rekap | setting_get | setting_simpan
- *   cuti_list | cuti_putus | gaji_list | gaji_buat | gaji_get | gaji_detail_simpan | gaji_final | gaji_hapus
+ *   cuti_list | cuti_putus | cuti_cabut | pengajuan_list | pengajuan_putus | pengajuan_cabut | gaji_list | gaji_buat | gaji_get | gaji_detail_simpan | gaji_final | gaji_hapus
+ *
+ * Laporan PDF/Excel: controller/hrd/laporan.php
  */
 require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/security.php';
@@ -57,8 +62,8 @@ $metode = $_SERVER['REQUEST_METHOD'];
 $in = $metode === 'POST' ? $_POST : $_GET;
 $aksi = (string) ($in['aksi'] ?? '');
 
-const AKSI_SAYA = ['saya', 'absen', 'absensi_foto', 'cuti_ajukan', 'cuti_batal'];
-const AKSI_POST = ['absen', 'cuti_ajukan', 'cuti_batal', 'pegawai_simpan', 'pegawai_hapus', 'shift_simpan', 'shift_hapus', 'jadwal_simpan',
+const AKSI_SAYA = ['saya', 'absen', 'absensi_foto', 'cuti_ajukan', 'cuti_batal', 'riwayat', 'pengajuan_ajukan', 'pengajuan_batal'];
+const AKSI_POST = ['absen', 'cuti_ajukan', 'cuti_batal', 'pengajuan_ajukan', 'pengajuan_batal', 'pengajuan_putus', 'pengajuan_cabut', 'cuti_cabut', 'pegawai_simpan', 'pegawai_hapus', 'shift_simpan', 'shift_hapus', 'jadwal_simpan',
    'jadwal_massal', 'absensi_simpan', 'absensi_hapus', 'setting_simpan', 'cuti_putus', 'gaji_buat', 'gaji_detail_simpan', 'gaji_final', 'gaji_hapus'];
 if (!in_array($aksi, AKSI_SAYA, true) && !$kelola) hGagal('Akses ditolak', 403);
 if (in_array($aksi, AKSI_POST, true) && $metode !== 'POST') hGagal('Metode tidak diizinkan', 405);
@@ -126,6 +131,8 @@ function pegawaiSaya(mysqli $db, int $idc, int $idUser): ?array
 {
    return $idUser > 0 ? hrdSatu($db, "SELECT * FROM hrd_pegawai WHERE id_customer = ? AND id_user = ? AND aktif = 1 LIMIT 1", 'ii', [$idc, $idUser]) : null;
 }
+const KOREKSI_HARI = 31;   // koreksi absensi & lembur paling lama diajukan sekian hari ke belakang
+const LEMBUR_MAKS = 720;   // menit per pengajuan
 /** role yang tidak ditautkan otomatis: akun kiosk anjungan dan admin pusat bukan pegawai klinik */
 const HRD_TAUT_LEWATI = ['console', 'administrator'];
 const HRD_JABATAN_ROLE = ['dokter' => 'Dokter', 'perawat' => 'Perawat', 'bidan' => 'Bidan', 'receptionis' => 'Resepsionis', 'kasir' => 'Kasir',
@@ -171,6 +178,30 @@ function cutiBentrok(mysqli $db, int $idPegawai, string $mulai, string $selesai,
 {
    return (bool) hrdSatu($db, "SELECT 1 FROM hrd_cuti WHERE id_pegawai = ? AND status IN ('diajukan','disetujui') AND tgl_mulai <= ? AND tgl_selesai >= ? AND id <> ? LIMIT 1", 'issi', [$idPegawai, $selesai, $mulai, $kecuali]);
 }
+function riwayatBulan(mysqli $db, int $idPegawai, string $bulan): array
+{
+   return hrdQ($db, "SELECT a.tanggal, a.status, a.jam_masuk, a.jam_pulang, a.telat_menit, a.keterangan, s.nama AS shift
+      FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_pegawai = ? AND a.tanggal LIKE ? ORDER BY a.tanggal DESC", 'is', [$idPegawai, $bulan . '%']);
+}
+/** Isi/ubah absensi satu hari oleh HRD (koreksi manual atau pengajuan koreksi yang disetujui). Tercatat di log aktivitas. */
+function simpanAbsensi(mysqli $db, int $idc, array $p, string $t, string $status, ?string $masuk, ?string $pulang, ?string $ket, string $oleh): bool
+{
+   $shift = shiftHari($db, (int) $p['id'], $t);
+   $telat = $masuk ? hitungTelat($shift, $t, $masuk) : 0;
+   $lama = hrdSatu($db, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND tanggal = ?", 'is', [(int) $p['id'], $t]);
+   if ($lama) {
+      $n = hrdX($db, "UPDATE hrd_absensi SET status=?, jam_masuk=?, jam_pulang=?, telat_menit=?, id_shift=?, keterangan=?, diubah_oleh=?, updated_at=NOW() WHERE id=?",
+         'sssiissi', [$status, $masuk, $pulang, $telat, $shift['id'] ?? null, $ket, $oleh, (int) $lama['id']]);
+   } else {
+      $n = hrdX($db, "INSERT INTO hrd_absensi (id_customer, id_pegawai, tanggal, id_shift, status, jam_masuk, jam_pulang, telat_menit, sumber, keterangan, diubah_oleh)
+         VALUES (?,?,?,?,?,?,?,?,'manual',?,?)", 'iisisssiss', [$idc, (int) $p['id'], $t, $shift['id'] ?? null, $status, $masuk, $pulang, $telat, $ket, $oleh]);
+   }
+   if ($n < 0) return false;
+   logAktivitas($db, 'hrd', 'absensi_ubah', ['pegawai' => $p['nama'], 'tanggal' => $t], 'Absensi diisi/diubah HRD', $lama, ['status' => $status, 'jam_masuk' => $masuk, 'jam_pulang' => $pulang, 'keterangan' => $ket], $idc);
+   return true;
+}
+/** absensi yang sudah lewat batas buka tapi belum ada jam pulang */
+const SQL_LUPA_PULANG = "a.status = 'hadir' AND a.jam_masuk IS NOT NULL AND a.jam_pulang IS NULL AND a.jam_masuk < ?";
 function hLog($db, string $aksi, array $ref, string $ket, ?int $idc): void
 {
    logAktivitas($db, 'hrd', $aksi, $ref, $ket, null, null, $idc);
@@ -189,8 +220,7 @@ switch ($aksi) {
       $hariIni = date('Y-m-d');
       $buka = hrdSatu($koneksi, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND jam_masuk IS NOT NULL AND jam_pulang IS NULL AND jam_masuk >= ? ORDER BY jam_masuk DESC LIMIT 1", 'is', [(int) $p['id'], date('Y-m-d H:i:s', time() - HRD_JAM_BUKA_MAKS * 3600)]);
       $bulanIni = date('Y-m');
-      $riwayat = hrdQ($koneksi, "SELECT a.tanggal, a.status, a.jam_masuk, a.jam_pulang, a.telat_menit, a.keterangan, s.nama AS shift
-         FROM hrd_absensi a LEFT JOIN hrd_shift s ON s.id = a.id_shift WHERE a.id_pegawai = ? AND a.tanggal LIKE ? ORDER BY a.tanggal DESC", 'is', [(int) $p['id'], $bulanIni . '%']);
+      $riwayat = riwayatBulan($koneksi, (int) $p['id'], $bulanIni);
       $jadwal = hrdQ($koneksi, "SELECT j.tanggal, s.nama, s.kode, s.jam_masuk, s.jam_pulang, s.warna FROM hrd_jadwal j LEFT JOIN hrd_shift s ON s.id = j.id_shift
          WHERE j.id_pegawai = ? AND j.tanggal BETWEEN ? AND ? ORDER BY j.tanggal", 'iss', [(int) $p['id'], $hariIni, date('Y-m-d', strtotime('+6 day'))]);
       $cuti = hrdQ($koneksi, "SELECT id, jenis, tgl_mulai, tgl_selesai, hari, alasan, status, catatan, diputuskan_oleh FROM hrd_cuti WHERE id_pegawai = ? ORDER BY tgl_mulai DESC LIMIT 30", 'i', [(int) $p['id']]);
@@ -217,6 +247,10 @@ switch ($aksi) {
          'rekap' => hrdRekap($koneksi, $idc, $bulanIni, (int) $p['id'])[0] ?? null,
          'jadwal' => $jadwal,
          'cuti' => $cuti,
+         'pengajuan' => hrdQ($koneksi, "SELECT id, jenis, tanggal, jam_mulai, jam_selesai, menit, alasan, status, catatan, diputuskan_oleh FROM hrd_pengajuan WHERE id_pegawai = ? ORDER BY id DESC LIMIT 30", 'i', [(int) $p['id']]),
+         'lupa_pulang' => hrdQ($koneksi, "SELECT a.tanggal, a.jam_masuk FROM hrd_absensi a WHERE a.id_pegawai = ? AND " . SQL_LUPA_PULANG . " AND a.tanggal >= ?
+            AND NOT EXISTS (SELECT 1 FROM hrd_pengajuan g WHERE g.id_pegawai = a.id_pegawai AND g.jenis = 'koreksi' AND g.tanggal = a.tanggal AND g.status = 'diajukan') ORDER BY a.tanggal DESC",
+            'iss', [(int) $p['id'], date('Y-m-d H:i:s', time() - HRD_JAM_BUKA_MAKS * 3600), date('Y-m-d', strtotime('-' . KOREKSI_HARI . ' day'))]),
          'saldo_cuti' => ['kuota' => (int) $p['kuota_cuti'], 'pakai' => $terpakai['pakai'], 'tunggu' => $terpakai['tunggu']],
          'slip' => $slip,
          'ip' => $ip,
@@ -338,6 +372,68 @@ switch ($aksi) {
       hBalas(['message' => 'Pengajuan dibatalkan.']);
    }
 
+   case 'riwayat': {
+      $p = pegawaiSaya($koneksi, $idc, $idUser);
+      if (!$p) hGagal('Akun Anda belum ditautkan ke data pegawai. Hubungi HRD.', 403);
+      $b = hBulan($in['bulan'] ?? '');
+      hBalas(['bulan' => $b, 'riwayat' => riwayatBulan($koneksi, (int) $p['id'], $b), 'rekap' => hrdRekap($koneksi, $idc, $b, (int) $p['id'])[0] ?? null]);
+   }
+
+   case 'pengajuan_ajukan': {
+      if ($kelola && !empty($in['id_pegawai'])) {
+         $p = pegawaiFaskes($koneksi, $idc, $in['id_pegawai']);
+      } else {
+         $p = pegawaiSaya($koneksi, $idc, $idUser);
+         if (!$p) hGagal('Akun Anda belum ditautkan ke data pegawai. Hubungi HRD.', 403);
+      }
+      $jenis = (string) ($in['jenis'] ?? '');
+      if (!isset(HRD_JENIS_PENGAJUAN[$jenis])) hGagal('Jenis pengajuan tidak valid.');
+      $t = hTgl($in['tanggal'] ?? '');
+      if (!$t) hGagal('Tanggal tidak valid.');
+      $hariIni = date('Y-m-d');
+      if ($t < date('Y-m-d', strtotime('-' . KOREKSI_HARI . ' day'))) hGagal('Pengajuan paling lama ' . KOREKSI_HARI . ' hari ke belakang.');
+      if ($t > ($jenis === 'koreksi' ? $hariIni : date('Y-m-d', strtotime('+31 day')))) hGagal($jenis === 'koreksi' ? 'Koreksi hanya untuk hari ini atau hari yang sudah lewat.' : 'Lembur paling jauh 31 hari ke depan.');
+      $jam = function ($v) use ($t): ?string {
+         $v = trim((string) ($v ?? ''));
+         if ($v === '') return null;
+         if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v)) hGagal('Format jam tidak valid (JJ:MM).');
+         return "$t $v:00";
+      };
+      $mulai = $jam($in['jam_mulai'] ?? '');
+      $selesai = $jam($in['jam_selesai'] ?? '');
+      $alasan = hS($in['alasan'] ?? '', 500);
+      if (!$alasan) hGagal('Alasan wajib diisi.');
+      $menit = 0;
+      if ($jenis === 'koreksi') {
+         if (!$mulai && !$selesai) hGagal('Isi jam masuk atau jam pulang yang benar.');
+         $a = hrdSatu($koneksi, "SELECT jam_masuk FROM hrd_absensi WHERE id_pegawai = ? AND tanggal = ?", 'is', [(int) $p['id'], $t]);
+         $dasar = $mulai ?: ($a['jam_masuk'] ?? null);
+         if (!$dasar) hGagal('Belum ada absen masuk pada tanggal itu. Isi juga jam masuknya.');
+         if ($selesai && $selesai <= $dasar) $selesai = date('Y-m-d H:i:s', strtotime($selesai . ' +1 day')); // shift malam
+         if (max($dasar, (string) $selesai) > date('Y-m-d H:i:s')) hGagal('Jam yang diajukan belum terjadi.');
+         if (hrdSatu($koneksi, "SELECT 1 FROM hrd_pengajuan WHERE id_pegawai = ? AND jenis = 'koreksi' AND tanggal = ? AND status = 'diajukan'", 'is', [(int) $p['id'], $t])) hGagal('Koreksi untuk tanggal itu sudah diajukan dan masih menunggu.');
+      } else {
+         if (!$mulai || !$selesai) hGagal('Jam mulai dan jam selesai lembur wajib diisi.');
+         if ($selesai <= $mulai) $selesai = date('Y-m-d H:i:s', strtotime($selesai . ' +1 day'));
+         $menit = (int) ((strtotime($selesai) - strtotime($mulai)) / 60);
+         if ($menit > LEMBUR_MAKS) hGagal('Lembur maksimal ' . intdiv(LEMBUR_MAKS, 60) . ' jam per pengajuan. Periksa jam mulai dan selesainya.');
+         if (hrdSatu($koneksi, "SELECT 1 FROM hrd_pengajuan WHERE id_pegawai = ? AND jenis = 'lembur' AND status IN ('diajukan','disetujui') AND jam_mulai < ? AND jam_selesai > ? LIMIT 1", 'iss', [(int) $p['id'], $selesai, $mulai])) hGagal('Sudah ada pengajuan lembur pada jam tersebut.');
+      }
+      $id = hrdX($koneksi, "INSERT INTO hrd_pengajuan (id_customer, id_pegawai, jenis, tanggal, jam_mulai, jam_selesai, menit, alasan, diajukan_oleh) VALUES (?,?,?,?,?,?,?,?,?)",
+         'iissssiss', [$idc, (int) $p['id'], $jenis, $t, $mulai, $selesai, $menit, $alasan, $namaUser]);
+      if ($id <= 0) hGagal('Gagal menyimpan pengajuan.', 500);
+      hLog($koneksi, $jenis . '_ajukan', ['id' => $id, 'pegawai' => $p['nama']], HRD_JENIS_PENGAJUAN[$jenis] . " $t", $idc);
+      hBalas(['message' => 'Pengajuan terkirim, menunggu persetujuan HRD.', 'id' => $id]);
+   }
+
+   case 'pengajuan_batal': {
+      $c = hrdSatu($koneksi, "SELECT g.*, p.id_user FROM hrd_pengajuan g JOIN hrd_pegawai p ON p.id = g.id_pegawai WHERE g.id = ? AND g.id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
+      if (!$c) hGagal('Pengajuan tidak ditemukan.', 404);
+      if ((int) $c['id_user'] !== $idUser && !$kelola) hGagal('Akses ditolak', 403);
+      if (hrdX($koneksi, "UPDATE hrd_pengajuan SET status = 'dibatalkan' WHERE id = ? AND status = 'diajukan'", 'i', [(int) $c['id']]) <= 0) hGagal('Hanya pengajuan yang belum diputuskan yang bisa dibatalkan.');
+      hBalas(['message' => 'Pengajuan dibatalkan.']);
+   }
+
    // =====================================================================
    // KELOLA: PEGAWAI
    // =====================================================================
@@ -349,6 +445,13 @@ switch ($aksi) {
          'hadir_hari_ini' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_absensi WHERE id_customer = ? AND tanggal = ? AND status = 'hadir'", 'is', [$idc, $hariIni])['n'] ?? 0),
          'jadwal_hari_ini' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_jadwal j JOIN hrd_pegawai p ON p.id = j.id_pegawai AND p.aktif = 1 WHERE j.id_customer = ? AND j.tanggal = ? AND j.id_shift IS NOT NULL", 'is', [$idc, $hariIni])['n'] ?? 0),
          'cuti_menunggu' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_cuti WHERE id_customer = ? AND status = 'diajukan'", 'i', [$idc])['n'] ?? 0),
+         'pengajuan_menunggu' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_pengajuan WHERE id_customer = ? AND status = 'diajukan'", 'i', [$idc])['n'] ?? 0),
+         'telat_hari_ini' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_absensi WHERE id_customer = ? AND tanggal = ? AND status = 'hadir' AND telat_menit > 0", 'is', [$idc, $hariIni])['n'] ?? 0),
+         'belum_absen' => (int) (hrdSatu($koneksi, "SELECT COUNT(*) n FROM hrd_jadwal j JOIN hrd_pegawai p ON p.id = j.id_pegawai AND p.aktif = 1 WHERE j.id_customer = ? AND j.tanggal = ? AND j.id_shift IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM hrd_absensi a WHERE a.id_pegawai = j.id_pegawai AND a.tanggal = j.tanggal)
+            AND NOT EXISTS (SELECT 1 FROM hrd_cuti c WHERE c.id_pegawai = j.id_pegawai AND c.status = 'disetujui' AND j.tanggal BETWEEN c.tgl_mulai AND c.tgl_selesai)", 'is', [$idc, $hariIni])['n'] ?? 0),
+         'lupa_pulang' => hrdQ($koneksi, "SELECT a.tanggal, a.jam_masuk, p.nama FROM hrd_absensi a JOIN hrd_pegawai p ON p.id = a.id_pegawai
+            WHERE a.id_customer = ? AND " . SQL_LUPA_PULANG . " AND a.tanggal >= ? ORDER BY a.tanggal DESC, p.nama LIMIT 50", 'iss', [$idc, date('Y-m-d H:i:s', time() - HRD_JAM_BUKA_MAKS * 3600), date('Y-m-d', strtotime('-7 day'))]),
          'dokumen_habis' => hrdQ($koneksi, "SELECT id, nama, no_str, str_berlaku, no_sip, sip_berlaku FROM hrd_pegawai
             WHERE id_customer = ? AND aktif = 1 AND ((str_berlaku IS NOT NULL AND str_berlaku <= ?) OR (sip_berlaku IS NOT NULL AND sip_berlaku <= ?))
             ORDER BY LEAST(COALESCE(str_berlaku,'9999-12-31'), COALESCE(sip_berlaku,'9999-12-31'))", 'iss', [$idc, $batas, $batas]),
@@ -433,7 +536,7 @@ switch ($aksi) {
 
    case 'pegawai_hapus': {
       $p = pegawaiFaskes($koneksi, $idc, $in['id'] ?? 0);
-      $riwayat = hrdSatu($koneksi, "SELECT (SELECT COUNT(*) FROM hrd_absensi WHERE id_pegawai = ?) + (SELECT COUNT(*) FROM hrd_gaji_detail WHERE id_pegawai = ?) + (SELECT COUNT(*) FROM hrd_cuti WHERE id_pegawai = ?) n", 'iii', [(int) $p['id'], (int) $p['id'], (int) $p['id']]);
+      $riwayat = hrdSatu($koneksi, "SELECT (SELECT COUNT(*) FROM hrd_absensi WHERE id_pegawai = ?) + (SELECT COUNT(*) FROM hrd_gaji_detail WHERE id_pegawai = ?) + (SELECT COUNT(*) FROM hrd_cuti WHERE id_pegawai = ?) + (SELECT COUNT(*) FROM hrd_pengajuan WHERE id_pegawai = ?) n", 'iiii', array_fill(0, 4, (int) $p['id']));
       if ((int) ($riwayat['n'] ?? 0) > 0) hGagal('Pegawai sudah punya riwayat absensi/cuti/gaji. Nonaktifkan saja (ubah status menjadi nonaktif).');
       foreach (['hrd_komponen', 'hrd_jadwal'] as $t) hrdX($koneksi, "DELETE FROM $t WHERE id_pegawai = ? AND id_customer = ?", 'ii', [(int) $p['id'], $idc]);
       hrdX($koneksi, "DELETE FROM hrd_pegawai WHERE id = ? AND id_customer = ?", 'ii', [(int) $p['id'], $idc]);
@@ -573,18 +676,7 @@ switch ($aksi) {
       $pulang = $status === 'hadir' ? $jam($in['jam_pulang'] ?? '', $t) : null;
       if ($status === 'hadir' && !$masuk) hGagal('Jam masuk wajib diisi untuk status hadir.');
       if ($masuk && $pulang && $pulang <= $masuk) $pulang = date('Y-m-d H:i:s', strtotime($pulang . ' +1 day')); // shift malam
-      $shift = shiftHari($koneksi, (int) $p['id'], $t);
-      $telat = $masuk ? hitungTelat($shift, $t, $masuk) : 0;
-      $ket = hS($in['keterangan'] ?? '');
-      $lama = hrdSatu($koneksi, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND tanggal = ?", 'is', [(int) $p['id'], $t]);
-      if ($lama) {
-         hrdX($koneksi, "UPDATE hrd_absensi SET status=?, jam_masuk=?, jam_pulang=?, telat_menit=?, id_shift=?, keterangan=?, diubah_oleh=?, updated_at=NOW() WHERE id=?",
-            'sssiissi', [$status, $masuk, $pulang, $telat, $shift['id'] ?? null, $ket, $namaUser, (int) $lama['id']]);
-      } else {
-         hrdX($koneksi, "INSERT INTO hrd_absensi (id_customer, id_pegawai, tanggal, id_shift, status, jam_masuk, jam_pulang, telat_menit, sumber, keterangan, diubah_oleh)
-            VALUES (?,?,?,?,?,?,?,?,'manual',?,?)", 'iisisssiss', [$idc, (int) $p['id'], $t, $shift['id'] ?? null, $status, $masuk, $pulang, $telat, $ket, $namaUser]);
-      }
-      logAktivitas($koneksi, 'hrd', 'absensi_ubah', ['pegawai' => $p['nama'], 'tanggal' => $t], 'Absensi diisi/diubah HRD', $lama, ['status' => $status, 'jam_masuk' => $masuk, 'jam_pulang' => $pulang, 'keterangan' => $ket], $idc);
+      if (!simpanAbsensi($koneksi, $idc, $p, $t, $status, $masuk, $pulang, hS($in['keterangan'] ?? ''), $namaUser)) hGagal('Absensi gagal disimpan.', 500);
       hBalas(['message' => 'Absensi tersimpan.']);
    }
 
@@ -602,7 +694,7 @@ switch ($aksi) {
       hBalas(['bulan' => hBulan($in['bulan'] ?? ''), 'data' => hrdRekap($koneksi, $idc, hBulan($in['bulan'] ?? ''))]);
 
    case 'setting_get':
-      hBalas(['data' => hrdSetting($koneksi, $idc), 'lokasi' => hrdLokasiKlinik($koneksi, $idc), 'ip_anda' => hrdIpKlien()]);
+      hBalas(['data' => hrdSetting($koneksi, $idc), 'gaji' => hrdSettingGaji($koneksi, $idc), 'lokasi' => hrdLokasiKlinik($koneksi, $idc), 'ip_anda' => hrdIpKlien()]);
 
    case 'setting_simpan': {
       $ip = trim(mb_substr((string) ($in['ip_absen'] ?? ''), 0, 1000));
@@ -628,6 +720,17 @@ switch ($aksi) {
       }
       hrdX($koneksi, "INSERT INTO hrd_setting (id_customer, ip_absen, kuota_cuti, updated_at) VALUES (?,?,?,NOW())
          ON DUPLICATE KEY UPDATE ip_absen = VALUES(ip_absen), kuota_cuti = VALUES(kuota_cuti), updated_at = NOW()", 'isi', [$idc, $ip, $kuota]);
+      if (isset($in['upah_lembur_jam'])) {
+         $lama = hrdSettingGaji($koneksi, $idc);
+         $baru = [];
+         foreach ($lama as $k => $_) $baru[$k] = min(100000000, max(0, hAngka($in[$k] ?? 0)));
+         if ($baru !== $lama) {
+            if (hrdX($koneksi, "INSERT INTO hrd_setting_gaji (id_customer, upah_lembur_jam, potongan_alpa_hari, potongan_telat_menit, updated_at) VALUES (?,?,?,?,NOW())
+               ON DUPLICATE KEY UPDATE upah_lembur_jam = VALUES(upah_lembur_jam), potongan_alpa_hari = VALUES(potongan_alpa_hari), potongan_telat_menit = VALUES(potongan_telat_menit), updated_at = NOW()",
+               'iiii', [$idc, $baru['upah_lembur_jam'], $baru['potongan_alpa_hari'], $baru['potongan_telat_menit']]) < 0) hGagal('Tarif lembur dan potongan gagal disimpan.', 500);
+            logAktivitas($koneksi, 'hrd', 'tarif_gaji', ['tipe' => 'setting', 'id' => $idc], 'Tarif lembur dan potongan kehadiran diubah', $lama, $baru, $idc);
+         }
+      }
       hBalas(['message' => 'Pengaturan tersimpan.']);
    }
 
@@ -668,6 +771,69 @@ switch ($aksi) {
       hBalas(['message' => $kep === 'disetujui' ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.']);
    }
 
+   case 'cuti_cabut': {
+      // membatalkan cuti yang sudah disetujui: kuota kembali dan tanggalnya dihitung sebagai hari kerja lagi
+      $c = hrdSatu($koneksi, "SELECT c.*, p.nama FROM hrd_cuti c JOIN hrd_pegawai p ON p.id = c.id_pegawai WHERE c.id = ? AND c.id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
+      if (!$c) hGagal('Pengajuan tidak ditemukan.', 404);
+      $catatan = hS($in['catatan'] ?? '');
+      if (!$catatan) hGagal('Isi alasan pembatalan.');
+      if (hrdX($koneksi, "UPDATE hrd_cuti SET status = 'dibatalkan', catatan = ?, diputuskan_oleh = ?, diputuskan_at = NOW() WHERE id = ? AND status = 'disetujui'", 'ssi', [$catatan, $namaUser, (int) $c['id']]) <= 0) hGagal('Hanya cuti yang sudah disetujui yang bisa dibatalkan.');
+      hLog($koneksi, 'cuti_dibatalkan', ['id' => (int) $c['id'], 'pegawai' => $c['nama']], HRD_JENIS_CUTI[$c['jenis']] . " {$c['tgl_mulai']} s/d {$c['tgl_selesai']}: $catatan", $idc);
+      hBalas(['message' => 'Cuti dibatalkan. Kuotanya dikembalikan.']);
+   }
+
+   // =====================================================================
+   // KELOLA: KOREKSI ABSENSI & LEMBUR
+   // =====================================================================
+   case 'pengajuan_list': {
+      $w = '';
+      $v = [$idc];
+      foreach (['jenis', 'status'] as $k) if (($x = (string) ($in[$k] ?? '')) !== '') { $w .= " AND g.$k = ?"; $v[] = $x; }
+      hBalas([
+         'data' => hrdQ($koneksi, "SELECT g.*, p.nama, p.jabatan, p.unit, a.status AS absen_status, a.jam_masuk AS absen_masuk, a.jam_pulang AS absen_pulang
+            FROM hrd_pengajuan g JOIN hrd_pegawai p ON p.id = g.id_pegawai LEFT JOIN hrd_absensi a ON a.id_pegawai = g.id_pegawai AND a.tanggal = g.tanggal
+            WHERE g.id_customer = ?$w ORDER BY g.status = 'diajukan' DESC, g.tanggal DESC, g.id DESC LIMIT 300", 'i' . str_repeat('s', count($v) - 1), $v),
+         'pegawai' => hrdQ($koneksi, "SELECT id, nama FROM hrd_pegawai WHERE id_customer = ? AND aktif = 1 ORDER BY nama", 'i', [$idc]),
+      ]);
+   }
+
+   case 'pengajuan_putus': {
+      $c = hrdSatu($koneksi, "SELECT g.*, p.nama FROM hrd_pengajuan g JOIN hrd_pegawai p ON p.id = g.id_pegawai WHERE g.id = ? AND g.id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
+      if (!$c) hGagal('Pengajuan tidak ditemukan.', 404);
+      $kep = (string) ($in['keputusan'] ?? '');
+      if (!in_array($kep, ['disetujui', 'ditolak'], true)) hGagal('Keputusan tidak valid.');
+      $catatan = hS($in['catatan'] ?? '');
+      if ($kep === 'ditolak' && !$catatan) hGagal('Isi alasan penolakan.');
+      $koneksi->begin_transaction();
+      // status diubah lebih dulu dengan syarat "diajukan": dua HRD yang menekan bersamaan tidak memproses dua kali
+      if (hrdX($koneksi, "UPDATE hrd_pengajuan SET status = ?, catatan = ?, diputuskan_oleh = ?, diputuskan_at = NOW() WHERE id = ? AND status = 'diajukan'", 'sssi', [$kep, $catatan, $namaUser, (int) $c['id']]) <= 0) {
+         $koneksi->rollback();
+         hGagal('Pengajuan ini sudah diputuskan.');
+      }
+      if ($kep === 'disetujui' && $c['jenis'] === 'koreksi') {
+         $a = hrdSatu($koneksi, "SELECT * FROM hrd_absensi WHERE id_pegawai = ? AND tanggal = ?", 'is', [(int) $c['id_pegawai'], $c['tanggal']]);
+         $masuk = $c['jam_mulai'] ?: ($a['jam_masuk'] ?? null);
+         $pulang = $c['jam_selesai'] ?: ($a['jam_pulang'] ?? null);
+         if (!$masuk || ($pulang && $pulang <= $masuk)) { $koneksi->rollback(); hGagal('Absensi tanggal itu sudah berubah sehingga jamnya tidak cocok lagi. Tolak pengajuan ini, lalu koreksi lewat menu Absensi.'); }
+         $ket = mb_substr('Koreksi: ' . $c['alasan'], 0, 255);
+         if (!simpanAbsensi($koneksi, $idc, ['id' => (int) $c['id_pegawai'], 'nama' => $c['nama']], $c['tanggal'], 'hadir', $masuk, $pulang, $ket, $namaUser)) { $koneksi->rollback(); hGagal('Absensi gagal diperbarui.', 500); }
+      }
+      $koneksi->commit();
+      hLog($koneksi, $c['jenis'] . '_' . $kep, ['id' => (int) $c['id'], 'pegawai' => $c['nama']], HRD_JENIS_PENGAJUAN[$c['jenis']] . " {$c['tanggal']}", $idc);
+      hBalas(['message' => $kep === 'ditolak' ? 'Pengajuan ditolak.' : ($c['jenis'] === 'koreksi' ? 'Koreksi disetujui, absensi sudah diperbarui.' : 'Lembur disetujui.')]);
+   }
+
+   case 'pengajuan_cabut': {
+      $c = hrdSatu($koneksi, "SELECT g.*, p.nama FROM hrd_pengajuan g JOIN hrd_pegawai p ON p.id = g.id_pegawai WHERE g.id = ? AND g.id_customer = ?", 'ii', [(int) ($in['id'] ?? 0), $idc]);
+      if (!$c) hGagal('Pengajuan tidak ditemukan.', 404);
+      if ($c['jenis'] !== 'lembur') hGagal('Koreksi yang sudah disetujui diubah lewat menu Absensi.');
+      $catatan = hS($in['catatan'] ?? '');
+      if (!$catatan) hGagal('Isi alasan pembatalan.');
+      if (hrdX($koneksi, "UPDATE hrd_pengajuan SET status = 'dibatalkan', catatan = ?, diputuskan_oleh = ?, diputuskan_at = NOW() WHERE id = ? AND status = 'disetujui'", 'ssi', [$catatan, $namaUser, (int) $c['id']]) <= 0) hGagal('Hanya lembur yang sudah disetujui yang bisa dibatalkan.');
+      hLog($koneksi, 'lembur_dibatalkan', ['id' => (int) $c['id'], 'pegawai' => $c['nama']], "Lembur {$c['tanggal']}: $catatan", $idc);
+      hBalas(['message' => 'Lembur dibatalkan.']);
+   }
+
    // =====================================================================
    // KELOLA: PENGGAJIAN
    // =====================================================================
@@ -682,17 +848,25 @@ switch ($aksi) {
       if (!$peg) hGagal('Belum ada pegawai aktif.');
       $rekap = [];
       foreach (hrdRekap($koneksi, $idc, $periode) as $r) $rekap[$r['id']] = $r;
+      $tarif = hrdSettingGaji($koneksi, $idc);
       $koneksi->begin_transaction();
       $idG = hrdX($koneksi, "INSERT INTO hrd_gaji (id_customer, periode, dibuat_oleh) VALUES (?,?,?)", 'iss', [$idc, $periode, $namaUser]);
       if ($idG <= 0) { $koneksi->rollback(); hGagal('Gagal membuat penggajian.', 500); }
       foreach ($peg as $p) {
          $rinci = hrdQ($koneksi, "SELECT jenis, nama, nominal FROM hrd_komponen WHERE id_pegawai = ? ORDER BY jenis DESC, id", 'i', [(int) $p['id']]);
+         $r = $rekap[$p['id']] ?? [];
+         // baris otomatis dari kehadiran, hanya bila tarifnya diisi di pengaturan; tetap bisa diubah selama draft
+         $tambah = [
+            ['tunjangan', 'Lembur ' . hrdDurasi((int) ($r['lembur_menit'] ?? 0)), ($r['lembur_menit'] ?? 0) / 60 * $tarif['upah_lembur_jam']],
+            ['potongan', 'Alpa ' . ($r['alpa'] ?? 0) . ' hari', ($r['alpa'] ?? 0) * $tarif['potongan_alpa_hari']],
+            ['potongan', 'Terlambat ' . ($r['telat_menit'] ?? 0) . ' menit', ($r['telat_menit'] ?? 0) * $tarif['potongan_telat_menit']],
+         ];
+         foreach ($tambah as [$jenisK, $namaK, $nom]) if ($nom > 0) $rinci[] = ['jenis' => $jenisK, 'nama' => $namaK, 'nominal' => (int) round($nom)];
          $tun = $pot = 0;
          foreach ($rinci as &$k) { $k['nominal'] = (int) $k['nominal']; if ($k['jenis'] === 'potongan') $pot += $k['nominal']; else $tun += $k['nominal']; }
          unset($k);
-         $r = $rekap[$p['id']] ?? [];
          $hadir = ['jadwal' => $r['jadwal'] ?? 0, 'hadir' => $r['hadir'] ?? 0, 'telat_kali' => $r['telat_kali'] ?? 0, 'telat_menit' => $r['telat_menit'] ?? 0,
-            'izin' => $r['izin'] ?? 0, 'sakit' => $r['sakit'] ?? 0, 'cuti' => $r['cuti'] ?? 0, 'alpa' => $r['alpa'] ?? 0];
+            'izin' => $r['izin'] ?? 0, 'sakit' => $r['sakit'] ?? 0, 'cuti' => $r['cuti'] ?? 0, 'alpa' => $r['alpa'] ?? 0, 'lembur_menit' => $r['lembur_menit'] ?? 0];
          $gp = (int) $p['gaji_pokok'];
          hrdX($koneksi, "INSERT INTO hrd_gaji_detail (id_gaji, id_customer, id_pegawai, nama, nip, jabatan, gaji_pokok, rincian, total_tunjangan, total_potongan, gaji_bersih, kehadiran, bank, no_rekening)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", 'iiisssisiiisss', [$idG, $idc, (int) $p['id'], $p['nama'], $p['nip'], $p['jabatan'], $gp,

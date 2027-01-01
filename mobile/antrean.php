@@ -57,6 +57,8 @@
             + MS.esc(t.label) + (t.jumlah == null ? '' : '<span>' + MS.esc(t.jumlah) + '</span>') + '</button>';
         }).join('');
         $('mTab').hidden = (data.tabs || []).length < 2;
+        $('mTab').classList.toggle('banyak', (data.tabs || []).length > 3);
+        var pilih = $('mTab').querySelector('.aktif'); if (pilih) $('mTab').scrollLeft = pilih.offsetLeft - ($('mTab').clientWidth - pilih.offsetWidth) / 2;
       }
       function gambarDaftar() {
         var el = $('mDaftar');
@@ -67,7 +69,7 @@
             + (x.d ? '<span class="pq-kanan">' + MS.esc(x.d) + '</span>' : '')
             + (x.url ? MS.ikon('panah') : '');
           if (x.aksi) {
-            return '<div class="pq-item pq-cuti" data-id="' + x.id + '"><div class="pq-baris">' + isi + '</div>'
+            return '<div class="pq-item pq-cuti" data-id="' + x.id + '" data-putus="' + MS.esc(x.putus || 'cuti_putus') + '"><div class="pq-baris">' + isi + '</div>'
               + '<div class="pq-aksi"><button type="button" class="pq-tolak" data-aksi="tolak">Tolak</button><button type="button" class="pq-setuju" data-aksi="setuju">Setujui</button></div></div>';
           }
           return x.url ? '<a class="pq-item" href="' + MS.esc(x.url) + '">' + isi + '</a>' : '<div class="pq-item">' + isi + '</div>';
@@ -97,7 +99,7 @@
           gambarDaftar();
           var s = $('mSemua');
           s.hidden = !r.semua;
-          if (r.semua) { s.href = r.semua; s.innerHTML = r.semua === 'kunjungan' ? MS.ikon('riwayat') + 'Buka semua kunjungan & tanggal lain' : r.semua === 'monitoring' ? MS.ikon('monitor') + 'Buka monitoring antrean' : r.semua === 'faskes' ? MS.ikon('faskes') + 'Buka daftar faskes' : r.semua === 'dashboard' ? MS.ikon('dashboard') + 'Buka dashboard lengkap' : /^hrd/.test(r.semua) ? MS.ikon('cuti') + 'Buka semua cuti & izin' : r.semua === 'lab' ? MS.ikon('lab') + 'Buka semua permintaan & tanggal lain' : MS.ikon('stetoskop') + 'Buka semua pasien & tanggal lain'; }
+          if (r.semua) { s.href = r.semua; s.innerHTML = r.semua === 'kunjungan' ? MS.ikon('riwayat') + 'Buka semua kunjungan & tanggal lain' : r.semua === 'monitoring' ? MS.ikon('monitor') + 'Buka monitoring antrean' : r.semua === 'faskes' ? MS.ikon('faskes') + 'Buka daftar faskes' : r.semua === 'dashboard' ? MS.ikon('dashboard') + 'Buka dashboard lengkap' : r.semua === 'hrd?m=pengajuan' ? MS.ikon('jam') + 'Buka semua koreksi & lembur' : /^hrd/.test(r.semua) ? MS.ikon('cuti') + 'Buka semua cuti & izin' : r.semua === 'lab' ? MS.ikon('lab') + 'Buka semua permintaan & tanggal lain' : MS.ikon('stetoskop') + 'Buka semua pasien & tanggal lain'; }
           $('mWaktu').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         });
       }
@@ -115,15 +117,16 @@
       setInterval(function () { if (!document.hidden) muat(true); }, 60000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden && data) muat(true); });
 
-      // ---------- HRD: setujui / tolak cuti (controller/hrd/hrdController.php aksi cuti_putus) ----------
-      var lapis = $('mLapis'), lembar = $('mFormTolak'), idTolak = 0;
+      // ---------- HRD: setujui / tolak (controller/hrd/hrdController.php aksi cuti_putus & pengajuan_putus) ----------
+      var lapis = $('mLapis'), lembar = $('mFormTolak'), idTolak = 0, aksiPutus = 'cuti_putus';
       function putus(id, keputusan, catatan) {
-        return MS.hrd('cuti_putus', { id: id, keputusan: keputusan, catatan: catatan || '' });
+        return MS.hrd(aksiPutus, { id: id, keputusan: keputusan, catatan: catatan || '' });
       }
       $('mDaftar').addEventListener('click', function (e) {
         var b = e.target.closest('[data-aksi]');
         if (!b) return;
         var kartu = b.closest('.pq-cuti'), id = +kartu.getAttribute('data-id'), nama = kartu.querySelector('b').textContent;
+        aksiPutus = kartu.getAttribute('data-putus');
         if (b.getAttribute('data-aksi') === 'tolak') {
           idTolak = id;
           $('mTolakNama').textContent = nama + ' · ' + kartu.querySelector('small').textContent;

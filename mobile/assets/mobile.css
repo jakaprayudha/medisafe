@@ -697,6 +697,9 @@ a.pq-item:active { transform: scale(.985); background: var(--pm-muda); }
 .pq-tab { border-radius: 14px; padding: 4px; }
 .pq-tab button { border-radius: 11px; font-weight: 600; }
 .pq-tab button.aktif { background: var(--pm-tua); box-shadow: none; }
+.pq-tab.banyak { overflow-x: auto; scrollbar-width: none; }
+.pq-tab.banyak::-webkit-scrollbar { display: none; }
+.pq-tab.banyak button { flex: 1 0 auto; padding: 0 9px; }
 .pq-judul h1 { font-size: 22px; font-weight: 700; color: var(--pm-tua); }
 .pq-ringkas b, .pa-nama { font-weight: 700; color: var(--pm-tua); }
 .pa-avatar { width: 76px; height: 76px; font-size: 28px; font-weight: 700; background: var(--pm-tua); border: 0; box-shadow: none; }

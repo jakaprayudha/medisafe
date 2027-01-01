@@ -337,7 +337,7 @@ Menu bawah berisi Beranda, dua menu sesuai peran, Absensi di tengah, dan Akun.
 | Kasir | Kasir, Tagihan | Laporan kasir, Cek harga |
 | Farmasi | Resep, Antrean | Stok obat, Obat kedaluwarsa |
 | Analis lab | Lab, Antrean | Pasien, Jadwal dokter |
-| HRD | HRD, Persetujuan cuti | Pegawai, Absensi tim, Jadwal shift |
+| HRD | HRD, Persetujuan (cuti, koreksi, lembur) | Pegawai, Absensi tim, Jadwal shift |
 | Admin klinik | Dashboard, Laporan | HRD (praktik mandiri: Pasien), User |
 | Console antrean | Tiket, Panggil | Daftar poli, Check-in Mobile JKN (klinik BPJS) |
 | Superadmin (pusat) | Dashboard, Laporan | Monitoring antrean online, Faskes |
@@ -384,9 +384,11 @@ Akses: role baru `hrd` (menu khusus HRD) dan role admin (grup menu **HRD**). Sem
 | Jadwal shift | HRD > Jadwal Shift | Master shift (termasuk shift malam lewat tengah malam, toleransi telat), grid bulanan klik-per-sel, isi massal per hari dalam rentang tanggal |
 | Absensi mandiri | Absensi & Cuti Saya | Tombol masuk/pulang; opsional dibatasi IP jaringan klinik. Telat dihitung dari jam masuk shift + toleransi |
 | Bukti absen mobile | Aplikasi mobile > Absensi; diperiksa di HRD > Absensi | Foto wajah, jarak ke klinik, dan perangkat. HRD melihat tanda untuk absen di luar area, wajah tidak terdeteksi, perangkat baru, dan satu HP dipakai beberapa pegawai. Titik klinik diambil dari pengaturan HRD atau koordinat Satu Sehat; radius bawaan 100 m. Absen dari luar area bawaannya tetap diterima, bisa diatur agar ditolak |
-| Absensi (HRD) | HRD > Absensi | Daftar harian + koreksi manual (tercatat di log aktivitas), rekap bulanan (hadir, telat, izin, sakit, cuti, alpa, jam kerja) + CSV, pengaturan IP & kuota cuti bawaan |
-| Cuti & izin | HRD > Cuti & Izin, Absensi & Cuti Saya | Jenis: cuti tahunan, cuti khusus, izin, sakit. Persetujuan HRD; cek saldo cuti tahunan dan tanggal bentrok. Hari dihitung per hari kalender |
-| Penggajian sederhana | HRD > Penggajian | Draft per bulan dari gaji pokok + komponen tetap + rekap kehadiran; ubah per pegawai; finalkan (terkunci); slip cetak & CSV. Pegawai hanya melihat slip miliknya yang sudah final |
+| Absensi (HRD) | HRD > Absensi | Daftar harian + koreksi manual (tercatat di log aktivitas), rekap bulanan (hadir, telat, izin, sakit, cuti, alpa, jam kerja, lembur) dengan unduhan PDF/Excel, pengaturan IP, kuota cuti bawaan, serta tarif lembur dan potongan |
+| Koreksi absensi & lembur | HRD > Koreksi & Lembur, Absensi & Cuti Saya | Pegawai mengajukan jam yang lupa tercatat atau lembur; HRD menyetujui atau menolak. Koreksi yang disetujui mengubah absensi, lembur yang disetujui masuk rekap dan draft gaji |
+| Laporan HRD | HRD > Laporan HRD | Tujuh laporan PDF (kop klinik) dan Excel: rekap absensi, rincian per tanggal, cuti, lembur, jadwal, daftar pegawai, penggajian. Pegawai bisa mengunduh rincian absensinya sendiri |
+| Cuti & izin | HRD > Cuti & Izin, Absensi & Cuti Saya | Jenis: cuti tahunan, cuti khusus, izin, sakit. Persetujuan HRD; cek saldo cuti tahunan dan tanggal bentrok. Cuti yang sudah disetujui bisa dibatalkan HRD dengan alasan. Hari dihitung per hari kalender |
+| Penggajian sederhana | HRD > Penggajian | Draft per bulan dari gaji pokok + komponen tetap + rekap kehadiran; ubah per pegawai; finalkan (terkunci); slip cetak, rekap PDF/Excel. Lembur, alpa, dan telat dihitung otomatis bila tarifnya diisi (bawaan tidak dihitung). Pegawai hanya melihat slip miliknya yang sudah final |
 
 Lihat [README](../README.md#hrd).
 
@@ -560,6 +562,7 @@ Urutan sesuai prioritas yang disarankan.
 - Deteksi kedip eKYC TTE (24 Desember 2026): tanpa migrasi. Kedip dinilai relatif terhadap mata terbuka orang itu sendiri, bukan ambang tetap, dan frame diambil lebih cepat selama langkah kedip. Diuji dengan nilai simulasi (kedip normal, mata sipit, berkacamata, tanpa kedip); belum diuji dengan kamera di lapangan.
 - Surat yang sudah dibagikan tetap memakai QR lama (tampilan ringkas); QR baru berlaku setelah surat dicetak ulang.
 - Perbaikan cetakan keenam surat (11 Desember 2026) tidak butuh migrasi; berlaku untuk surat lama saat dicetak ulang. Isi kota di halaman Setting Faskes (`module/admin/setting_faskes`) agar kota muncul di tanda tangan.
+- Koreksi absensi, lembur, dan laporan HRD (1 Januari 2027): migrasi `20270101_hrd_pengajuan.sql` (tabel `hrd_pengajuan`, `hrd_setting_gaji`) **belum dijalankan** di produksi; tabel dibuat otomatis saat modul HRD atau absensi pertama dibuka.
 - HRD (11 Desember 2026): migrasi `20261211_hrd.sql` (9 tabel `hrd_*`) sudah dijalankan di produksi; tabel juga dibuat otomatis saat modul pertama dibuka. Mulai dengan membuat user role HRD, isi Data Pegawai + tautkan akun login, lalu buat master shift dan jadwal. Sebelum mengaktifkan batas IP absen, cek "IP Anda sekarang" di HRD > Absensi > Pengaturan dari jaringan klinik (di balik proxy publik IP yang terbaca bisa salah).
 - Pembayaran online tagihan langganan (24 Desember 2026): migrasi `20261224_payment_gateway.sql` (tabel `pg_transaksi`) sudah dijalankan di produksi; pengaturan disimpan di `kk_setting`. Gateway masih nonaktif sampai superadmin memilihnya. Diuji secara lokal dengan server tiruan Xendit dan Midtrans; belum diuji ke API asli. Mulai dengan mode Sandbox, daftarkan URL webhook di dashboard gateway, coba satu pembayaran, baru pindah ke Production. Notification URL Midtrans berlaku untuk satu akun, jadi jangan dipakai bersama aplikasi lain.
 - Tab Dokumen, tab Rujukan, dan Laporan Rujukan (24 Desember 2026): tanpa migrasi. Laporan Rujukan bisa dipilih di Hak Akses Menu. Semua diuji secara lokal dengan data contoh, belum dicocokkan dengan data nyata di produksi:

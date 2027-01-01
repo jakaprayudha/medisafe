@@ -1,7 +1,7 @@
 <?php
 $title = 'Penggajian';
 $hrdJudul = 'Penggajian';
-$hrdSub = 'Draft dibuat dari gaji pokok + tunjangan/potongan tetap tiap pegawai, lengkap dengan rekap kehadiran. Ubah per pegawai, lalu finalkan agar slip bisa dilihat pegawai.';
+$hrdSub = 'Draft dibuat dari gaji pokok + tunjangan/potongan tetap tiap pegawai, lengkap dengan rekap kehadiran. Tarif lembur dan potongan alpa/telat diatur di Absensi &gt; Pengaturan. Ubah per pegawai, lalu finalkan agar slip bisa dilihat pegawai.';
 $hrdIkon = 'fa-wallet';
 $hrdCss = '.g-row{cursor:pointer}.g-row.aktif{background:#f5f8ff}';
 ob_start(); ?>
@@ -52,7 +52,7 @@ require '_hrd_atas.php'; ?>
 <?php require '_hrd_bawah.php'; ?>
 <script>
   (function() {
-    const { api, kirim, sukses, esc, rupiah, angka, namaBulan, bulanIni, tgl, csv } = HRD;
+    const { api, kirim, sukses, esc, rupiah, angka, namaBulan, bulanIni, tgl, durasi, tombolUnduh } = HRD;
     let aktif = null, G = null, detail = [];
     const mDetail = new bootstrap.Modal(document.getElementById('mDetail'));
     const fD = document.getElementById('fDetail');
@@ -90,13 +90,13 @@ require '_hrd_atas.php'; ?>
       aktif = id; G = j.gaji; detail = j.detail;
       const draft = G.status === 'draft';
       const tot = k => detail.reduce((a, d) => a + (+d[k] || 0), 0);
-      const hadir = h => `${h.hadir || 0}/${h.jadwal || 0} hadir${+h.telat_kali ? ` · telat ${h.telat_kali}x` : ''}${+h.alpa ? ` · <span class="text-danger">alpa ${h.alpa}</span>` : ''}${(+h.izin + +h.sakit + +h.cuti) ? ` · izin/sakit/cuti ${+h.izin + +h.sakit + +h.cuti}` : ''}`;
+      const hadir = h => `${h.hadir || 0}/${h.jadwal || 0} hadir${+h.telat_kali ? ` · telat ${h.telat_kali}x` : ''}${+h.alpa ? ` · <span class="text-danger">alpa ${h.alpa}</span>` : ''}${(+h.izin + +h.sakit + +h.cuti) ? ` · izin/sakit/cuti ${+h.izin + +h.sakit + +h.cuti}` : ''}${+h.lembur_menit ? ` · lembur ${durasi(h.lembur_menit)}` : ''}`;
       $('#panel').html(`
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div><h5 class="fw-semibold mb-0">Gaji ${esc(namaBulan(G.periode))}</h5>
             <div class="hrd-kecil">${draft ? 'Draft dibuat ' + esc(G.dibuat_oleh || '') : 'Final oleh ' + esc(G.final_oleh || '') + ' · ' + tgl(G.final_at)}</div></div>
           <div class="d-flex flex-wrap gap-2">
-            <button class="btn btn-sm btn-outline-success" id="bCsv"><i class="fas fa-file-excel me-1"></i>CSV</button>
+            <span class="d-flex gap-2" id="bUnduh"></span>
             <a class="btn btn-sm btn-light" target="_blank" href="module/admin/hrd_slip?gaji=${G.id}"><i class="fas fa-print me-1"></i>Cetak semua slip</a>
             ${draft ? '<button class="btn btn-sm btn-outline-danger" id="bHapus">Hapus draft</button><button class="btn btn-sm btn-success" id="bFinal"><i class="fas fa-lock me-1"></i>Finalkan</button>' : ''}
           </div>
@@ -112,6 +112,7 @@ require '_hrd_atas.php'; ?>
               <a class="btn btn-sm btn-light" target="_blank" href="module/admin/hrd_slip?id=${d.id}" title="Slip"><i class="fas fa-file-invoice"></i></a></td></tr>`).join('')}</tbody>
           <tfoot><tr class="fw-semibold"><td colspan="2">Total ${detail.length} pegawai</td><td class="text-end">${rupiah(tot('gaji_pokok'))}</td><td class="text-end">${rupiah(tot('total_tunjangan'))}</td><td class="text-end">${rupiah(tot('total_potongan'))}</td><td class="text-end">${rupiah(tot('gaji_bersih'))}</td><td></td></tr></tfoot>
         </table></div>`);
+      tombolUnduh('#bUnduh', () => ({ jenis: 'gaji', id: G.id }));
     }
 
     $('#panel').on('click', '#bFinal', async () => {
@@ -125,12 +126,6 @@ require '_hrd_atas.php'; ?>
       if (!r.isConfirmed) return;
       if (await kirim({ aksi: 'gaji_hapus', id: aktif })) { aktif = null; $('#panel').html('<div class="text-center text-muted py-5">Draft dihapus.</div>'); muatList(); }
     });
-    $('#panel').on('click', '#bCsv', () => {
-      const rows = [];
-      detail.forEach(d => rows.push([d.nama, d.nip, d.jabatan, d.bank, d.no_rekening, d.kehadiran.hadir, d.kehadiran.alpa, d.gaji_pokok, d.total_tunjangan, d.total_potongan, d.gaji_bersih]));
-      csv(`gaji-${G.periode}.csv`, ['Nama', 'NIP', 'Jabatan', 'Bank', 'No. rekening', 'Hadir', 'Alpa', 'Gaji pokok', 'Tunjangan', 'Potongan', 'Gaji bersih'], rows);
-    });
-
     // ===== edit rincian =====
     function baris(k = {}) {
       return `<div class="row g-2 mb-2 r-row">
@@ -154,7 +149,7 @@ require '_hrd_atas.php'; ?>
       fD.gaji_pokok.value = (+d.gaji_pokok).toLocaleString('id-ID');
       $('#dJudul').text('Rincian Gaji — ' + d.nama);
       const h = d.kehadiran || {};
-      $('#dHadir').text(`Kehadiran: ${h.hadir || 0} hadir dari ${h.jadwal || 0} hari berjadwal · telat ${h.telat_kali || 0}x (${h.telat_menit || 0} mnt) · izin ${h.izin || 0} · sakit ${h.sakit || 0} · cuti ${h.cuti || 0} · alpa ${h.alpa || 0}`);
+      $('#dHadir').text(`Kehadiran: ${h.hadir || 0} hadir dari ${h.jadwal || 0} hari berjadwal · telat ${h.telat_kali || 0}x (${h.telat_menit || 0} mnt) · izin ${h.izin || 0} · sakit ${h.sakit || 0} · cuti ${h.cuti || 0} · alpa ${h.alpa || 0} · lembur ${durasi(h.lembur_menit)}`);
       $('#dRinci').html((d.rincian || []).map(baris).join(''));
       hitung();
       mDetail.show();

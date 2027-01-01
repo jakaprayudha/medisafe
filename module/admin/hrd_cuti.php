@@ -31,6 +31,7 @@ require '_hrd_atas.php'; ?>
       <button class="btn btn-sm btn-primary" data-s="diajukan">Menunggu</button>
       <button class="btn btn-sm btn-light" data-s="disetujui">Disetujui</button>
       <button class="btn btn-sm btn-light" data-s="ditolak">Ditolak</button>
+      <button class="btn btn-sm btn-light" data-s="dibatalkan">Dibatalkan</button>
       <button class="btn btn-sm btn-light" data-s="">Semua</button>
     </div>
     <div class="table-responsive">
@@ -64,7 +65,7 @@ require '_hrd_atas.php'; ?>
           <td>${badgeCuti(c.status)}${c.diputuskan_oleh ? `<div class="hrd-kecil">${esc(c.diputuskan_oleh)}</div>` : ''}${c.catatan ? `<div class="hrd-kecil">${esc(c.catatan)}</div>` : ''}</td>
           <td class="text-end text-nowrap">${c.status === 'diajukan' ? `
             <button class="btn btn-sm btn-success c-putus" data-id="${c.id}" data-k="disetujui"><i class="fas fa-check me-1"></i>Setujui</button>
-            <button class="btn btn-sm btn-outline-danger c-putus" data-id="${c.id}" data-k="ditolak">Tolak</button>` : ''}</td></tr>`).join('')
+            <button class="btn btn-sm btn-outline-danger c-putus" data-id="${c.id}" data-k="ditolak">Tolak</button>` : c.status === 'disetujui' ? `<button class="btn btn-sm btn-light text-danger c-cabut" data-id="${c.id}">Batalkan</button>` : ''}</td></tr>`).join('')
         : '<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada pengajuan.</td></tr>');
     }
 
@@ -86,6 +87,19 @@ require '_hrd_atas.php'; ?>
       });
       if (!r.isConfirmed) return;
       const h = await kirim({ aksi: 'cuti_putus', id: $(this).data('id'), keputusan: k, catatan: r.value || '' });
+      if (!h) return;
+      sukses(h.message);
+      muat();
+    });
+
+    $(document).on('click', '.c-cabut', async function() {
+      const r = await Swal.fire({
+        icon: 'warning', title: 'Batalkan cuti yang sudah disetujui?', text: 'Kuota cutinya dikembalikan dan tanggalnya dihitung sebagai hari kerja lagi.',
+        input: 'text', inputPlaceholder: 'Alasan pembatalan (wajib)', inputValidator: v => !v.trim() ? 'Isi alasan pembatalan' : undefined,
+        showCancelButton: true, confirmButtonText: 'Batalkan cuti', cancelButtonText: 'Tidak'
+      });
+      if (!r.isConfirmed) return;
+      const h = await kirim({ aksi: 'cuti_cabut', id: $(this).data('id'), catatan: r.value });
       if (!h) return;
       sukses(h.message);
       muat();

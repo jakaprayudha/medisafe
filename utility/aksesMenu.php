@@ -79,7 +79,9 @@ const AM_KATALOG = [
       'admin/hrd_jadwal' => ['Jadwal Shift', 'solar:calendar-linear', ['role' => ['hrd']]],
       'admin/hrd_absensi' => ['Absensi', 'solar:clock-circle-linear', ['role' => ['hrd']]],
       'admin/hrd_cuti' => ['Cuti & Izin', 'solar:suitcase-linear', ['role' => ['hrd']]],
+      'admin/hrd_pengajuan' => ['Koreksi & Lembur', 'solar:clipboard-check-linear', ['role' => ['hrd']]],
       'admin/hrd_gaji' => ['Penggajian', 'solar:wallet-money-linear', ['role' => ['hrd']]],
+      'admin/hrd_laporan' => ['Laporan HRD', 'solar:document-text-linear', ['role' => ['hrd']]],
       'admin/hrd_saya' => ['Absensi & Cuti Saya', 'solar:user-check-linear', ['bebas' => true]],
    ],
 ];
