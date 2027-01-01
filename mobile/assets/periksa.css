@@ -197,21 +197,6 @@ input[type=number].pf-input::-webkit-inner-spin-button { -webkit-appearance: non
 .m-spin.tampil, .spinner-border { display: inline-block; width: 18px; height: 18px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: m-putar .8s linear infinite; vertical-align: -3px; opacity: .8; }
 
 /* ---------- dialog & lembar pilihan ---------- */
-.mt-wadah { position: relative; z-index: 60; }
-.mt-wadah .pa-lapis { z-index: 60; }
-.mt-wadah .pa-lembar { z-index: 61; }
-.mt-lembar h2 { margin-top: 10px; font-size: 19px; font-weight: 700; letter-spacing: -.3px; color: var(--pm-tua); }
-.mt-ikon { display: block; margin-top: 8px; }
-.mt-ikon .ik { width: 34px; height: 34px; }
-.mt-ikon.awas { color: #d08300; } .mt-ikon.err { color: #c9382f; } .mt-ikon.ok { color: #13795b; }
-.mt-isi { margin-top: 8px; font-size: 14.5px; line-height: 1.55; color: #46525f; overflow-wrap: anywhere; }
-.mt-isi ul { padding-left: 18px; }
-.mt-kaki { margin-top: 10px; font-size: 13px; color: var(--m-muted); }
-.mt-aksi { display: flex; gap: 10px; margin-top: 22px; }
-.mt-aksi button { flex: 1; min-height: 50px; padding: 6px 12px; border-radius: 14px; font-size: 15px; font-weight: 700; }
-.mt-ya { border: 0; background: var(--pm-utama); color: #fff; }
-.mt-ya.bahaya { background: #b3261e; }
-.mt-tidak { border: 1px solid #cfdae3; background: #fff; color: var(--pm-tua); }
 .mt-pilihan { display: flex; flex-direction: column; overflow: hidden; max-height: 80svh; }
 .mt-pilihan.tinggi { height: 80svh; }
 .mt-pilihan .pr-cari-kotak, .pf-modal .pr-cari-kotak { flex: none; margin-top: 12px; }
