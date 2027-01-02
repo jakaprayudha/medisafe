@@ -49,6 +49,15 @@ function bolehBukaKunciSelesai(): bool
    return in_array((string) ($_SESSION['roles'] ?? ''), VISIT_ROLE_BUKA_KUNCI, true);
 }
 
+/** Peran yang boleh menekan "Selesaikan Pemeriksaan" (poli & rawat inap): dipakai menu RME web, mobile, dan controller. */
+const VISIT_ROLE_SELESAIKAN = ['dokter', 'perawat', ...VISIT_ROLE_BUKA_KUNCI];
+
+function bolehSelesaikanPemeriksaan(): bool
+{
+   if (!isset($_SESSION) && session_status() === PHP_SESSION_NONE) @session_start();
+   return in_array((string) ($_SESSION['roles'] ?? ''), VISIT_ROLE_SELESAIKAN, true);
+}
+
 function kunjunganSelesai($status): bool
 {
    return in_array((int) $status, [3, 4], true);

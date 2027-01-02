@@ -2,9 +2,10 @@
 /** Menu atas RME poliklinik B (rme=b). Tampilan: menu_rme_tab.php. Menu baru cukup ditambahkan di $mtKelompok. */
 require_once __DIR__ . '/../../utility/jenisKlinik.php';
 require_once __DIR__ . '/../../utility/liniProduk.php';
+require_once __DIR__ . '/../../utility/visitGuard.php';
 $mtRme = 'b';
 $mtJudul = 'Menu RME poliklinik';
-$mtSelesai = false;
+$mtSelesai = bolehSelesaikanPemeriksaan();
 $mtKembali = null;
 $mtKelompok = [
    ['Pemeriksaan', 'ti-stethoscope', [

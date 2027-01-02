@@ -11,6 +11,7 @@ if (($_GET['menu'] ?? '') === 'persalinan') {
    return;
 }
 require_once __DIR__ . '/../../utility/jenisKlinik.php';
+require_once __DIR__ . '/../../utility/visitGuard.php';
 $roles = $_SESSION['roles'] ?? '';
 $riLengkap = in_array($roles, ['dokter', 'admin'], true);
 
@@ -66,6 +67,6 @@ if (!$riLengkap) $riKelompok = [['Menu', '', $riPerawat]];
 $mtRme = 'c';
 $mtJudul = 'Menu RME rawat inap';
 $mtKelompok = $riKelompok;
-$mtSelesai = $riLengkap;
+$mtSelesai = bolehSelesaikanPemeriksaan();
 $mtKembali = $riLengkap ? 'module/doctor/pemeriksaan-rawat-inap' : null;
 require __DIR__ . '/menu_rme_tab.php';
