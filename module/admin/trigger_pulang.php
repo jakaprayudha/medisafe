@@ -18,6 +18,9 @@ $tpStatus = $tpStatus === null ? null : (int) $tpStatus;
 require_once __DIR__ . '/../../utility/visitGuard.php';
 $tpSelesai = $tpStatus === 3 || $tpStatus === 4;
 $tpBuka = $tpSelesai && bolehBukaKunciSelesai();
+$tpRanap = ($_GET['rme'] ?? '') === 'c';
+// setelah selesai kembali ke daftar pasien milik perannya
+$tpTujuan = ($_SESSION['roles'] ?? '') === 'perawat' ? 'module/nurse/pemeriksaan' . ($tpRanap ? '-rawat-inap' : '') : 'module/doctor/pemeriksaan';
 ?>
 <?php if ($tpSelesai && !$tpBuka): ?>
    <span class="nav-link text-success fw-semibold" style="cursor:default" title="Pemeriksaan kunjungan ini sudah diselesaikan">
@@ -38,7 +41,7 @@ $tpBuka = $tpSelesai && bolehBukaKunciSelesai();
 
       Swal.fire({
          title: "Selesaikan Pemeriksaan?",
-         text: "Pasien akan dianggap selesai diperiksa.",
+         text: "<?= $tpRanap ? 'Pasien akan dipulangkan dari rawat inap dan bed dikosongkan.' : 'Pasien akan dianggap selesai diperiksa.' ?>",
          icon: "warning",
          showCancelButton: true,
          confirmButtonText: "Ya, Selesaikan",
@@ -57,7 +60,7 @@ $tpBuka = $tpSelesai && bolehBukaKunciSelesai();
                if (res.status === "success") {
                   // tombol diganti label agar tidak bisa diklik ulang
                   btn.outerHTML = '<span class="nav-link text-success fw-semibold" style="cursor:default"><i class="fas fa-check-circle me-2"></i> Pemeriksaan selesai</span>';
-                  setTimeout(() => { window.location.href = "module/doctor/pemeriksaan"; }, 1500);
+                  setTimeout(() => { window.location.href = "<?= $tpTujuan ?>"; }, 1500);
                } else {
                   btn.disabled = false;
                }

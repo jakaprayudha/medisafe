@@ -3,6 +3,13 @@ require '../../database/connect.php';
 require_once __DIR__ . '/../../utility/visitGuard.php';
 header('Content-Type: application/json');
 
+// hanya dokter, perawat, dan admin
+if (!bolehSelesaikanPemeriksaan()) {
+   http_response_code(403);
+   echo json_encode(['status' => 'error', 'message' => 'Hanya dokter, perawat, dan admin yang bisa menyelesaikan pemeriksaan.']);
+   exit;
+}
+
 $input = json_decode(file_get_contents("php://input"), true);
 
 $visit_ID = $input['visit_ID'] ?? null;
