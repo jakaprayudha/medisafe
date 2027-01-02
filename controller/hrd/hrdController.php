@@ -746,7 +746,7 @@ switch ($aksi) {
          WHERE c.id_customer = ?$w ORDER BY c.status = 'diajukan' DESC, c.tgl_mulai DESC LIMIT 300", $tipe, $v);
       foreach ($rows as &$r) {
          if ($r['jenis'] === 'cuti_tahunan') {
-            $t = hrdCutiTerpakai($koneksi, (int) $r['id_pegawai'], (int) substr($r['tgl_mulai'], 0, 4), (int) $r['id']);
+            $t = hrdCutiTerpakai($koneksi, (int) $r['id_pegawai'], (int) substr($r['tgl_mulai'], 0, 4)); // termasuk baris ini bila sudah disetujui
             $r['sisa_cuti'] = (int) $r['kuota_cuti'] - $t['pakai'];
          }
       }
